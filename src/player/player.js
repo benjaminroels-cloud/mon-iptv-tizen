@@ -215,7 +215,7 @@
     }
     rows.push(el('div.osd-hints', {}, [
       hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', t('player.aspect')),
-      isLive() ? hint('blue', t('player.prevChannel')) : null
+      hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen'))
     ]));
     return rows;
   }
@@ -363,6 +363,16 @@
     start(it, isLive() ? 0 : IPTV.watch.resumePos(it.id));
   }
 
+  /* ---------- Marquer comme vu (touche BLEUE, film/épisode) ---------- */
+  function markSeen() {
+    var it = S.item, dur = backend.duration() || it.dur || 0;
+    if (dur > 0) IPTV.watch.setProgress(it.id, dur, dur);
+    IPTV.watch.mark(it.id, true, { kind: it.kind, seriesId: it.seriesId, season: it.season, episode: it.episode, name: it.name });
+    IPTV.ui.toast(t('toast.markedSeen'));
+    // Épisode : on propose directement le suivant ; film : on quitte
+    if (hasNext()) { backend.pause(); startCountdown(); } else close();
+  }
+
   /* ---------- Zapping ---------- */
   function zap(delta) {
     if (!S.list || !S.list.length) return;
@@ -430,6 +440,7 @@
         showOsd(backend.paused() ? 0 : 3000);
         return true;
       }
+      if (code === K.BLUE) { markSeen(); return true; }
       if (code === K.CH_UP && hasNext()) { playIndex(S.index + 1); return true; }
       if (code === K.CH_DOWN && S.list && S.index > 0) { playIndex(S.index - 1); return true; }
     }

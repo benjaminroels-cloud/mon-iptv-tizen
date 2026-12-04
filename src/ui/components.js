@@ -691,6 +691,34 @@
   // Aides communes aux écrans
   // =====================================================================
   ui.button = button;
+
+  // Rafraîchissement forcé du catalogue + EPG ; btn = bouton à libeller pendant l'opération
+  // (opts.label = libellé normal, opts.onDone = rappel après succès)
+  var refreshing = false;
+  ui.refreshPlaylist = function (btn, opts) {
+    opts = opts || {};
+    if (refreshing) return Promise.resolve(false);
+    refreshing = true;
+    var labelEl = btn && (btn.querySelector('.hr-label') || btn);
+    var normal = opts.label || (labelEl ? labelEl.textContent : '');
+    if (btn) btn.classList.add('busy');
+    if (labelEl) labelEl.textContent = IPTV.i18n.t('settings.refreshing');
+    function restore() {
+      refreshing = false;
+      if (btn) btn.classList.remove('busy');
+      if (labelEl) labelEl.textContent = normal;
+    }
+    return IPTV.catalog.load({ force: true }).then(function () { return IPTV.epg.load({ force: true }); }).then(function () {
+      restore();
+      ui.toast(IPTV.i18n.t('settings.refreshDone'));
+      if (opts.onDone) opts.onDone();
+      return true;
+    }, function (e) {
+      restore();
+      ui.toast(IPTV.i18n.t('source.error', { msg: (e && e.message) || String(e) }), 6000);
+      return false;
+    });
+  };
   var epIds = {};
 
   ui.epCode = function (ep) { return 'S' + IPTV.util.pad(ep.season || 0) + 'E' + IPTV.util.pad(ep.episode || 0); };

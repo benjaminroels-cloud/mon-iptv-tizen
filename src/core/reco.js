@@ -5,7 +5,7 @@
   /*
    * Moteur de recommandation local.
    * Profil de goût = somme pondérée des traits (genre, catégorie, acteur, réalisateur, décennie)
-   * des contenus regardés. Poids : vu en entier ×2, favori ×1.5, récence (demi-vie 30 jours).
+   * des contenus regardés. Poids : vu en entier ×2, favori ×1.5, style choisi ×1.5, récence (demi-vie 30 jours).
    * Score candidat = Σ goût(trait) normalisé + bonus note + petite nouveauté.
    */
   var DAY = 86400000;
@@ -18,6 +18,8 @@
     (it.cast || []).slice(0, 5).forEach(function (a) { t.push('a:' + util.norm(a)); });
     if (it.director) t.push('d:' + util.norm(it.director));
     if (it.year) t.push('y:' + Math.floor(it.year / 10));
+    // Styles normalisés (« Mes goûts ») : relie les genres hétérogènes des playlists aux choix du profil
+    if (IPTV.genres) IPTV.genres.match(it).forEach(function (id) { t.push('p:' + id); });
     return t;
   }
 
@@ -59,6 +61,8 @@
     });
     Object.keys(perItem).forEach(function (id) { add(IPTV.catalog.byId(id), perItem[id]); });
     P.favs().forEach(function (id) { add(IPTV.catalog.byId(id), 1.5); });
+    // Styles choisis par le profil : comptent comme un favori dans ce style
+    if (P.likes) P.likes().forEach(function (id) { t['p:' + id] = (t['p:' + id] || 0) + 1.5; });
     return t;
   }
 

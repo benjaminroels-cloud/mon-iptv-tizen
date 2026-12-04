@@ -64,7 +64,15 @@
       var hero = el('div.hero', {}, [heroImg, el('div.hero-shade'), el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot])]);
       var rowsBox = el('div.home-rows', { 'data-scroll-y': '' });
       var empty = el('div.home-empty', { text: t('home.empty') });
-      var root = el('div.home' + (kid ? '.home-kid' : ''), {}, [hero, rowsBox, empty, ui.menu(null, 'home')]);
+      var refreshBtn = el('button.home-refresh', { 'data-focus': '', type: 'button' }, [
+        el('span.hr-icon', { text: '⟳' }),
+        el('span.hr-label', { text: t('home.refresh') })
+      ]);
+      refreshBtn.addEventListener('click', function () {
+        // l'accueil se reconstruit via 'catalog:updated' (rangées) ; le focus reste sur le bouton
+        ui.refreshPlaylist(refreshBtn, { label: t('home.refresh'), onDone: function () { if (root.isConnected) refresh(); } });
+      });
+      var root = el('div.home' + (kid ? '.home-kid' : ''), {}, [hero, refreshBtn, rowsBox, empty, ui.menu(null, 'home')]);
       var rowEls = {};
       var curHero = null;
 

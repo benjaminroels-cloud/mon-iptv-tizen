@@ -188,7 +188,7 @@ test('store.migrate idempotent', () => {
   assert.equal(I.store.get('schema'), I.store.SCHEMA_VERSION);
   assert.deepEqual(I.store.get('profiles'), []);
   assert.deepEqual(I.store.get('sources'), []);
-  assert.equal(I.store.get('settings').refreshHours, 6);
+  assert.equal(I.store.get('settings').refreshHours, 24);
   I.store.set('profiles', [{ id: 'z' }]);
   const snap = JSON.stringify(Array.from(localStorage._m.entries()));
   I.store.migrate(); I.store.migrate();
@@ -230,36 +230,47 @@ test('store.exportAll / importAll aller-retour, cache exclu, JSON invalide refus
   assert.equal(I3.store.keys().length, 0, 'un import refusé ne doit rien écrire');
 });
 
-test("store : migration fictive v2 conserve l'historique de profil", () => {
-  // SCHEMA_VERSION est une variable fermée : on charge une variante du source (sans toucher src/).
+test("store : migration v1 -> v2 (goûts, rafraîchissement 24 h) conserve l'historique", () => {
   const I = H.fresh();
-  const p = I.profiles.create({ name: 'Ben' });
-  I.profiles.select(p.id);
+  // État d'une TV restée en schéma 1
+  I.store.set('schema', 1);
+  I.store.set('profiles', [{ id: 'b', name: 'Ben', avatar: 'fox', type: 'adult', pin: null, created: 1 }]);
+  I.store.set('sources', [{ id: 's1', name: 'S', type: 'm3u', url: 'http://x' }]);
+  I.store.set('settings', { hiddenCats: {}, catOrder: {}, kidCats: null, refreshHours: 6, aspect: 'auto' });
+  I.store.set('p.b.watch', { 's1:movie:a': { pos: 100, dur: 7200, updated: 5, done: false } });
+  I.store.set('p.b.favs', ['s1:movie:a']);
+  const before = JSON.stringify(I.store.get('p.b.watch'));
   I.store.migrate();
-  I.watch.setProgress('s1:movie:a', 100, 7200, { kind: 'movie', title: 'A' });
-  I.profiles.toggleFav('s1:movie:a');
-  const before = JSON.stringify(I.store.get('p.' + p.id + '.watch'));
-  let src = fs.readFileSync(path.join(__dirname, '..', 'src', 'core', 'store.js'), 'utf8');
-  assert.ok(src.includes('var SCHEMA_VERSION = 1;') && src.includes('store.MIGRATIONS = MIGRATIONS;'));
-  src = src.replace('var SCHEMA_VERSION = 1;', 'var SCHEMA_VERSION = 2;')
-    .replace('store.MIGRATIONS = MIGRATIONS;', 'MIGRATIONS[2] = function () { store.set("profiles", store.get("profiles", []).map(function (x) { x.v2 = true; return x; })); };\n store.MIGRATIONS = MIGRATIONS;');
-  vm.runInThisContext(src, { filename: 'store.v2.js' });
-  const store2 = global.IPTV.store;
-  assert.equal(store2.SCHEMA_VERSION, 2);
-  store2.migrate();
-  assert.equal(store2.get('schema'), 2);
-  assert.equal(store2.get('profiles')[0].v2, true);
-  assert.equal(JSON.stringify(store2.get('p.' + p.id + '.watch')), before, 'historique conservé');
-  assert.deepEqual(store2.get('p.' + p.id + '.favs'), ['s1:movie:a']);
-  assert.ok(store2.get('backup.v1'), 'sauvegarde de la v1 créée');
+  assert.equal(I.store.get('schema'), 2);
+  assert.deepEqual(I.store.get('profiles')[0].likes, []);
+  assert.equal(I.store.get('profiles')[0].name, 'Ben');
+  assert.equal(I.store.get('settings').refreshHours, 24);
+  assert.equal(JSON.stringify(I.store.get('p.b.watch')), before, 'historique conservé');
+  assert.deepEqual(I.store.get('p.b.favs'), ['s1:movie:a']);
+  assert.ok(I.store.get('backup.v1'), 'sauvegarde de la v1 créée');
   const snap = JSON.stringify(Array.from(localStorage._m.entries()));
-  store2.migrate();
+  I.store.migrate();
   assert.equal(JSON.stringify(Array.from(localStorage._m.entries())), snap, 'idempotent');
+  // Import d'une sauvegarde v1 : re-migrée
   const v1 = JSON.stringify({ app: 'iptv-tizen', schema: 1, at: 1, data: { profiles: [{ id: 'q', name: 'Q' }], 'p.q.watch': { x: { pos: 50 } } } });
-  assert.equal(store2.importAll(v1), true);
-  assert.equal(store2.get('schema'), 2);
-  assert.equal(store2.get('profiles').find((x) => x.id === 'q').v2, true);
-  assert.deepEqual(store2.get('p.q.watch'), { x: { pos: 50 } });
+  assert.equal(I.store.importAll(v1), true);
+  assert.equal(I.store.get('schema'), 2);
+  assert.deepEqual(I.store.get('profiles').find((x) => x.id === 'q').likes, []);
+  assert.deepEqual(I.store.get('p.q.watch'), { x: { pos: 50 } });
+});
+
+test('reco : les styles choisis orientent « Recommandé » sans historique', () => {
+  const I = H.fresh(); I.store.migrate();
+  const p = I.profiles.create({ name: 'G', likes: ['scifi'] });
+  I.profiles.select(p.id);
+  H.loadDemo();
+  const cosmos = I.catalog.items('movie').find((m) => /Cosmos/.test(m.name));
+  assert.ok(I.genres.match(cosmos).indexOf('scifi') >= 0, 'Cosmos Express reconnu science-fiction');
+  const rec = I.reco.recommended(5).map((x) => x.name);
+  assert.ok(/Cosmos|Robots/.test(rec[0]), 'un film de SF en tête : ' + rec.join(', '));
+  I.profiles.setLikes(p.id, ['action']);
+  assert.deepEqual(I.profiles.likes(), ['action']);
+  assert.ok(/Poursuite|Convoi/.test(I.reco.recommended(5)[0].name));
 });
 
 // ---------------------------------------------------------------- 4. profiles

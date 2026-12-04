@@ -6,6 +6,7 @@
     "ui/strings.js",
     "ui/avatars.js",
     "core/kids-keywords.js",
+    "core/genres.js",
     "data/parsers.js",
     "data/xtream.js",
     "data/catalog.js",
@@ -24,6 +25,7 @@
     "ui/screens/detail.js",
     "ui/screens/guide.js",
     "ui/screens/search.js",
+    "ui/screens/likes.js",
     "ui/screens/settings.js",
     "player/player.js",
     "app.js"

@@ -8,6 +8,7 @@
     { id: 'version', label: 'settings.update' },
     { id: 'sources', label: 'settings.sources' },
     { id: 'categories', label: 'settings.categories' },
+    { id: 'likes', label: 'likes.title' },
     { id: 'kids', label: 'settings.kids' },
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
@@ -165,6 +166,17 @@
         });
       };
 
+      R.likes = function () {
+        panel.appendChild(head(t('likes.title')));
+        var p = IPTV.profiles.current();
+        var n = p ? IPTV.profiles.likes(p.id).length : 0;
+        panel.appendChild(note(n ? t('likes.count', { n: n }) : t('likes.none')));
+        panel.appendChild(btn(t('likes.title'), 'primary', function () {
+          if (!p) return;
+          ui.show('likes', { profileId: p.id });
+        }, 'likes'));
+      };
+
       R.kids = function () {
         panel.appendChild(head(t('settings.kidCats')));
         if (!st.kidSel) { st.kidSel = {}; IPTV.kids.allowedList().forEach(function (id) { st.kidSel[id] = true; }); }
@@ -233,14 +245,7 @@
       R.refresh = function () {
         panel.appendChild(head(t('settings.refresh')));
         var b = btn(t('settings.refresh'), 'primary', function () {
-          b.textContent = t('settings.refreshing');
-          IPTV.catalog.load({ force: true }).then(function () { return IPTV.epg.load({ force: true }); }).then(function () {
-            b.textContent = t('settings.refresh');
-            ui.toast(t('settings.refreshDone'));
-          }, function (e) {
-            b.textContent = t('settings.refresh');
-            ui.toast(t('source.error', { msg: errMsg(e) }), 6000);
-          });
+          ui.refreshPlaylist(b, { label: t('settings.refresh') });
         });
         panel.appendChild(b);
       };

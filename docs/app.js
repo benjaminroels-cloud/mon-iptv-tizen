@@ -1,6 +1,6 @@
-/* IPTV 1.0.3 — généré par build.js, ne pas éditer */
+/* IPTV 1.1.0 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.0.3";
+IPTV.VERSION = "1.1.0";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -120,7 +120,7 @@ IPTV.VERSION = "1.0.3";
   // Stockage versionné. Règle : les clés hors "iptv.cache.*" sont des données utilisateur.
   // Tout changement de format → SCHEMA_VERSION + 1 et MIGRATIONS[nouvelle version].
   var PREFIX = 'iptv.';
-  var SCHEMA_VERSION = 1;
+  var SCHEMA_VERSION = 2;
   var mem = {}; // repli si localStorage plein ou indisponible
 
   function raw(k) {
@@ -226,6 +226,15 @@ IPTV.VERSION = "1.0.3";
       if (store.get('settings') === undefined) {
         store.set('settings', { hiddenCats: {}, catOrder: {}, kidCats: null, refreshHours: 6, aspect: 'auto' });
       }
+    },
+    2: function () {
+      // Goûts du profil (styles choisis) + rafraîchissement automatique 1 fois par jour
+      var list = store.get('profiles', []) || [];
+      list.forEach(function (p) { if (!Array.isArray(p.likes)) p.likes = []; });
+      store.set('profiles', list);
+      var s = store.get('settings', {}) || {};
+      if (!s.refreshHours || s.refreshHours === 6) s.refreshHours = 24;
+      store.set('settings', s);
     }
   };
   store.MIGRATIONS = MIGRATIONS;
@@ -396,6 +405,13 @@ IPTV.VERSION = "1.0.3";
     'btn.watchChannel': 'Regarder la chaîne',
     'toast.favAdded': 'Ajouté à Mes favoris',
     'toast.favRemoved': 'Retiré de Mes favoris',
+    'toast.markedSeen': 'Marqué comme vu',
+    'likes.title': 'Mes goûts',
+    'likes.hint': 'Choisissez tous les styles que vous aimez : les recommandations s\'adaptent.',
+    'likes.count': '{n} style(s) choisi(s)',
+    'likes.save': 'Enregistrer',
+    'likes.none': 'Aucun style choisi',
+    'home.refresh': 'Mettre à jour la playlist',
     'hint.fav': 'Favori',
     'hint.seen': 'Vu / non vu',
     'hint.cats': 'Catégories',
@@ -561,6 +577,114 @@ IPTV.VERSION = "1.0.3";
       'erotic', 'erotique', 'hot', 'sexy'
     ]
   };
+})(window.IPTV);
+
+
+/* ---- core/genres.js ---- */
+(function (IPTV) {
+  'use strict';
+  var util = IPTV.util;
+
+  /*
+   * Styles de films/séries proposés au profil (« Mes goûts »).
+   * id : identifiant stable stocké dans profile.likes (NE JAMAIS renommer un id existant).
+   * label : libellé affiché. kw : mots-clés (minuscules, sans accents) reconnus dans
+   * les genres d'un contenu (Xtream « genre », groupe M3U) ou le nom de sa catégorie,
+   * en français et en anglais.
+   */
+  var LIST = [
+    { id: 'action', label: 'Action', kw: ['action'] },
+    { id: 'animation', label: 'Animation', kw: ['animation', 'anime', 'dessin anime', 'cartoon'] },
+    { id: 'anime', label: 'Anime / manga', kw: ['anime', 'manga'] },
+    { id: 'artsmartiaux', label: 'Arts martiaux', kw: ['arts martiaux', 'martial arts', 'kung fu', 'karate'] },
+    { id: 'aventure', label: 'Aventure', kw: ['aventure', 'adventure'] },
+    { id: 'biopic', label: 'Biopic', kw: ['biopic', 'biographie', 'biography'] },
+    { id: 'bollywood', label: 'Bollywood', kw: ['bollywood', 'hindi'] },
+    { id: 'catastrophe', label: 'Catastrophe', kw: ['catastrophe', 'disaster'] },
+    { id: 'classiques', label: 'Classiques', kw: ['classique', 'classic', 'classics'] },
+    { id: 'comedie', label: 'Comédie', kw: ['comedie', 'comedy', 'humour'] },
+    { id: 'comediedramatique', label: 'Comédie dramatique', kw: ['comedie dramatique', 'dramedy'] },
+    { id: 'comedieromantique', label: 'Comédie romantique', kw: ['comedie romantique', 'rom-com', 'romcom'] },
+    { id: 'cuisine', label: 'Cuisine', kw: ['cuisine', 'cooking'] },
+    { id: 'dessinanime', label: 'Dessin animé', kw: ['dessin anime', 'dessins animes', 'cartoon'] },
+    { id: 'documentaire', label: 'Documentaire', kw: ['documentaire', 'documentary', 'docu'] },
+    { id: 'drame', label: 'Drame', kw: ['drame', 'drama'] },
+    { id: 'espionnage', label: 'Espionnage', kw: ['espionnage', 'espion', 'spy', 'spies'] },
+    { id: 'famille', label: 'Famille', kw: ['famille', 'family'] },
+    { id: 'fantastique', label: 'Fantastique', kw: ['fantastique', 'fantastic'] },
+    { id: 'fantasy', label: 'Fantasy / merveilleux', kw: ['fantasy', 'merveilleux', 'heroic fantasy'] },
+    { id: 'guerre', label: 'Guerre', kw: ['guerre', 'war', 'guerres'] },
+    { id: 'histoire', label: 'Histoire', kw: ['histoire', 'historique', 'history', 'historical'] },
+    { id: 'horreur', label: 'Horreur', kw: ['horreur', 'horror', 'epouvante'] },
+    { id: 'jeutv', label: 'Jeu TV', kw: ['jeu tv', 'jeux tv', 'jeu televise', 'game show'] },
+    { id: 'jeunesse', label: 'Jeunesse', kw: ['jeunesse', 'enfants', 'kids', 'children'] },
+    { id: 'kdrama', label: 'K-drama', kw: ['k-drama', 'kdrama', 'coreen'] },
+    { id: 'miniserie', label: 'Mini-série', kw: ['mini-serie', 'miniserie', 'limited series'] },
+    { id: 'musical', label: 'Musical / musique', kw: ['musical', 'musicals', 'musique', 'music'] },
+    { id: 'mystere', label: 'Mystère', kw: ['mystere', 'mystery', 'enigme'] },
+    { id: 'nature', label: 'Nature / animaux', kw: ['nature', 'animaux', 'animal', 'wildlife'] },
+    { id: 'noel', label: 'Noël', kw: ['noel', 'christmas'] },
+    { id: 'policier', label: 'Policier', kw: ['policier', 'crime', 'polar', 'enquete', 'detective'] },
+    { id: 'psychologique', label: 'Psychologique', kw: ['psychologique', 'psychological', 'psycho'] },
+    { id: 'romance', label: 'Romance', kw: ['romance', 'romantique', 'romantic'] },
+    { id: 'scifi', label: 'Science-fiction', kw: ['science fiction', 'science-fiction', 'sci-fi', 'scifi', 'sf'] },
+    { id: 'sciences', label: 'Sciences', kw: ['sciences', 'decouverte', 'documentaire scientifique'] },
+    { id: 'sitcom', label: 'Sitcom', kw: ['sitcom'] },
+    { id: 'soap', label: 'Soap / feuilleton', kw: ['soap', 'soap opera', 'feuilleton', 'telenovela'] },
+    { id: 'sport', label: 'Sport', kw: ['sport', 'sports'] },
+    { id: 'superheros', label: 'Super-héros', kw: ['super-heros', 'superheros', 'super heros', 'superhero', 'superheroes'] },
+    { id: 'suspense', label: 'Suspense', kw: ['suspense', 'suspence'] },
+    { id: 'survie', label: 'Survie', kw: ['survie', 'survival'] },
+    { id: 'talkshow', label: 'Talk-show', kw: ['talk-show', 'talk show', 'talkshow'] },
+    { id: 'telerealite', label: 'Téléréalité', kw: ['telerealite', 'tele-realite', 'reality show', 'reality'] },
+    { id: 'teen', label: 'Teen / ados', kw: ['teen', 'teens', 'adolescents', 'ados'] },
+    { id: 'thriller', label: 'Thriller', kw: ['thriller'] },
+    { id: 'truecrime', label: 'True crime', kw: ['true crime', 'faits divers'] },
+    { id: 'voyage', label: 'Voyage', kw: ['voyage', 'travel'] },
+    { id: 'western', label: 'Western', kw: ['western', 'westerns'] }
+  ];
+
+  // Correspondance par mot entier (évite « sf » dans « transfert »)
+  var compiled = null;
+  function rx() {
+    if (compiled) return compiled;
+    compiled = LIST.map(function (g) {
+      var parts = g.kw.map(function (k) { return util.norm(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+      return { id: g.id, re: new RegExp('(^|[^a-z0-9])(' + parts.join('|') + ')($|[^a-z0-9])') };
+    });
+    return compiled;
+  }
+
+  var cache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var catNames = null, catStamp = 0;
+  function categoryName(id) {
+    if (!id || !IPTV.catalog || !IPTV.catalog.allCategories) return '';
+    if (!catNames || Date.now() - catStamp > 60000) {
+      catNames = {};
+      IPTV.catalog.allCategories().forEach(function (c) { catNames[c.id] = c.name; });
+      catStamp = Date.now();
+    }
+    return catNames[id] || '';
+  }
+
+  var genres = {};
+
+  genres.list = function () { return LIST.slice(); };
+  genres.get = function (id) { return LIST.filter(function (g) { return g.id === id; })[0] || null; };
+
+  // Ids des styles reconnus pour un contenu (genres + nom de catégorie)
+  genres.match = function (item) {
+    if (!item) return [];
+    if (cache && cache.has(item)) return cache.get(item);
+    var text = ' ' + util.norm((item.genres || []).join(' / ') + ' / ' + categoryName(item.categoryId)) + ' ';
+    var out = [];
+    rx().forEach(function (g) { if (g.re.test(text)) out.push(g.id); });
+    if (cache) cache.set(item, out);
+    return out;
+  };
+
+  genres._reset = function () { compiled = null; catNames = null; cache = typeof WeakMap === 'function' ? new WeakMap() : null; };
+  IPTV.genres = genres;
 })(window.IPTV);
 
 
@@ -1202,7 +1326,8 @@ IPTV.VERSION = "1.0.3";
 
   profiles.create = function (o) {
     var p = { id: util.uid(), name: String(o.name || 'Profil').slice(0, 20), avatar: o.avatar || 'fox',
-      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, created: Date.now() };
+      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, likes: Array.isArray(o.likes) ? o.likes.slice() : [],
+      created: Date.now() };
     var list = all(); list.push(p); save(list);
     IPTV.bus.emit('profiles:changed');
     return p;
@@ -1211,12 +1336,19 @@ IPTV.VERSION = "1.0.3";
   profiles.update = function (id, patch) {
     var list = all().map(function (p) {
       if (p.id !== id) return p;
-      ['name', 'avatar', 'type', 'pin'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      ['name', 'avatar', 'type', 'pin', 'likes'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
       return p;
     });
     save(list);
     IPTV.bus.emit('profiles:changed');
   };
+
+  // Styles aimés (ids de IPTV.genres) du profil courant ou donné
+  profiles.likes = function (id) {
+    var p = id ? profiles.get(id) : profiles.current();
+    return p && Array.isArray(p.likes) ? p.likes : [];
+  };
+  profiles.setLikes = function (id, likes) { profiles.update(id, { likes: (likes || []).slice() }); };
 
   // Supprime le profil et toutes ses données
   profiles.remove = function (id) {
@@ -1643,7 +1775,7 @@ IPTV.VERSION = "1.0.3";
   /*
    * Moteur de recommandation local.
    * Profil de goût = somme pondérée des traits (genre, catégorie, acteur, réalisateur, décennie)
-   * des contenus regardés. Poids : vu en entier ×2, favori ×1.5, récence (demi-vie 30 jours).
+   * des contenus regardés. Poids : vu en entier ×2, favori ×1.5, style choisi ×1.5, récence (demi-vie 30 jours).
    * Score candidat = Σ goût(trait) normalisé + bonus note + petite nouveauté.
    */
   var DAY = 86400000;
@@ -1656,6 +1788,8 @@ IPTV.VERSION = "1.0.3";
     (it.cast || []).slice(0, 5).forEach(function (a) { t.push('a:' + util.norm(a)); });
     if (it.director) t.push('d:' + util.norm(it.director));
     if (it.year) t.push('y:' + Math.floor(it.year / 10));
+    // Styles normalisés (« Mes goûts ») : relie les genres hétérogènes des playlists aux choix du profil
+    if (IPTV.genres) IPTV.genres.match(it).forEach(function (id) { t.push('p:' + id); });
     return t;
   }
 
@@ -1697,6 +1831,8 @@ IPTV.VERSION = "1.0.3";
     });
     Object.keys(perItem).forEach(function (id) { add(IPTV.catalog.byId(id), perItem[id]); });
     P.favs().forEach(function (id) { add(IPTV.catalog.byId(id), 1.5); });
+    // Styles choisis par le profil : comptent comme un favori dans ce style
+    if (P.likes) P.likes().forEach(function (id) { t['p:' + id] = (t['p:' + id] || 0) + 1.5; });
     return t;
   }
 
@@ -2807,6 +2943,34 @@ IPTV.VERSION = "1.0.3";
   // Aides communes aux écrans
   // =====================================================================
   ui.button = button;
+
+  // Rafraîchissement forcé du catalogue + EPG ; btn = bouton à libeller pendant l'opération
+  // (opts.label = libellé normal, opts.onDone = rappel après succès)
+  var refreshing = false;
+  ui.refreshPlaylist = function (btn, opts) {
+    opts = opts || {};
+    if (refreshing) return Promise.resolve(false);
+    refreshing = true;
+    var labelEl = btn && (btn.querySelector('.hr-label') || btn);
+    var normal = opts.label || (labelEl ? labelEl.textContent : '');
+    if (btn) btn.classList.add('busy');
+    if (labelEl) labelEl.textContent = IPTV.i18n.t('settings.refreshing');
+    function restore() {
+      refreshing = false;
+      if (btn) btn.classList.remove('busy');
+      if (labelEl) labelEl.textContent = normal;
+    }
+    return IPTV.catalog.load({ force: true }).then(function () { return IPTV.epg.load({ force: true }); }).then(function () {
+      restore();
+      ui.toast(IPTV.i18n.t('settings.refreshDone'));
+      if (opts.onDone) opts.onDone();
+      return true;
+    }, function (e) {
+      restore();
+      ui.toast(IPTV.i18n.t('source.error', { msg: (e && e.message) || String(e) }), 6000);
+      return false;
+    });
+  };
   var epIds = {};
 
   ui.epCode = function (ep) { return 'S' + IPTV.util.pad(ep.season || 0) + 'E' + IPTV.util.pad(ep.episode || 0); };
@@ -3106,7 +3270,12 @@ IPTV.VERSION = "1.0.3";
       function save() {
         if (!String(st.name).trim()) { ui.toast(t('profile.nameEmpty')); return; }
         if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
-        else IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+        else {
+          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+          // étape facultative : choix des goûts, puis retour là où l'on était avant la création
+          ui.show('likes', { profileId: np.id, onDone: goBack }, { replace: true });
+          return;
+        }
         goBack();
       }
 
@@ -3125,6 +3294,7 @@ IPTV.VERSION = "1.0.3";
           });
         }));
       }
+      if (existing) buttons.push(ui.button(t('likes.title'), { class: 'btn' }, function () { ui.show('likes', { profileId: existing.id }); }));
       buttons.push(ui.button(t('btn.cancel'), { class: 'btn' }, function () { goBack(); }));
 
       var root = el('div.pe-screen', {}, [
@@ -3378,7 +3548,15 @@ IPTV.VERSION = "1.0.3";
       var hero = el('div.hero', {}, [heroImg, el('div.hero-shade'), el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot])]);
       var rowsBox = el('div.home-rows', { 'data-scroll-y': '' });
       var empty = el('div.home-empty', { text: t('home.empty') });
-      var root = el('div.home' + (kid ? '.home-kid' : ''), {}, [hero, rowsBox, empty, ui.menu(null, 'home')]);
+      var refreshBtn = el('button.home-refresh', { 'data-focus': '', type: 'button' }, [
+        el('span.hr-icon', { text: '⟳' }),
+        el('span.hr-label', { text: t('home.refresh') })
+      ]);
+      refreshBtn.addEventListener('click', function () {
+        // l'accueil se reconstruit via 'catalog:updated' (rangées) ; le focus reste sur le bouton
+        ui.refreshPlaylist(refreshBtn, { label: t('home.refresh'), onDone: function () { if (root.isConnected) refresh(); } });
+      });
+      var root = el('div.home' + (kid ? '.home-kid' : ''), {}, [hero, refreshBtn, rowsBox, empty, ui.menu(null, 'home')]);
       var rowEls = {};
       var curHero = null;
 
@@ -4564,6 +4742,76 @@ IPTV.VERSION = "1.0.3";
 })(window.IPTV);
 
 
+/* ---- ui/screens/likes.js ---- */
+(function (IPTV) {
+  'use strict';
+  var el = IPTV.util.el;
+  var ui = IPTV.ui;
+  function t(k, v) { return IPTV.i18n.t(k, v); }
+
+  // Écran « Mes goûts » : sélection multiple (sans limite) de styles
+  // params : { profileId, onDone }
+  ui.screens.likes = {
+    render: function (params) {
+      params = params || {};
+      var sel = {};
+      IPTV.profiles.likes(params.profileId).forEach(function (id) { sel[id] = true; });
+
+      var count = el('div.lk-count');
+      var grid = el('div.lk-grid', { 'data-scroll-y': '' });
+
+      function paintCount() {
+        var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
+        count.textContent = n ? t('likes.count', { n: n }) : t('likes.none');
+      }
+
+      IPTV.genres.list().forEach(function (g) {
+        var chip = el('button.lk-chip', { 'data-focus': '', type: 'button' }, [
+          el('span.lk-tick', { text: '✓' }),
+          el('span.lk-label', { text: g.label })
+        ]);
+        chip.classList.toggle('on', !!sel[g.id]);
+        chip.addEventListener('click', function () {
+          sel[g.id] = !sel[g.id];
+          chip.classList.toggle('on', !!sel[g.id]);
+          paintCount();
+        });
+        grid.appendChild(chip);
+      });
+
+      function finish() {
+        if (params.onDone) params.onDone(); else ui.back();
+      }
+
+      var saveBtn = ui.button(t('likes.save'), { class: 'btn primary' }, function () {
+        var ids = Object.keys(sel).filter(function (k) { return sel[k]; });
+        IPTV.profiles.setLikes(params.profileId, ids);
+        ui.toast(t('settings.saved'));
+        finish();
+      });
+
+      var root = el('div.lk-screen', {}, [
+        el('h1.lk-title', { text: t('likes.title') }),
+        el('div.lk-hint', { text: t('likes.hint') }),
+        count,
+        grid,
+        el('div.lk-buttons', {}, saveBtn)
+      ]);
+      paintCount();
+      return root;
+    },
+
+    // Retour = annuler sans enregistrer
+    onBack: function () {
+      var cur = ui.current();
+      var p = cur && cur.params;
+      if (p && p.onDone) p.onDone(); else ui.back();
+      return true;
+    }
+  };
+})(window.IPTV);
+
+
 /* ---- ui/screens/settings.js ---- */
 (function (IPTV) {
   'use strict';
@@ -4575,6 +4823,7 @@ IPTV.VERSION = "1.0.3";
     { id: 'version', label: 'settings.update' },
     { id: 'sources', label: 'settings.sources' },
     { id: 'categories', label: 'settings.categories' },
+    { id: 'likes', label: 'likes.title' },
     { id: 'kids', label: 'settings.kids' },
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
@@ -4732,6 +4981,17 @@ IPTV.VERSION = "1.0.3";
         });
       };
 
+      R.likes = function () {
+        panel.appendChild(head(t('likes.title')));
+        var p = IPTV.profiles.current();
+        var n = p ? IPTV.profiles.likes(p.id).length : 0;
+        panel.appendChild(note(n ? t('likes.count', { n: n }) : t('likes.none')));
+        panel.appendChild(btn(t('likes.title'), 'primary', function () {
+          if (!p) return;
+          ui.show('likes', { profileId: p.id });
+        }, 'likes'));
+      };
+
       R.kids = function () {
         panel.appendChild(head(t('settings.kidCats')));
         if (!st.kidSel) { st.kidSel = {}; IPTV.kids.allowedList().forEach(function (id) { st.kidSel[id] = true; }); }
@@ -4800,14 +5060,7 @@ IPTV.VERSION = "1.0.3";
       R.refresh = function () {
         panel.appendChild(head(t('settings.refresh')));
         var b = btn(t('settings.refresh'), 'primary', function () {
-          b.textContent = t('settings.refreshing');
-          IPTV.catalog.load({ force: true }).then(function () { return IPTV.epg.load({ force: true }); }).then(function () {
-            b.textContent = t('settings.refresh');
-            ui.toast(t('settings.refreshDone'));
-          }, function (e) {
-            b.textContent = t('settings.refresh');
-            ui.toast(t('source.error', { msg: errMsg(e) }), 6000);
-          });
+          ui.refreshPlaylist(b, { label: t('settings.refresh') });
         });
         panel.appendChild(b);
       };
@@ -5168,7 +5421,7 @@ IPTV.VERSION = "1.0.3";
     }
     rows.push(el('div.osd-hints', {}, [
       hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', t('player.aspect')),
-      isLive() ? hint('blue', t('player.prevChannel')) : null
+      hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen'))
     ]));
     return rows;
   }
@@ -5316,6 +5569,16 @@ IPTV.VERSION = "1.0.3";
     start(it, isLive() ? 0 : IPTV.watch.resumePos(it.id));
   }
 
+  /* ---------- Marquer comme vu (touche BLEUE, film/épisode) ---------- */
+  function markSeen() {
+    var it = S.item, dur = backend.duration() || it.dur || 0;
+    if (dur > 0) IPTV.watch.setProgress(it.id, dur, dur);
+    IPTV.watch.mark(it.id, true, { kind: it.kind, seriesId: it.seriesId, season: it.season, episode: it.episode, name: it.name });
+    IPTV.ui.toast(t('toast.markedSeen'));
+    // Épisode : on propose directement le suivant ; film : on quitte
+    if (hasNext()) { backend.pause(); startCountdown(); } else close();
+  }
+
   /* ---------- Zapping ---------- */
   function zap(delta) {
     if (!S.list || !S.list.length) return;
@@ -5383,6 +5646,7 @@ IPTV.VERSION = "1.0.3";
         showOsd(backend.paused() ? 0 : 3000);
         return true;
       }
+      if (code === K.BLUE) { markSeen(); return true; }
       if (code === K.CH_UP && hasNext()) { playIndex(S.index + 1); return true; }
       if (code === K.CH_DOWN && S.list && S.index > 0) { playIndex(S.index - 1); return true; }
     }

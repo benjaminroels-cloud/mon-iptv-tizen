@@ -139,7 +139,12 @@
       function save() {
         if (!String(st.name).trim()) { ui.toast(t('profile.nameEmpty')); return; }
         if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
-        else IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+        else {
+          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+          // étape facultative : choix des goûts, puis retour là où l'on était avant la création
+          ui.show('likes', { profileId: np.id, onDone: goBack }, { replace: true });
+          return;
+        }
         goBack();
       }
 
@@ -158,6 +163,7 @@
           });
         }));
       }
+      if (existing) buttons.push(ui.button(t('likes.title'), { class: 'btn' }, function () { ui.show('likes', { profileId: existing.id }); }));
       buttons.push(ui.button(t('btn.cancel'), { class: 'btn' }, function () { goBack(); }));
 
       var root = el('div.pe-screen', {}, [

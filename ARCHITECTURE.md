@@ -116,6 +116,10 @@ newcontent.ensureBaseline(seriesId)     // mémorise la référence à la 1re le
 app.enterProfile(id)  app.leaveProfile()  app.afterSetup()  app.demoUrl()
 app.checkNewContent()  app.exportToFile()  app.importFromFile()
 ```
+**genres** (styles « Mes goûts », src/core/genres.js)
+```ngenres.list() -> [{id, label, kw[]}]   genres.match(item) -> [id]   // mots-clés en mot entier sur genres + nom de catégorie
+profiles.likes(id?) -> [id]   profiles.setLikes(id, ids)
+```
 **reco**
 ```
 reco.recommended(n) -> Item[]
@@ -156,18 +160,18 @@ Item     {id, kind:'live'|'movie'|'series'|'episode', sourceId, name, logo, cate
           plot?, ext?, streamId?, seriesId?}
 SeriesInfo {seriesId, seasons:[{num, episodes:[Item(kind:'episode', season, episode, dur?)]}]}
 Prog     {start, stop (ms), title, desc}
-Profile  {id, name, avatar, type:'adult'|'kid', pin|null, created}
+Profile  {id, name, avatar, type:'adult'|'kid', pin|null, likes:[genreId], created}   // likes depuis le schéma 2
 ```
 `Item.id` = `${sourceId}:${kind}:${streamId|hash(url)}` — stable entre rafraîchissements.
 
-## 4. Schéma de stockage (SCHEMA_VERSION = 1)
+## 4. Schéma de stockage (SCHEMA_VERSION = 2)
 
 | Clé | Contenu |
 |---|---|
 | `iptv.schema` | entier |
 | `iptv.sources` | Source[] (identifiants : uniquement ici, sur la TV) |
 | `iptv.parentPin` | string\|null |
-| `iptv.settings` | {hiddenCats:{kind:[catId]}, catOrder:{kind:[catId]}, kidCats:[catId]\|null, refreshHours:6, aspect:'auto'} |
+| `iptv.settings` | {hiddenCats:{kind:[catId]}, catOrder:{kind:[catId]}, kidCats:[catId]\|null, refreshHours:24, aspect:'auto'} |
 | `iptv.profiles` | Profile[] |
 | `iptv.lastProfile` | id |
 | `iptv.p.<pid>.watch` | {itemId: {pos, dur, updated, done, kind, seriesId, season, episode, title}} |
@@ -187,6 +191,8 @@ Cache reconstructible (**IndexedDB** `iptv-cache`, magasin `kv`, hors localStora
 | `series.<id>` | SeriesInfo |
 
 Dans localStorage, seul `shell.code.*` (code de l'app, géré par la coquille) n'est pas une donnée utilisateur.
+
+Migrations : v1 = création ; v2 = `likes:[]` sur chaque profil, `refreshHours` 6 → 24 (mise à jour quotidienne).
 
 Règles :
 - Le cache IndexedDB (et d'anciennes clés `iptv.cache.*`) peut être effacé à tout moment ; tout le reste est **donnée utilisateur** et ne doit jamais être supprimé sans migration.

@@ -3,7 +3,7 @@
   // Stockage versionné. Règle : les clés hors "iptv.cache.*" sont des données utilisateur.
   // Tout changement de format → SCHEMA_VERSION + 1 et MIGRATIONS[nouvelle version].
   var PREFIX = 'iptv.';
-  var SCHEMA_VERSION = 1;
+  var SCHEMA_VERSION = 2;
   var mem = {}; // repli si localStorage plein ou indisponible
 
   function raw(k) {
@@ -109,6 +109,15 @@
       if (store.get('settings') === undefined) {
         store.set('settings', { hiddenCats: {}, catOrder: {}, kidCats: null, refreshHours: 6, aspect: 'auto' });
       }
+    },
+    2: function () {
+      // Goûts du profil (styles choisis) + rafraîchissement automatique 1 fois par jour
+      var list = store.get('profiles', []) || [];
+      list.forEach(function (p) { if (!Array.isArray(p.likes)) p.likes = []; });
+      store.set('profiles', list);
+      var s = store.get('settings', {}) || {};
+      if (!s.refreshHours || s.refreshHours === 6) s.refreshHours = 24;
+      store.set('settings', s);
     }
   };
   store.MIGRATIONS = MIGRATIONS;

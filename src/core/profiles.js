@@ -13,7 +13,8 @@
 
   profiles.create = function (o) {
     var p = { id: util.uid(), name: String(o.name || 'Profil').slice(0, 20), avatar: o.avatar || 'fox',
-      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, created: Date.now() };
+      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, likes: Array.isArray(o.likes) ? o.likes.slice() : [],
+      created: Date.now() };
     var list = all(); list.push(p); save(list);
     IPTV.bus.emit('profiles:changed');
     return p;
@@ -22,12 +23,19 @@
   profiles.update = function (id, patch) {
     var list = all().map(function (p) {
       if (p.id !== id) return p;
-      ['name', 'avatar', 'type', 'pin'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      ['name', 'avatar', 'type', 'pin', 'likes'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
       return p;
     });
     save(list);
     IPTV.bus.emit('profiles:changed');
   };
+
+  // Styles aimés (ids de IPTV.genres) du profil courant ou donné
+  profiles.likes = function (id) {
+    var p = id ? profiles.get(id) : profiles.current();
+    return p && Array.isArray(p.likes) ? p.likes : [];
+  };
+  profiles.setLikes = function (id, likes) { profiles.update(id, { likes: (likes || []).slice() }); };
 
   // Supprime le profil et toutes ses données
   profiles.remove = function (id) {
