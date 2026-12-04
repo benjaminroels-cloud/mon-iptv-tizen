@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- Source vectorielle du logo « Mon IPTV » : rendu en PNG par shell/make-logo.ps1 (icon.png, logo.png, banner.png) -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #303741; }
+  svg { display: block; }
+  text { font-family: Montserrat, "Segoe UI", Arial, sans-serif; font-weight: 800; }
+</style></head>
+<body>
+<svg id="logo" width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#343B46"/><stop offset="1" stop-color="#2A3039"/>
+    </linearGradient>
+    <linearGradient id="smile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F7C948"/><stop offset=".55" stop-color="#F28A3C"/><stop offset="1" stop-color="#EA4F7C"/>
+    </linearGradient>
+    <!-- Cadre arc-en-ciel : anneau (contour extérieur moins écran) -->
+    <clipPath id="ring">
+      <path clip-rule="evenodd" fill-rule="evenodd" d="
+        M 360 236 H 664 A 136 136 0 0 1 800 372 V 520 A 136 136 0 0 1 664 656 H 360 A 136 136 0 0 1 224 520 V 372 A 136 136 0 0 1 360 236 Z
+        M 384 304 H 640 A 86 86 0 0 1 726 390 V 502 A 86 86 0 0 1 640 588 H 384 A 86 86 0 0 1 298 502 V 390 A 86 86 0 0 1 384 304 Z"/>
+    </clipPath>
+    <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- Antennes -->
+  <line x1="496" y1="236" x2="434" y2="150" stroke="#F2A13F" stroke-width="18" stroke-linecap="round"/>
+  <line x1="528" y1="236" x2="604" y2="138" stroke="#58B4EA" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="428" cy="140" r="26" fill="#EE6A4D"/>
+  <circle cx="610" cy="128" r="26" fill="#58B4EA"/>
+  <ellipse cx="512" cy="240" rx="64" ry="34" fill="#F5B942"/>
+
+  <!-- Pieds (bulles) -->
+  <path d="M 392 640 L 470 640 L 404 712 Z" fill="#5B7BE8" stroke="#5B7BE8" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M 554 640 L 632 640 L 620 712 Z" fill="#E8507E" stroke="#E8507E" stroke-width="16" stroke-linejoin="round"/>
+
+  <!-- Cadre : secteurs de couleur fondus, découpés par l'anneau -->
+  <g clip-path="url(#ring)">
+    <g filter="url(#soft)" transform="translate(512 446)">
+      <path d="M0 0 L-400 -700 L400 -700 Z" fill="#F7D046"/>
+      <path d="M0 0 L400 -700 L800 -200 Z" fill="#F7B13D"/>
+      <path d="M0 0 L800 -200 L800 300 Z" fill="#F28A3C"/>
+      <path d="M0 0 L800 300 L300 800 Z" fill="#EC5A6E"/>
+      <path d="M0 0 L300 800 L-300 800 Z" fill="#9A5BE0"/>
+      <path d="M0 0 L-300 800 L-800 300 Z" fill="#4C86F0"/>
+      <path d="M0 0 L-800 300 L-800 -200 Z" fill="#3FC3E6"/>
+      <path d="M0 0 L-800 -200 L-400 -700 Z" fill="#6CCB5F"/>
+    </g>
+  </g>
+
+  <!-- Écran -->
+  <path fill="#262B34" d="M 384 304 H 640 A 86 86 0 0 1 726 390 V 502 A 86 86 0 0 1 640 588 H 384 A 86 86 0 0 1 298 502 V 390 A 86 86 0 0 1 384 304 Z"/>
+
+  <!-- Visage -->
+  <path d="M 392 432 Q 428 384 464 432" fill="none" stroke="#4FB2EC" stroke-width="24" stroke-linecap="round"/>
+  <path d="M 560 432 Q 596 384 632 432" fill="none" stroke="#F7C948" stroke-width="24" stroke-linecap="round"/>
+  <path d="M 420 488 Q 512 572 604 488" fill="none" stroke="url(#smile)" stroke-width="26" stroke-linecap="round"/>
+
+  <text x="512" y="872" text-anchor="middle" font-size="128" fill="#FFFFFF" letter-spacing="2">MON IPTV</text>
+</svg>
+</body></html>
