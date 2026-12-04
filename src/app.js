@@ -5,8 +5,13 @@
 
   var app = {};
 
+  // Adresse GitHub Pages des fichiers publiés (vide en banc dev : chemins relatifs à /docs)
+  app.remoteBase = function () {
+    return opts.remoteBase || (window.SHELL && SHELL.remoteBase) || '';
+  };
+
   app.demoUrl = function () {
-    return (opts.remoteBase || (window.SHELL && SHELL.remoteBase) || '') + 'test/demo.m3u';
+    return app.remoteBase() + 'test/demo.m3u';
   };
 
   function needsSetup() {

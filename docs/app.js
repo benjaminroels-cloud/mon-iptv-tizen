@@ -1,6 +1,6 @@
-/* IPTV 1.1.0 — généré par build.js, ne pas éditer */
+/* IPTV 1.1.1 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.1.0";
+IPTV.VERSION = "1.1.1";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -535,14 +535,34 @@ IPTV.VERSION = "1.1.0";
     { id: 'star', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#FACC15"/><polygon points="50,16 58.8,37.9 82.3,39.5 64.3,54.6 70,77.5 50,65 30,77.5 35.7,54.6 17.7,39.5 41.2,37.9" fill="#FFFFFF"/><circle cx="44" cy="46" r="2.5" fill="#1F2937"/><circle cx="56" cy="46" r="2.5" fill="#1F2937"/><path d="M44 54 Q50 59 56 54" stroke="#1F2937" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>' }
   ];
 
+  // Avatars illustrés (images publiées dans docs/avatars/<id>.jpg), affichés en premier.
+  // Ids stables : ils sont stockés dans les profils.
+  var PHOTOS = ['p-noel-lutin', 'p-noel-santa', 'p-noel-renne', 'p-noel-bonhomme',
+    'p-horreur-citrouille', 'p-horreur-fantome', 'p-horreur-squelette', 'p-horreur-zombie', 'p-horreur-vampire',
+    'p-chat-noir', 'p-sorcier', 'p-sorciere', 'p-superheros', 'p-astronaute', 'p-dragon', 'p-princesse',
+    'p-chevalier', 'p-gamer', 'p-foot', 'p-licorne'];
+
+  function base() {
+    var b = IPTV.app && IPTV.app.remoteBase ? IPTV.app.remoteBase() : '';
+    return b || '../docs/'; // banc dev : servi depuis /dev/
+  }
+
+  var all = null, allBase = null;
   function list() {
-    return AVATARS;
+    var b = base();
+    if (all && allBase === b) return all;
+    allBase = b;
+    all = PHOTOS.map(function (id) {
+      return { id: id, svg: '<img class="avatar-img" src="' + b + 'avatars/' + id + '.jpg" alt="">' };
+    }).concat(AVATARS);
+    return all;
   }
 
   function get(id) {
-    for (var i = 0; i < AVATARS.length; i++) {
-      if (AVATARS[i].id === id) {
-        return AVATARS[i].svg;
+    var l = list();
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].id === id) {
+        return l[i].svg;
       }
     }
     return AVATARS[0].svg;
@@ -5718,8 +5738,13 @@ IPTV.VERSION = "1.1.0";
 
   var app = {};
 
+  // Adresse GitHub Pages des fichiers publiés (vide en banc dev : chemins relatifs à /docs)
+  app.remoteBase = function () {
+    return opts.remoteBase || (window.SHELL && SHELL.remoteBase) || '';
+  };
+
   app.demoUrl = function () {
-    return (opts.remoteBase || (window.SHELL && SHELL.remoteBase) || '') + 'test/demo.m3u';
+    return app.remoteBase() + 'test/demo.m3u';
   };
 
   function needsSetup() {
