@@ -3,6 +3,8 @@
 # Outils attendus dans $Tools : jdk17\, sdk\ (cmdline-tools, platforms;android-34, build-tools;34.0.0, platform-tools), gradle\
 param(
   [switch]$Install,
+  [switch]$Public,   # APK publié (docs/tv.apk, téléchargeable par l'appli Downloader) : sans les avatars personnels
+
   [string]$Tv = "",
   [string]$Tools = "$env:USERPROFILE\android-tools"
 )
@@ -26,7 +28,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $local = "$root\shell\avatars-local"
 $entries = @()
 if (Test-Path "$assets\avatars-local") { Remove-Item -Recurse -Force "$assets\avatars-local" }
-if (Test-Path $local) {
+if ((Test-Path $local) -and -not $Public) {
   New-Item -ItemType Directory -Force "$assets\avatars-local" | Out-Null
   Get-ChildItem $local -File | Where-Object { $_.Extension -match '^\.(jpe?g|png|webp)$' } | Sort-Object Name | ForEach-Object {
     $safe = ($_.BaseName -replace '[^A-Za-z0-9_-]', '-') + $_.Extension.ToLower()
@@ -68,6 +70,10 @@ try {
 New-Item -ItemType Directory -Force "$root\build" | Out-Null
 Copy-Item "$here\app\build\outputs\apk\release\app-release.apk" "$root\build\MonIPTV.apk" -Force
 Write-Host "APK : $root\build\MonIPTV.apk"
+if ($Public) {
+  Copy-Item "$root\build\MonIPTV.apk" "$root\docs\tv.apk" -Force
+  Write-Host "Publié après push : ${base}tv.apk"
+}
 
 # 5. Installation sur le Chromecast (débogage USB activé ; accepter l'autorisation affichée sur la TV)
 if ($Install) {
