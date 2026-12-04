@@ -848,7 +848,13 @@ test('channels._parse : qualité, codec, clé de regroupement', () => {
   assert.equal(h.key, p('FR| TF1 HD').key);
   assert.equal(p('TF1 ᴴᴰ').quality, 'HD');
   assert.equal(p('TF1 ғʜᴅ').quality, 'FHD');
-  assert.notEqual(p('FR| TF1 HD').key, p('BE| TF1 HD').key);
+  // Pays et préfixes ignorés : une même chaîne FR/BE, « |FR| |4K| », « TF1 [FR] » est regroupée
+  assert.equal(p('FR| TF1 HD').key, p('BE| TF1 HD').key);
+  assert.equal(p('|FR| |4K| TF1').key, p('FR| TF1 HD').key);
+  assert.equal(p('|FR| |4K| TF1').quality, '4K');
+  assert.equal(p('TF1 [FR] FHD').key, p('FR TF1 HD').key);
+  assert.equal(p('TNT| France 2 HD').display, 'France 2');
+  assert.equal(p('UK| BBC One HD').display, 'BBC One');
   assert.notEqual(p('FR| TF1 +1 HD').key, p('FR| TF1 HD').key);
   assert.notEqual(p('FR| Canal+ FHD').key, p('FR| Canal FHD').key);
   const m6 = p('FR| M6 H.265 1080p');

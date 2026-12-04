@@ -98,6 +98,7 @@
     'player.noTracks': 'Aucune piste disponible',
     'player.noChannel': 'Aucune chaîne n° {n}',
     'player.quality': 'Qualité',
+    'player.qualityHint': '◀ ▶ puis OK',
     'player.qualityFallback': 'Version {from} indisponible : passage en {to}',
     'player.audio': 'Piste audio',
     'player.subs': 'Sous-titres',

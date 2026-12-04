@@ -39,10 +39,12 @@
         try { av.setTimeoutForBuffering(20); } catch (e) { /* optionnel */ }
         // Flux adaptatifs : démarrer sur la meilleure qualité possible
         try { if (/\.m3u8(\?|$)/i.test(url)) av.setStreamingProperty('ADAPTIVE_INFO', 'STARTBITRATE=HIGHEST'); } catch (e) { /* optionnel */ }
+        // Réponses d'un flux remplacé entre-temps (changement de qualité, zapping) : ignorées
         av.prepareAsync(function () {
-          var go = function () { av.play(); cbs.onReady(); };
+          if (cbs !== cb) return;
+          var go = function () { if (cbs !== cb) return; av.play(); cb.onReady(); };
           if (startSec > 0) av.seekTo(Math.floor(startSec * 1000), go, go); else go();
-        }, function (e) { cbs.onError(String(e)); });
+        }, function (e) { if (cbs === cb) cb.onError(String(e)); });
       },
       play: function () { try { av.play(); } catch (e) { /* rien */ } },
       pause: function () { try { av.pause(); } catch (e) { /* rien */ } },
@@ -101,7 +103,7 @@
         v.src = url;
         v.onloadedmetadata = function () {
           if (startSec > 0) v.currentTime = startSec;
-          v.play().then(function () { cbs.onReady(); }, function (e) { cbs.onError(String(e)); });
+          v.play().then(function () { if (cbs === cb) cb.onReady(); }, function (e) { if (cbs === cb) cb.onError(String(e)); });
           v.onloadedmetadata = null;
         };
       },
@@ -179,9 +181,16 @@
         el('div.osd-num', { text: String(it.num || '') }),
         it.logo ? el('img.osd-logo', { src: it.logo, onerror: function () { this.style.display = 'none'; } }) : null,
         el('div.osd-title', { text: it.name }),
-        S.variant ? el('div.osd-quality', { text: S.variant._label }) : null,
         el('div.osd-clock', { text: util.fmtClock(Date.now()) })
       ]));
+      // Chaîne regroupée : toutes les qualités affichées, ◀ ▶ pour choisir, OK pour passer à la qualité choisie
+      if (S.variant) {
+        var vs = it.variants;
+        if (S.qSel === undefined || S.qSel < 0 || S.qSel >= vs.length) S.qSel = vs.indexOf(S.variant);
+        rows.push(el('div.osd-qualities', {}, [el('span.osd-label', { text: t('player.quality') })].concat(vs.map(function (v, i) {
+          return el('span.osd-q' + (v === S.variant ? '.cur' : '') + (i === S.qSel ? '.sel' : ''), { text: v._label });
+        })).concat([el('span.osd-qhint', { text: t('player.qualityHint') })])));
+      }
       if (now) {
         rows.push(el('div.osd-prog', {}, [
           el('span.osd-label', { text: t('player.now') }),
@@ -333,7 +342,7 @@
 
   // Chaîne regroupée : version à lire (choix mémorisé / qualité par défaut), versions déjà essayées en échec
   function start(item, startSec, variant) {
-    if (S.item !== item || !S.tried) S.tried = {};
+    if (S.item !== item || !S.tried) { S.tried = {}; S.qSel = undefined; }
     S.item = item;
     S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
     if (S.variant) S.tried[S.variant.id] = true;
@@ -369,6 +378,7 @@
           var other = item.variants.filter(function (v) { return !S.tried[v.id]; })[0];
           if (other) {
             IPTV.ui.toast(t('player.qualityFallback', { from: playing._label, to: other._label }), 4000);
+            S.qSel = undefined; // la sélection suit la version en cours
             start(item, 0, other);
             return;
           }
@@ -430,6 +440,23 @@
     if (it) { S.list.push(it); playIndex(S.list.length - 1); }
   }
 
+  /* ---------- Qualité en direct (rangée de l'OSD) ---------- */
+  function qualityKey(code) {
+    var K = IPTV.nav.KEYS, vs = S.item.variants;
+    if (!osdVisible()) { S.qSel = vs.indexOf(S.variant); showOsd(8000); return; }
+    if (code === K.LEFT || code === K.RIGHT) {
+      S.qSel = Math.max(0, Math.min(vs.length - 1, S.qSel + (code === K.RIGHT ? 1 : -1)));
+      showOsd(8000);
+      return;
+    }
+    var v = vs[S.qSel];
+    if (!v || v === S.variant) { hideOsd(); return; }
+    IPTV.channels.choose(S.item, v._label); // mémorisé pour cette chaîne
+    S.tried = {};
+    IPTV.ui.toast(t('player.quality') + ' : ' + v._label);
+    start(S.item, 0, v);
+  }
+
   /* ---------- Touches ---------- */
   function onKey(code) {
     var K = IPTV.nav.KEYS;
@@ -451,6 +478,7 @@
       if (code === K.CH_DOWN || code === K.DOWN) { zap(-1); return true; }
       if (code === K.BLUE || code === K.PRECH) { previousChannel(); return true; }
       if (code >= 48 && code <= 57) { numberInput(String(code - 48)); return true; }
+      if (S.variant && (code === K.LEFT || code === K.RIGHT || code === K.ENTER)) { qualityKey(code); return true; }
       if (code === K.ENTER || code === K.LEFT || code === K.RIGHT) { showOsd(); return true; }
     } else {
       var step = 0;

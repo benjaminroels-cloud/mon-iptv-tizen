@@ -27,16 +27,24 @@
     { re: /^(HDR|HDR10|DOLBY|RAW|BACKUP|BK|ALT|MULTI|ᴿᴬᵂ)$/, x: true }
   ];
 
+  // Codes seuls (pas « France », qui fait partie de noms comme « France 2 »)
+  var COUNTRY = /^(FR|FRA|BE|BEL|CH|LU|LUX|CA|QC|MA|DZ|TN|AFR|VIP|TNT)$/;
+
   function clean(s) {
     s = String(s || '');
     try { s = s.normalize('NFKC'); } catch (e) { /* ancien moteur */ }
-    return s.replace(/[ʜᴅғꜰꜱᴋᴜᴠᴇᴄʀᴀᴡ]/g, function (c) { return SMALL[c] || c; });
+    return s.replace(/[ʜᴅғꜰꜱᴋᴜᴠᴇᴄʀᴀᴡ]/g, function (c) { return SMALL[c] || c; })
+      .replace(/[◉●○◎★☆✓✔✅►▶•♦◆■□▪⚡🔴🟢]/g, ' '); // décorations
   }
 
   function parse(name) {
-    var s = clean(name).trim(), prefix = '';
-    var pm = s.match(/^\s*[|[(]?\s*([A-Z]{2,3})\s*[|\]):-]\s*/);
-    if (pm) { prefix = pm[1]; s = s.slice(pm[0].length); }
+    var s = clean(name).trim(), prefix = '', pm, guard = 0;
+    // Préfixes successifs « |FR| », « FR: », « [4K] », « FR - » (codes pays ou qualité) : retirés du nom
+    while (guard++ < 4 && (pm = s.match(/^\s*[|[(]?\s*([A-Za-z0-9]{2,8})\s*[|\]):]\s*/) || s.match(/^\s*([A-Z]{2,3})\s+-\s+/))) {
+      var tok = pm[1].toUpperCase(), isTag = TAGS.some(function (g) { return g.re.test(tok); });
+      if (!prefix && !isTag) prefix = tok;
+      s = s.slice(pm[0].length) + (isTag ? ' ' + tok : ''); // une qualité en préfixe (« |4K| ») est analysée comme les autres
+    }
     s = s.replace(/\b([HX])\.26([45])\b/gi, '$126$2'); // « H.265 » : un seul jeton
     var qual = '', codec = '', fps = '', extra = [];
     // Jetons séparés par espaces / ponctuation ; les crochets « [FHD] » « (4K) » sont des jetons comme les autres
@@ -51,11 +59,14 @@
       }
       return true;
     });
+    // Codes pays au début ou à la fin (« FR TF1 », « TF1 [FR] ») : pas dans la clé, une même chaîne FR/BE est regroupée
+    while (kept.length > 1 && COUNTRY.test(kept[0].toUpperCase())) { if (!prefix) prefix = kept[0].toUpperCase(); kept.shift(); }
+    while (kept.length > 1 && COUNTRY.test(kept[kept.length - 1].toUpperCase())) kept.pop();
     var base = kept.join(' ').trim() || s.trim();
-    var key = util.norm(prefix) + '|' + util.norm(base).replace(/[^a-z0-9+]/g, '');
+    var key = util.norm(base).replace(/[^a-z0-9+]/g, '');
     var label = [qual, codec, fps].concat(extra).filter(Boolean).join(' ');
     return { prefix: prefix, base: base, quality: qual, rank: qual ? RANK[qual] : 2, codec: codec, label: label, key: key,
-      display: (prefix ? prefix + ' | ' : '') + base };
+      display: base };
   }
 
   // Analyse mémorisée hors de l'objet (le catalogue est sauvegardé tel quel dans IndexedDB)
@@ -79,7 +90,7 @@
     live.forEach(function (ch) {
       var p = q(ch);
       var k = ch.sourceId + ':' + p.key;
-      if (!p.key || /\|$/.test(p.key)) k = ch.id; // nom vide après nettoyage : pas de regroupement
+      if (!p.key) k = ch.id; // nom vide après nettoyage : pas de regroupement
       var g = groups[k];
       if (!g) { g = groups[k] = { k: k, list: [] }; order.push(g); }
       g.list.push(ch);
