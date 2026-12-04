@@ -282,9 +282,19 @@
         });
       }
 
+      // Badges « nouvelle saison » des onglets, mis à jour sans reconstruire (le focus reste en place)
+      function paintTabBadges() {
+        Array.prototype.forEach.call(tabs.children, function (b) {
+          var on = IPTV.newcontent.seasonRibbon(item.id, b._num) === 'season', badge = b.querySelector('.dt-tab-new');
+          if (on && !badge) b.appendChild(el('span.dt-tab-new', { text: t('badge.newSeason') }));
+          else if (!on && badge) badge.remove();
+        });
+      }
+
       function refresh() {
         if (!root.isConnected) return;
         paintButtons();
+        if (info) paintTabBadges();
         var rows = eps.querySelectorAll('.ep');
         for (var i = 0; i < rows.length; i++) updateEp(rows[i]);
         if (IPTV.player.isOpen()) return;

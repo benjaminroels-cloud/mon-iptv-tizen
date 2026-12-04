@@ -166,6 +166,8 @@ public class MainActivity extends Activity {
     }
 
     private void setupWeb() {
+        // Inspection par adb (appareil autorisé seulement) : transfert des données depuis la Samsung, diagnostic
+        WebView.setWebContentsDebuggingEnabled(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);

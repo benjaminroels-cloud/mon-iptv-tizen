@@ -401,7 +401,9 @@
       R.backup = function () {
         panel.appendChild(head(t('settings.backup')));
         panel.appendChild(btn(t('settings.export'), 'primary', showExport));
-        if (IPTV.app && IPTV.app.exportToFile) {
+        // Fichier : clé USB / Documents sur Samsung, téléchargement dans le navigateur ; rien sur Google TV (pas d'accès fichiers)
+        var fileOk = !!(window.tizen && tizen.filesystem) || !window.AV;
+        if (fileOk && IPTV.app && IPTV.app.exportToFile) {
           panel.appendChild(btn(t('settings.exportFile'), '', function () {
             IPTV.app.exportToFile().then(function (p) { ui.toast(t('settings.exportedTo', { path: p })); }, function (e) { ui.toast(errMsg(e), 5000); });
           }));
@@ -412,7 +414,7 @@
             if (IPTV.store.importAll(String(v).trim())) afterImport(); else ui.toast(t('settings.importError'));
           });
         }));
-        if (IPTV.app && IPTV.app.importFromFile) {
+        if (fileOk && IPTV.app && IPTV.app.importFromFile) {
           panel.appendChild(btn(t('settings.importFile'), '', function () {
             IPTV.app.importFromFile().then(afterImport, function (e) { ui.toast(errMsg(e), 5000); });
           }));

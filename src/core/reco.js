@@ -181,7 +181,7 @@
     return [P.currentId(), IPTV.kids && IPTV.kids.active() ? 'k' : '',
       IPTV.watch.history().map(function (e) { return e.itemId + ':' + (e.updated || 0) + (e.done ? 'd' : ''); }).join(','),
       P.favs().join(','), P.likes ? P.likes().join(',') : '',
-      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null)].join('|');
+      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null)].join('|');
   }
   function memoize(name, fn) {
     return function (n) {

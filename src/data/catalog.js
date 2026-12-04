@@ -52,12 +52,17 @@
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
-    liveView = IPTV.channels ? IPTV.channels.group(data.live) : data.live;
+    var C = IPTV.channels, on = !!(C && C.enabled());
+    liveView = on ? C.group(data.live) : data.live;
     // Les ids des versions regroupées (favoris, dernière chaîne…) désignent le groupe
     liveView.forEach(function (g) {
       byId[g.id] = g;
       if (g.variants) g.variants.forEach(function (v) { byId[v.id] = g; });
     });
+    // Regroupement désactivé : les ids de groupe déjà mémorisés (« g:… ») restent valables → version choisie
+    if (C && !on) {
+      C.group(data.live, true).forEach(function (g) { if (g.variants && !byId[g.id]) byId[g.id] = C.pick(g); });
+    }
   }
 
   function list(kind) { return kind === 'live' ? liveView : data[kind]; }

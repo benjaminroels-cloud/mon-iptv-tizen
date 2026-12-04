@@ -910,3 +910,34 @@ test('groupQualities désactivé : liste non regroupée', () => {
   I.catalog.regroup();
   assert.equal(I.catalog.live().length, 5);
 });
+
+test('groupQualities désactivé : un id de groupe mémorisé désigne encore une version', () => {
+  const { I } = liveSetup();
+  const gid = I.catalog.live().find((c) => c.variants).id;
+  setS(I, { groupQualities: false });
+  I.catalog.regroup();
+  const it = I.catalog.byId(gid);
+  assert.ok(it && !it.variants && /TF1/.test(it.name), 'favori / dernière chaîne « g:… » toujours résolu');
+});
+
+test('favoris : version et groupe = même chaîne (affichage, retrait)', () => {
+  const { I } = liveSetup();
+  const p = I.profiles.create({ name: 'A' }); I.profiles.select(p.id);
+  const g = I.catalog.live().find((c) => c.variants);
+  I.profiles.toggleFav('x:live:1'); // favori mémorisé avant le regroupement (id de version)
+  assert.equal(I.profiles.isFav(g.id), true);
+  assert.equal(I.profiles.toggleFav(g.id), false, 'retrait depuis le groupe');
+  assert.deepEqual(I.profiles.favs(), []);
+});
+
+test('newcontent : marquer la nouvelle saison vue lève le ruban', async () => {
+  const { I, pixel } = setupSeries();
+  watchEp(I, pixel, pixel._episodes[0]);
+  await H.tick(); await I.newcontent.scan();
+  const r2 = H.loadDemo('demo_s2.m3u', 's1');
+  await I.newcontent.scan();
+  assert.equal(I.newcontent.alerts().length, 1);
+  const s2 = r2.series.find((s) => s.id === pixel.id)._episodes.filter((e) => e.season === 2);
+  I.watch.markMany(s2, true);
+  assert.equal(I.newcontent.alerts().length, 0);
+});

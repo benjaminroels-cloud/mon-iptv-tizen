@@ -38,6 +38,9 @@
     var sid = src.id;
     return api(src, null).then(function (info) {
       if (info && info.user_info && String(info.user_info.auth) === '0') throw new Error('Identifiants refusés');
+      // Abonnement expiré, suspendu… : message clair plutôt qu'une liste vide
+      var stt = info && info.user_info && info.user_info.status;
+      if (stt && !/^active$/i.test(String(stt))) throw new Error('Compte IPTV : ' + stt);
       return Promise.all([
         api(src, 'get_live_categories'), api(src, 'get_live_streams'),
         api(src, 'get_vod_categories'), api(src, 'get_vod_streams'),

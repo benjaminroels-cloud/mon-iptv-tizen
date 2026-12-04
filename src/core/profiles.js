@@ -74,13 +74,19 @@
   profiles.setData = function (name, val) { if (currentId) store.set(profiles.key(name), val); };
 
   profiles.favs = function () { return profiles.data('favs', []) || []; };
-  profiles.isFav = function (itemId) { return profiles.favs().indexOf(itemId) >= 0; };
+  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe)
+  function sameItem(favId, itemId) {
+    if (favId === itemId) return true;
+    var C = IPTV.catalog, it = C && C.byId(itemId);
+    return !!it && C.byId(favId) === it;
+  }
+  profiles.isFav = function (itemId) { return profiles.favs().some(function (f) { return sameItem(f, itemId); }); };
   profiles.toggleFav = function (itemId) {
-    var f = profiles.favs(), i = f.indexOf(itemId);
-    if (i >= 0) f.splice(i, 1); else f.unshift(itemId);
+    var f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId); });
+    if (had) f = f.filter(function (x) { return !sameItem(x, itemId); }); else f.unshift(itemId);
     profiles.setData('favs', f);
     IPTV.bus.emit('favs:changed', itemId);
-    return i < 0;
+    return !had;
   };
 
   IPTV.profiles = profiles;

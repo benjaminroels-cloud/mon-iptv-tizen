@@ -71,6 +71,7 @@
     if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
     if (!done && !e.seriesId && !e.kind) delete w[itemId]; else w[itemId] = e;
     save(w);
+    if (done && IPTV.newcontent) IPTV.newcontent.onEpisodesMarked([itemId]);
     IPTV.bus.emit('watch:changed', itemId);
   };
 
@@ -87,7 +88,10 @@
     // Référence des épisodes connus (badge V de la série sans recharger ses infos)
     var sids = {};
     episodes.forEach(function (ep) { if (ep.seriesId) sids[ep.seriesId] = true; });
-    if (IPTV.newcontent) Object.keys(sids).forEach(function (s) { IPTV.newcontent.ensureBaseline(s); });
+    if (IPTV.newcontent) {
+      Object.keys(sids).forEach(function (s) { IPTV.newcontent.ensureBaseline(s); });
+      if (done) IPTV.newcontent.onEpisodesMarked(episodes.map(function (ep) { return ep.id; }));
+    }
     IPTV.bus.emit('watch:changed', null);
   };
 

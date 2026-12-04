@@ -20,7 +20,7 @@
       var it = IPTV.catalog.byId(id);
       if (!it || !IPTV.catalog.visible(it)) return;
       if (filter && it.kind !== filter) return;
-      out.push(it);
+      if (out.indexOf(it) < 0) out.push(it); // version et groupe d'une même chaîne : une seule fois
     });
     return out;
   }

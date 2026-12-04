@@ -14,6 +14,7 @@
 4. JavaScript ES2017 max, IIFE `(function (IPTV) { ... })(window.IPTV);`, pas de bibliothèque externe.
 4b. **Version de test** (fonction à valider sur la TV avant publication) : `node build.js --beta` → `docs/beta/` seulement (ne pas toucher version.json ni lancer `node build.js` sans argument), push. Sur la TV : Paramètres → Version de test : activée. Une fois validé : build normal + version.json. Attention : `src/` peut alors contenir du code pas encore publié.
 5. Modifier `shell/` (config.xml, privilèges, icône, loader.js) impose une **réinstallation** sur la TV (`shell\package.ps1 -Install`). Tout le reste se met à jour par `git push`.
+5c. **Télécommande Chromecast sans touches de couleur ni INFO** : toute action liée à une touche de couleur doit aussi être accessible par OK, appui long OK (lecteur : menu Options) ou un bouton à l'écran.
 5b. **Google TV (Chromecast)** : `android/` = coquille Android (WebView + ExoPlayer ; `assets/android-shim.js` imite `webapis.avplay` et `tizen.application`, le code de `src/` est le même). `powershell -File android\build.ps1 [-Install -Tv IP]` (outils dans `~\android-tools`). Garder `android/moniptv.keystore` + `keystore.pass` (ignorés par git) : une autre clé impose de désinstaller l'appli.
 6. Outils Tizen : lancer avec `$env:__COMPAT_LAYER='RunAsInvoker'` et le JDK `~\tizen-studio\jdk\bin` dans le PATH (ils demandent l'élévation sans en avoir besoin).
 

@@ -283,6 +283,8 @@
 
   function onKeyUp(e) {
     if (e.keyCode !== KEYS.ENTER) return;
+    var top = nav.top();
+    if (top && top.onKeyUp && top.onKeyUp(KEYS.ENTER, e) === true) { clearEnter(); e.preventDefault(); return; }
     var s = enterState;
     clearEnter();
     if (!s) return;

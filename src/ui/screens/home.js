@@ -13,7 +13,7 @@
     list = [];
     W.continueList().forEach(function (e) {
       var base = e.seriesId ? C.byId(e.seriesId) : C.byId(e.itemId);
-      if (!base) return;
+      if (!base || !C.visible(base)) return; // catégorie masquée ou retirée du profil Enfant
       var it = Object.assign({}, base, { _entry: e });
       if (e.seriesId) it.name = base.name + ' · ' + ui.epCode({ season: e.season, episode: e.episode });
       list.push(it);
@@ -23,7 +23,7 @@
     list = [];
     IPTV.newcontent.alerts().forEach(function (a) {
       var s = C.byId(a.seriesId);
-      if (s && list.indexOf(s) < 0) list.push(s);
+      if (s && C.visible(s) && list.indexOf(s) < 0) list.push(s);
     });
     rows.push({ key: 'newSeasons', title: t('home.newSeasons'), items: list });
 
@@ -36,7 +36,8 @@
     rows.push({ key: 'recent', title: t('home.recent'), items: IPTV.reco.recentlyAdded(30) });
 
     list = [];
-    IPTV.profiles.favs().forEach(function (id) { var it = C.byId(id); if (it && C.visible(it)) list.push(it); });
+    // Un même favori peut être mémorisé sous l'id d'une version et sous l'id du groupe : affiché une fois
+    IPTV.profiles.favs().forEach(function (id) { var it = C.byId(id); if (it && C.visible(it) && list.indexOf(it) < 0) list.push(it); });
     rows.push({ key: 'favs', title: t('home.favs'), items: list, favRow: true });
 
     return rows.filter(function (r) { return r.items && r.items.length; });
@@ -134,7 +135,7 @@
 
       function favChannels() {
         return IPTV.profiles.favs().map(function (id) { return IPTV.catalog.byId(id); })
-          .filter(function (it) { return it && it.kind === 'live'; });
+          .filter(function (it, i, a) { return it && it.kind === 'live' && a.indexOf(it) === i; });
       }
 
       function fill() {

@@ -84,8 +84,8 @@
   channels.enabled = function () { return settings().groupQualities !== false; };
 
   /** Liste affichée à partir des chaînes d'origine (ordre et numéros conservés : position de la 1re version) */
-  channels.group = function (live) {
-    if (!channels.enabled()) return live;
+  channels.group = function (live, force) {
+    if (!force && !channels.enabled()) return live;
     var groups = {}, order = [];
     live.forEach(function (ch) {
       var p = q(ch);

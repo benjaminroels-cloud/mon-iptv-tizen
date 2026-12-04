@@ -225,7 +225,8 @@
     }
     rows.push(el('div.osd-hints', {}, [
       hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', S.variant ? t('player.quality') : t('player.aspect')),
-      hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen'))
+      hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen')),
+      el('span.osd-hint', { text: t('player.longOk') })
     ]));
     return rows;
   }
@@ -247,7 +248,18 @@
   /* ---------- Panneau d'options (pistes, sous-titres, format) ---------- */
   function openPanel(kind) {
     var p = q('.player-panel'), tr = backend.tracks(), items = [], title;
-    if (kind === 'audio') {
+    if (kind === 'menu') {
+      // Menu Options (appui long sur OK) : mêmes actions que les touches de couleur
+      title = t('player.options');
+      items = [
+        { label: t('player.audio') + '…', keep: true, run: function () { openPanel('audio'); } },
+        { label: t('player.subs') + '…', keep: true, run: function () { openPanel('text'); } },
+        S.variant ? { label: t('player.quality') + '…', keep: true, run: function () { openPanel('quality'); } }
+          : { label: t('player.aspect') + '…', keep: true, run: function () { openPanel('aspect'); } },
+        isLive() ? { label: t('player.prevChannel'), keep: true, run: function () { previousChannel(); } }
+          : { label: t('btn.markSeen'), keep: true, run: function () { markSeen(); } }
+      ];
+    } else if (kind === 'audio') {
       title = t('player.audio');
       items = tr.audio.map(function (a) { return { label: a.label, active: a.active, run: function () { backend.setTrack('audio', a.index); } }; });
     } else if (kind === 'text') {
@@ -352,7 +364,7 @@
     q('.player-spinner').classList.add('show');
     if (item.kind === 'live') {
       var last = IPTV.watch.lastChannel();
-      if (last && last !== item.id) IPTV.watch.setPrevChannel(last);
+      if (last && last !== item.id && IPTV.catalog.byId(last) !== item) IPTV.watch.setPrevChannel(last);
       IPTV.watch.setLastChannel(item.id);
     }
     if (item.kind === 'episode') IPTV.newcontent.onEpisodeStarted(item.seriesId, item.season, item.id);
@@ -434,10 +446,12 @@
   }
   function previousChannel() {
     var prev = IPTV.watch.prevChannel();
-    if (!prev) return;
-    for (var i = 0; i < S.list.length; i++) if (S.list[i].id === prev) { playIndex(i); return; }
-    var it = IPTV.catalog.byId(prev);
-    if (it) { S.list.push(it); playIndex(S.list.length - 1); }
+    // L'id mémorisé peut être celui d'une version : byId renvoie la chaîne affichée (groupe)
+    var it = prev && IPTV.catalog.byId(prev);
+    if (!it) return;
+    var i = S.list.indexOf(it);
+    if (i < 0) { S.list.push(it); i = S.list.length - 1; }
+    playIndex(i);
   }
 
   /* ---------- Qualité en direct (rangée de l'OSD) ---------- */
@@ -458,7 +472,7 @@
   }
 
   /* ---------- Touches ---------- */
-  function onKey(code) {
+  function onKey(code, e) {
     var K = IPTV.nav.KEYS;
     if (S.panel) {
       if (code === K.BACK) { closePanel(); return true; }
@@ -467,6 +481,19 @@
     if (S.countdown) {
       if (code === K.ENTER) { cancelCountdown(); playIndex(S.index + 1); return true; }
       if (code === K.BACK) { cancelCountdown(); if (backend.duration() - backend.time() < 3) close(); return true; }
+    }
+    // OK : action au relâchement (court) ; appui long = menu Options (télécommandes sans touches de couleur)
+    if (code === K.ENTER) {
+      if (e && e.repeat) return true;
+      if (!S.okTimer) {
+        S.okLong = false;
+        S.okTimer = setTimeout(function () {
+          if (!S) return;
+          S.okTimer = null; S.okLong = true;
+          openPanel('menu');
+        }, IPTV.nav.longPress.ms);
+      }
+      return true;
     }
     if (code === K.RED) { openPanel('audio'); return true; }
     if (code === K.GREEN) { openPanel('text'); return true; }
@@ -478,8 +505,8 @@
       if (code === K.CH_DOWN || code === K.DOWN) { zap(-1); return true; }
       if (code === K.BLUE || code === K.PRECH) { previousChannel(); return true; }
       if (code >= 48 && code <= 57) { numberInput(String(code - 48)); return true; }
-      if (S.variant && (code === K.LEFT || code === K.RIGHT || code === K.ENTER)) { qualityKey(code); return true; }
-      if (code === K.ENTER || code === K.LEFT || code === K.RIGHT) { showOsd(); return true; }
+      if (S.variant && (code === K.LEFT || code === K.RIGHT)) { qualityKey(code); return true; }
+      if (code === K.LEFT || code === K.RIGHT) { showOsd(); return true; }
     } else {
       var step = 0;
       if (code === K.RIGHT) step = 10; else if (code === K.LEFT) step = -10;
@@ -489,10 +516,10 @@
         var d = backend.duration(), p = Math.max(0, Math.min(d ? d - 3 : 1e9, backend.time() + step));
         backend.seek(p); showOsd(); setTimeout(onTick, 300); return true;
       }
-      if (code === K.ENTER || code === K.PLAYPAUSE || code === K.PLAY || code === K.PAUSE) {
+      if (code === K.PLAYPAUSE || code === K.PLAY || code === K.PAUSE) {
         if (code === K.PLAY) backend.play();
         else if (code === K.PAUSE) backend.pause();
-        else if (backend.paused()) backend.play(); else backend.pause();
+        else togglePause();
         saveProgress();
         showOsd(backend.paused() ? 0 : 3000);
         return true;
@@ -508,8 +535,25 @@
     return true; // le lecteur capture toutes les touches
   }
 
+  function togglePause() { if (backend.paused()) backend.play(); else backend.pause(); }
+
+  // Relâchement de OK : action courte (pause / bandeau / qualité) si l'appui long n'a pas ouvert le menu
+  function onOkUp() {
+    var K = IPTV.nav.KEYS;
+    if (S.okTimer) {
+      clearTimeout(S.okTimer); S.okTimer = null;
+      if (S.panel) return false;
+      if (isLive()) { if (S.variant) qualityKey(K.ENTER); else showOsd(); }
+      else { togglePause(); saveProgress(); showOsd(backend.paused() ? 0 : 3000); }
+      return true;
+    }
+    if (S.okLong) { S.okLong = false; return true; } // relâchement après l'ouverture du menu
+    return false; // panneau ouvert : la navigation active l'élément
+  }
+
   function close() {
     if (!S) return;
+    clearTimeout(S.okTimer);
     saveProgress();
     cancelCountdown();
     clearInterval(saveTimer); clearInterval(tickTimer); clearTimeout(hideTimer); clearTimeout(numTimer);
@@ -543,7 +587,8 @@
     root.classList.add('show');
     document.body.classList.add('playing');
     if (!layer) {
-      layer = { root: root, onKey: function (code) { return S ? onKey(code) : false; }, onBack: function () { return S ? onKey(IPTV.nav.KEYS.BACK) : false; } };
+      layer = { root: root, onKey: function (code, e) { return S ? onKey(code, e) : false; }, onKeyUp: function (code) { return S ? onOkUp() : false; },
+        onBack: function () { return S ? onKey(IPTV.nav.KEYS.BACK) : false; } };
       IPTV.nav.push(layer);
     }
     var resume = opts.resume !== undefined ? opts.resume : (item.kind === 'live' ? 0 : IPTV.watch.resumePos(item.id));

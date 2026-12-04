@@ -171,6 +171,15 @@
     newcontent.ensureBaseline(seriesId);
   };
 
+  // Épisodes marqués « vus » à la main (épisode, saison, série) : les alertes qui les concernent sont levées
+  newcontent.onEpisodesMarked = function (episodeIds) {
+    var set = {};
+    (episodeIds || []).forEach(function (id) { set[id] = true; });
+    var alerts = getAlerts(), before = alerts.length;
+    alerts = alerts.filter(function (a) { return !(a.newIds || []).some(function (id) { return set[id]; }); });
+    if (alerts.length !== before) { saveAlerts(alerts); IPTV.bus.emit('newcontent:changed'); }
+  };
+
   // Première fois qu'on regarde (ou marque) cette série : on mémorise la référence
   newcontent.ensureBaseline = function (seriesId) {
     if (seriesId && !states()[seriesId]) {

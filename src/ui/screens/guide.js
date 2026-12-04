@@ -221,7 +221,8 @@
       root._key = function (code) {
         var K = nav.KEYS;
         switch (code) {
-          case K.UP: moveRow(-1); return true;
+          // Haut sur la première chaîne : choix de la catégorie (télécommandes sans touche JAUNE)
+          case K.UP: if (st.row === 0) chooseCategory(); else moveRow(-1); return true;
           case K.DOWN: moveRow(1); return true;
           case K.LEFT: moveCol(-1); return true;
           case K.RIGHT: moveCol(1); return true;
@@ -238,8 +239,8 @@
 
       // ---------- init ----------
       setChannels();
-      var last = IPTV.watch.lastChannel();
-      for (i = 0; i < st.channels.length; i++) if (st.channels[i].id === last) { st.row = i; break; }
+      var last = IPTV.catalog.byId(IPTV.watch.lastChannel());
+      for (i = 0; i < st.channels.length; i++) if (st.channels[i] === last) { st.row = i; break; }
       st.top = Math.max(0, Math.min(Math.max(0, st.channels.length - VIS), st.row - 2));
       st.scrollX = Math.max(0, px(now0 - 30 * MIN));
       renderRows();
