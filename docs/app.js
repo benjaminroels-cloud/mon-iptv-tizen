@@ -1,6 +1,6 @@
-/* IPTV 1.2.3 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.4 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.3";
+IPTV.VERSION = "1.2.4";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -332,6 +332,8 @@ IPTV.VERSION = "1.2.3";
     'btn.unfav': 'Retirer des favoris',
     'btn.markSeen': 'Marquer comme vu',
     'btn.markUnseen': 'Marquer comme non vu',
+    'btn.seasonSeen': 'Saison {n} vue',
+    'btn.seasonUnseen': 'Saison {n} non vue',
     'btn.episodes': 'Épisodes',
     'season.n': 'Saison {n}',
     'episode.n': 'Épisode {n}',
@@ -1975,16 +1977,40 @@ IPTV.VERSION = "1.2.3";
     P.setData('alertsShown', shown.slice(-200));
   };
 
+  /**
+   * Saisons pas encore commencées alors que la dernière saison regardée est terminée
+   * (ex. saisons 1-2 vues, saison 3 jamais lancée → [3]). Calculé sur la référence mémorisée,
+   * donc sans appel réseau ; indépendant des alertes (rattrape une saison déjà présente au 1er visionnage).
+   */
+  newcontent.unseenSeasons = function (seriesId) {
+    var s = states()[seriesId];
+    if (!s || !s.seasons.length) return [];
+    var w = IPTV.watch, bySeason = {}, k = 0;
+    // s.ids suit l'ordre de s.seasons (cf. snapshot), s.counts donne la taille de chaque saison
+    s.seasons.forEach(function (n) {
+      bySeason[n] = s.ids.slice(k, k + (s.counts[n] || 0));
+      k += s.counts[n] || 0;
+    });
+    var last = null;
+    s.seasons.forEach(function (n) {
+      if (bySeason[n].some(function (id) { return w.status(id) !== 'none'; }) && (last === null || n > last)) last = n;
+    });
+    if (last === null || !bySeason[last].length) return [];
+    if (!bySeason[last].every(function (id) { return w.status(id) === 'done'; })) return [];
+    return s.seasons.filter(function (n) { return n > last && bySeason[n].length; }).sort(function (a, b) { return a - b; });
+  };
+
   newcontent.ribbon = function (seriesId) {
     var a = getAlerts().filter(function (x) { return x.seriesId === seriesId; });
-    if (!a.length) return null;
-    return a.some(function (x) { return x.type === 'season'; }) ? 'season' : 'episode';
+    if (a.some(function (x) { return x.type === 'season'; }) || newcontent.unseenSeasons(seriesId).length) return 'season';
+    return a.length ? 'episode' : null;
   };
 
   // Ruban d'une saison donnée (pour l'écran détail)
   newcontent.seasonRibbon = function (seriesId, season) {
     var a = getAlerts().filter(function (x) { return x.seriesId === seriesId && x.season === season; })[0];
-    return a ? a.type : null;
+    if (a) return a.type;
+    return newcontent.unseenSeasons(seriesId).indexOf(season) >= 0 ? 'season' : null;
   };
 
   newcontent.isNewEpisode = function (episodeId) {
@@ -4570,7 +4596,39 @@ IPTV.VERSION = "1.2.3";
       actions.appendChild(btnFav);
       actions.appendChild(btnSeen);
 
+      function curSeason() {
+        if (!info) return null;
+        for (var i = 0; i < info.seasons.length; i++) if (info.seasons[i].num === season) return info.seasons[i];
+        return null;
+      }
+      function seasonAllSeen(s) {
+        return s.episodes.every(function (e) { return IPTV.watch.status(e.id) === 'done'; });
+      }
+      function seasonLabel(s) { return t(seasonAllSeen(s) ? 'btn.seasonUnseen' : 'btn.seasonSeen', { n: s.num }); }
+      function toggleSeason(s) {
+        if (!s || !s.episodes.length) return;
+        IPTV.watch.markMany(s.episodes, !seasonAllSeen(s));
+        refresh();
+        buildTabs();
+        paintTabs();
+      }
+      var btnSeasonSeen = null;
+      if (isSeries) {
+        btnSeasonSeen = ui.button('', { class: 'btn' }, function () { toggleSeason(curSeason()); });
+        btnSeasonSeen.style.display = 'none';
+        actions.appendChild(btnSeasonSeen);
+      }
+
+      function paintSeasonBtn() {
+        if (!btnSeasonSeen) return;
+        var cur = curSeason();
+        if (!cur || !info || info.seasons.length < 2) { btnSeasonSeen.style.display = 'none'; return; }
+        btnSeasonSeen.style.display = '';
+        btnSeasonSeen.textContent = seasonLabel(cur);
+      }
+
       function paintButtons() {
+        paintSeasonBtn();
         btnFav.textContent = t(IPTV.profiles.isFav(item.id) ? 'btn.unfav' : 'btn.fav');
         btnSeen.textContent = t(ui.isSeen(item) ? 'btn.markUnseen' : 'btn.markSeen');
         if (!isSeries) {
@@ -4655,6 +4713,7 @@ IPTV.VERSION = "1.2.3";
         season = n;
         paintTabs();
         renderEpisodes();
+        paintSeasonBtn();
       }
 
       function buildTabs() {
@@ -4667,6 +4726,17 @@ IPTV.VERSION = "1.2.3";
           ]);
           b._num = s.num;
           b.addEventListener('click', function () { selectSeason(s.num); var f = eps.querySelector('[data-focus]'); if (f) nav.focus(f); });
+          b.addEventListener('longok', function () {
+            if (!s.episodes.length) return;
+            var label = seasonLabel(s);
+            ui.popup({ title: t('season.n', { n: s.num }), list: [{ label: label, value: 's' }] }).then(function (v) {
+              if (v !== 's') return;
+              toggleSeason(s);
+              var nb = null;
+              Array.prototype.forEach.call(tabs.children, function (x) { if (x._num === s.num) nb = x; });
+              if (nb) nav.focus(nb);
+            });
+          });
           tabs.appendChild(b);
         });
       }
@@ -4735,6 +4805,8 @@ IPTV.VERSION = "1.2.3";
       bus.on('nav:focus', onFocus);
 
       root._ctl = { refresh: refresh };
+      root._btnFav = btnFav;
+      root._btnSeen = btnSeen;
       return root;
     },
 
@@ -4761,8 +4833,7 @@ IPTV.VERSION = "1.2.3";
     onKey: function (code) {
       var K = nav.KEYS;
       if (code !== K.RED && code !== K.GREEN) return false;
-      var btns = active ? active.querySelectorAll('.dt-actions .btn') : [];
-      var b = code === K.RED ? btns[btns.length - 2] : btns[btns.length - 1];
+      var b = active ? (code === K.RED ? active._btnFav : active._btnSeen) : null;
       if (b) b.click();
       return true;
     }

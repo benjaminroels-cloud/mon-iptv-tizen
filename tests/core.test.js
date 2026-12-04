@@ -612,6 +612,25 @@ test('newcontent : scan sans profil -> vide', async () => {
   assert.deepEqual(await I.newcontent.scan(), []);
 });
 
+test('newcontent : saison non commencée après saison terminée -> ruban', () => {
+  const I = withProfile(), W = I.watch, id = 'SX';
+  I.profiles.setData('seriesState', { [id]: { seasons: [1, 2], counts: { 1: 2, 2: 2 }, ids: ['e1', 'e2', 'e3', 'e4'], checked: 0 } });
+  const meta = { kind: 'episode', seriesId: id };
+  assert.deepEqual(I.newcontent.unseenSeasons(id), [], 'rien vu');
+  W.mark('e1', true, meta);
+  assert.deepEqual(I.newcontent.unseenSeasons(id), [], 'saison 1 pas finie');
+  assert.equal(I.newcontent.ribbon(id), null);
+  W.mark('e2', true, meta);
+  assert.deepEqual(I.newcontent.unseenSeasons(id), [2]);
+  assert.equal(I.newcontent.seasonRibbon(id, 2), 'season');
+  assert.equal(I.newcontent.seasonRibbon(id, 1), null);
+  assert.equal(I.newcontent.ribbon(id), 'season');
+  W.setProgress('e3', 100, 2000, meta);
+  assert.deepEqual(I.newcontent.unseenSeasons(id), []);
+  assert.equal(I.newcontent.seasonRibbon(id, 2), null);
+  assert.equal(I.newcontent.ribbon(id), null);
+});
+
 // ---------------------------------------------------------------- 7. kids
 test('kids.matches', () => {
   const I = H.fresh();

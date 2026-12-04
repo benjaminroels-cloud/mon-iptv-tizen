@@ -86,6 +86,8 @@
     'btn.unfav': 'Retirer des favoris',
     'btn.markSeen': 'Marquer comme vu',
     'btn.markUnseen': 'Marquer comme non vu',
+    'btn.seasonSeen': 'Saison {n} vue',
+    'btn.seasonUnseen': 'Saison {n} non vue',
     'btn.episodes': 'Épisodes',
     'season.n': 'Saison {n}',
     'episode.n': 'Épisode {n}',

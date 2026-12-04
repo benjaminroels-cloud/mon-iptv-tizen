@@ -114,16 +114,40 @@
     P.setData('alertsShown', shown.slice(-200));
   };
 
+  /**
+   * Saisons pas encore commencées alors que la dernière saison regardée est terminée
+   * (ex. saisons 1-2 vues, saison 3 jamais lancée → [3]). Calculé sur la référence mémorisée,
+   * donc sans appel réseau ; indépendant des alertes (rattrape une saison déjà présente au 1er visionnage).
+   */
+  newcontent.unseenSeasons = function (seriesId) {
+    var s = states()[seriesId];
+    if (!s || !s.seasons.length) return [];
+    var w = IPTV.watch, bySeason = {}, k = 0;
+    // s.ids suit l'ordre de s.seasons (cf. snapshot), s.counts donne la taille de chaque saison
+    s.seasons.forEach(function (n) {
+      bySeason[n] = s.ids.slice(k, k + (s.counts[n] || 0));
+      k += s.counts[n] || 0;
+    });
+    var last = null;
+    s.seasons.forEach(function (n) {
+      if (bySeason[n].some(function (id) { return w.status(id) !== 'none'; }) && (last === null || n > last)) last = n;
+    });
+    if (last === null || !bySeason[last].length) return [];
+    if (!bySeason[last].every(function (id) { return w.status(id) === 'done'; })) return [];
+    return s.seasons.filter(function (n) { return n > last && bySeason[n].length; }).sort(function (a, b) { return a - b; });
+  };
+
   newcontent.ribbon = function (seriesId) {
     var a = getAlerts().filter(function (x) { return x.seriesId === seriesId; });
-    if (!a.length) return null;
-    return a.some(function (x) { return x.type === 'season'; }) ? 'season' : 'episode';
+    if (a.some(function (x) { return x.type === 'season'; }) || newcontent.unseenSeasons(seriesId).length) return 'season';
+    return a.length ? 'episode' : null;
   };
 
   // Ruban d'une saison donnée (pour l'écran détail)
   newcontent.seasonRibbon = function (seriesId, season) {
     var a = getAlerts().filter(function (x) { return x.seriesId === seriesId && x.season === season; })[0];
-    return a ? a.type : null;
+    if (a) return a.type;
+    return newcontent.unseenSeasons(seriesId).indexOf(season) >= 0 ? 'season' : null;
   };
 
   newcontent.isNewEpisode = function (episodeId) {

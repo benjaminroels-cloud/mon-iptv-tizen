@@ -137,7 +137,39 @@
       actions.appendChild(btnFav);
       actions.appendChild(btnSeen);
 
+      function curSeason() {
+        if (!info) return null;
+        for (var i = 0; i < info.seasons.length; i++) if (info.seasons[i].num === season) return info.seasons[i];
+        return null;
+      }
+      function seasonAllSeen(s) {
+        return s.episodes.every(function (e) { return IPTV.watch.status(e.id) === 'done'; });
+      }
+      function seasonLabel(s) { return t(seasonAllSeen(s) ? 'btn.seasonUnseen' : 'btn.seasonSeen', { n: s.num }); }
+      function toggleSeason(s) {
+        if (!s || !s.episodes.length) return;
+        IPTV.watch.markMany(s.episodes, !seasonAllSeen(s));
+        refresh();
+        buildTabs();
+        paintTabs();
+      }
+      var btnSeasonSeen = null;
+      if (isSeries) {
+        btnSeasonSeen = ui.button('', { class: 'btn' }, function () { toggleSeason(curSeason()); });
+        btnSeasonSeen.style.display = 'none';
+        actions.appendChild(btnSeasonSeen);
+      }
+
+      function paintSeasonBtn() {
+        if (!btnSeasonSeen) return;
+        var cur = curSeason();
+        if (!cur || !info || info.seasons.length < 2) { btnSeasonSeen.style.display = 'none'; return; }
+        btnSeasonSeen.style.display = '';
+        btnSeasonSeen.textContent = seasonLabel(cur);
+      }
+
       function paintButtons() {
+        paintSeasonBtn();
         btnFav.textContent = t(IPTV.profiles.isFav(item.id) ? 'btn.unfav' : 'btn.fav');
         btnSeen.textContent = t(ui.isSeen(item) ? 'btn.markUnseen' : 'btn.markSeen');
         if (!isSeries) {
@@ -222,6 +254,7 @@
         season = n;
         paintTabs();
         renderEpisodes();
+        paintSeasonBtn();
       }
 
       function buildTabs() {
@@ -234,6 +267,17 @@
           ]);
           b._num = s.num;
           b.addEventListener('click', function () { selectSeason(s.num); var f = eps.querySelector('[data-focus]'); if (f) nav.focus(f); });
+          b.addEventListener('longok', function () {
+            if (!s.episodes.length) return;
+            var label = seasonLabel(s);
+            ui.popup({ title: t('season.n', { n: s.num }), list: [{ label: label, value: 's' }] }).then(function (v) {
+              if (v !== 's') return;
+              toggleSeason(s);
+              var nb = null;
+              Array.prototype.forEach.call(tabs.children, function (x) { if (x._num === s.num) nb = x; });
+              if (nb) nav.focus(nb);
+            });
+          });
           tabs.appendChild(b);
         });
       }
@@ -302,6 +346,8 @@
       bus.on('nav:focus', onFocus);
 
       root._ctl = { refresh: refresh };
+      root._btnFav = btnFav;
+      root._btnSeen = btnSeen;
       return root;
     },
 
@@ -328,8 +374,7 @@
     onKey: function (code) {
       var K = nav.KEYS;
       if (code !== K.RED && code !== K.GREEN) return false;
-      var btns = active ? active.querySelectorAll('.dt-actions .btn') : [];
-      var b = code === K.RED ? btns[btns.length - 2] : btns[btns.length - 1];
+      var b = active ? (code === K.RED ? active._btnFav : active._btnSeen) : null;
       if (b) b.click();
       return true;
     }
