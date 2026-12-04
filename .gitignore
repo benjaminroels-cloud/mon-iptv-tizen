@@ -8,3 +8,15 @@ distributor.p12
 .sign/
 node_modules/
 shell/avatars-local/
+# Android : clé de signature, fichiers générés par android/build.ps1
+android/moniptv.keystore
+android/keystore.pass
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/app/src/main/assets/loader.js
+android/app/src/main/assets/avatars-local.js
+android/app/src/main/assets/avatars-local/
+android/app/src/main/assets/logo.png
+android/app/src/main/res/drawable/

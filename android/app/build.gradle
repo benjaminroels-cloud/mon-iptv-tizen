@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.moniptv.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.moniptv.tv'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        // Même adresse que la coquille Tizen (shell/remote-base.txt)
+        buildConfigField 'String', 'REMOTE_BASE', '"https://benjaminroels-cloud.github.io/mon-iptv-tizen/"'
+    }
+
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        // Clé locale (android/moniptv.keystore, ignorée par git) : la même pour chaque mise à jour de l'APK
+        local {
+            storeFile file('../moniptv.keystore')
+            storePassword System.getenv('MONIPTV_KS_PASS') ?: ''
+            keyAlias 'moniptv'
+            keyPassword System.getenv('MONIPTV_KS_PASS') ?: ''
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.local
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

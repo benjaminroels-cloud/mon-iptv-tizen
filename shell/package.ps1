@@ -20,7 +20,7 @@ if (-not $RemoteBase.EndsWith("/")) { $RemoteBase += "/" }
 $out = "$root\build\shell"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
-Copy-Item "$root\shell\config.xml", "$root\shell\index.html", "$root\shell\icon.png" $out
+Copy-Item "$root\shell\config.xml", "$root\shell\index.html", "$root\shell\icon.png", "$root\shell\logo.png" $out
 (Get-Content "$root\shell\loader.js" -Raw -Encoding UTF8).Replace("__REMOTE_BASE__", $RemoteBase) |
   Set-Content "$out\loader.js" -Encoding UTF8
 

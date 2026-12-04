@@ -160,6 +160,8 @@
     'kb.ok': 'Valider',
     'kb.show': 'Afficher',
     'kb.hide': 'Masquer',
+    'kb.phone': '📱 Clavier du téléphone',
+    'kb.phoneHelp': 'Plus rapide : « Clavier du téléphone », puis tapez ou collez depuis l\'appli Google TV ou SmartThings du téléphone.',
 
     'btn.save': 'Enregistrer',
     'btn.delete': 'Supprimer',

@@ -234,6 +234,12 @@ body.kid .poster-img { border: 4px solid rgba(255, 214, 0, .55); }
 .kb-caret { display: inline-block; width: 4px; height: 44px; margin-left: 3px; vertical-align: middle; background: var(--a2); animation: kbblink 1s steps(1) infinite; }
 @keyframes kbblink { 50% { opacity: 0; } }
 .kb-eye { margin-left: 20px; height: 96px; }
+.kb-phone { margin-left: 20px; height: 96px; white-space: nowrap; }
+.kb-native { display: none; flex: 1 1 auto; min-width: 0; height: 96px; box-sizing: border-box; padding: 0 30px; border-radius: var(--radius);
+  background: #0B0F1A; border: 3px solid var(--a1); color: var(--text); font: inherit; font-size: 40px; outline: none; }
+.kb-head.native .kb-field { display: none; }
+.kb-head.native .kb-native { display: block; }
+.kb-phonehelp { font-size: 26px; color: var(--text2); margin: -8px 0 18px; }
 .kb-grid { display: grid; grid-template-columns: repeat(10, 1fr); grid-gap: 12px; }
 .kb-key { min-width: 0; height: 84px; padding: 0; font-size: 38px; }
 .kb-key.on { background: var(--a1); }
@@ -321,6 +327,8 @@ body.kid .poster-img { border: 4px solid rgba(255, 214, 0, .55); }
 .setup-card { width: 1100px; padding: 80px 90px; border-radius: 36px; background: var(--card); text-align: center; box-shadow: 0 20px 80px rgba(0, 0, 0, .6); }
 .setup-title { font-size: 88px; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .setup-sub { font-size: 36px; color: var(--text2); margin: 6px 0 40px; }
+.setup-logo { display: block; width: 260px; height: 260px; margin: -30px auto 20px; border-radius: 40px; }
+.setup-logo + .setup-title { margin-bottom: 40px; }
 .setup-text { font-size: 32px; line-height: 1.4; margin-bottom: 20px; }
 .setup-text.dim { color: var(--text2); font-size: 28px; margin-bottom: 44px; }
 .setup-go { min-width: 380px; }

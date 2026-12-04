@@ -1,6 +1,6 @@
-/* IPTV 1.2.7 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.8 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.7";
+IPTV.VERSION = "1.2.8";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -395,6 +395,8 @@ IPTV.VERSION = "1.2.7";
     'kb.ok': 'Valider',
     'kb.show': 'Afficher',
     'kb.hide': 'Masquer',
+    'kb.phone': '📱 Clavier du téléphone',
+    'kb.phoneHelp': 'Plus rapide : « Clavier du téléphone », puis tapez ou collez depuis l\'appli Google TV ou SmartThings du téléphone.',
 
     'btn.save': 'Enregistrer',
     'btn.delete': 'Supprimer',
@@ -2940,7 +2942,7 @@ IPTV.VERSION = "1.2.7";
       }
       function add(s) { text += s; paint(); }
       function del() { text = text.slice(0, -1); paint(); }
-      function finish(v) { if (done) return; done = true; modal.close(); resolve(v); }
+      function finish(v) { if (done) return; done = true; try { native.blur(); } catch (e) { /* rien */ } modal.close(); resolve(v); }
 
       var grid = el('div.kb-grid');
       KB_ROWS.forEach(function (row) {
@@ -2966,16 +2968,35 @@ IPTV.VERSION = "1.2.7";
       grid.appendChild(button(t('btn.cancel'), { class: 'btn kb-key kb-wide', style: { gridColumn: 'span 2' } }, function () { finish(null); }));
       grid.appendChild(button(t('kb.ok'), { class: 'btn kb-key kb-wide primary', style: { gridColumn: 'span 2' } }, function () { finish(text); }));
 
-      var head = el('div.kb-head', {}, [field]);
+      // Clavier du téléphone : vrai champ de saisie, piloté par le clavier système de la TV
+      // (appli Google TV ou SmartThings sur le téléphone : taper ou coller)
+      var native = el('input.kb-native', { type: o.secret ? 'password' : 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+      native.addEventListener('input', function () { text = native.value; paint(); });
+      var phoneBtn = button(t('kb.phone'), { class: 'btn kb-phone' }, function () {
+        native.value = text;
+        native.type = o.secret && !reveal ? 'password' : 'text';
+        head.classList.add('native');
+        native.focus();
+      });
+
+      var head = el('div.kb-head', {}, [field, native, phoneBtn]);
       if (o.secret) {
         var eye = button(t('kb.show'), { class: 'btn kb-eye' }, function () {
-          reveal = !reveal; eye.textContent = reveal ? t('kb.hide') : t('kb.show'); paint();
+          reveal = !reveal; eye.textContent = reveal ? t('kb.hide') : t('kb.show');
+          native.type = reveal ? 'text' : 'password';
+          paint();
         });
         head.appendChild(eye);
       }
-      var box = el('div.kb', {}, [o.title ? el('h2.kb-title', { text: o.title }) : null, head, grid]);
+      var box = el('div.kb', {}, [o.title ? el('h2.kb-title', { text: o.title }) : null, head,
+        el('div.kb-phonehelp', { text: t('kb.phoneHelp') }), grid]);
       modal = openModal(box, {
         onKey: function (code, e) {
+          // Champ natif : « Entrée » du clavier système (ou OK) valide la saisie
+          if (e && e.target === native) {
+            if (code === IPTV.nav.KEYS.ENTER) { native.blur(); finish(native.value); return true; }
+            return false;
+          }
           if (e) {
             if (e.keyCode === 8) { del(); return true; }
             if (e.key && e.key.length === 1) { add(e.key); return true; }
@@ -3774,10 +3795,16 @@ IPTV.VERSION = "1.2.7";
           ui.show('sourceEdit', { onDone: function () { IPTV.app.afterSetup(); } });
         });
       });
+      // Logo publié avec l'appli (docs/logo.png) ; sans réseau : le nom en texte
+      var sub = el('div.setup-sub', { text: t('app.name') });
+      var logo = el('img.setup-logo', { src: IPTV.app.remoteBase() + 'logo.png', alt: '' });
+      logo.addEventListener('load', function () { sub.style.display = 'none'; });
+      logo.addEventListener('error', function () { logo.style.display = 'none'; });
       return el('div.setup-screen', {}, [
         el('div.setup-card', {}, [
+          logo,
           el('h1.setup-title', { text: t('setup.welcome') }),
-          el('div.setup-sub', { text: t('app.name') }),
+          sub,
           el('p.setup-text', { text: t('setup.intro') }),
           el('p.setup-text.dim', { text: t('setup.pinInfo') }),
           go

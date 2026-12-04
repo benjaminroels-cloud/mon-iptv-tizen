@@ -28,10 +28,16 @@
           ui.show('sourceEdit', { onDone: function () { IPTV.app.afterSetup(); } });
         });
       });
+      // Logo publié avec l'appli (docs/logo.png) ; sans réseau : le nom en texte
+      var sub = el('div.setup-sub', { text: t('app.name') });
+      var logo = el('img.setup-logo', { src: IPTV.app.remoteBase() + 'logo.png', alt: '' });
+      logo.addEventListener('load', function () { sub.style.display = 'none'; });
+      logo.addEventListener('error', function () { logo.style.display = 'none'; });
       return el('div.setup-screen', {}, [
         el('div.setup-card', {}, [
+          logo,
           el('h1.setup-title', { text: t('setup.welcome') }),
-          el('div.setup-sub', { text: t('app.name') }),
+          sub,
           el('p.setup-text', { text: t('setup.intro') }),
           el('p.setup-text.dim', { text: t('setup.pinInfo') }),
           go
