@@ -1,6 +1,6 @@
-/* IPTV 1.2.4 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.5 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.4";
+IPTV.VERSION = "1.2.5";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -483,6 +483,13 @@ IPTV.VERSION = "1.2.4";
     'search.hint': 'Saisissez au moins 2 lettres',
 
     'settings.update': 'Rechercher une mise à jour',
+    'beta.title': 'Version de test',
+    'beta.note': 'Essayer les nouveautés avant leur publication. Vos profils et votre historique sont conservés.',
+    'beta.running': 'Version de test en cours d\'utilisation.',
+    'beta.on': 'Version de test : activée',
+    'beta.off': 'Version de test : désactivée',
+    'beta.restart': 'Redémarrage de l\'application…',
+    'beta.failed': 'Version de test indisponible : version normale chargée',
     'settings.updating': 'Recherche en cours…',
     'settings.kids': 'Profil Enfant',
     'settings.auto': 'Présélection automatique',
@@ -5412,6 +5419,15 @@ IPTV.VERSION = "1.2.4";
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        var beta = IPTV.app.betaWanted();
+        panel.appendChild(head(t('beta.title')));
+        panel.appendChild(note(t(IPTV.BETA ? 'beta.running' : 'beta.note')));
+        panel.appendChild(btn(t(beta ? 'beta.on' : 'beta.off'), beta ? 'on' : '', function () {
+          IPTV.app.setBeta(!beta);
+          ui.toast(t('beta.restart'), 3000);
+          setTimeout(function () { location.reload(); }, 1500);
+        }));
       };
 
       R.sources = function () {
@@ -6293,7 +6309,51 @@ IPTV.VERSION = "1.2.4";
     });
   }
 
+  /* ---------- Canal Test (docs/beta/) ----------
+   * Si activé dans Paramètres, la version publiée télécharge docs/beta/app.js + app.css et lui passe la main
+   * avant tout démarrage (aucun écouteur n'est encore posé). Échec ou hors ligne → version publiée.
+   * Même stockage : la version de test ne doit jamais changer le schéma sans migration.
+   */
+  var BETA_KEY = 'shell.beta';
+  app.betaWanted = function () { try { return localStorage.getItem(BETA_KEY) === '1'; } catch (e) { return false; } };
+  app.setBeta = function (on) { try { if (on) localStorage.setItem(BETA_KEY, '1'); else localStorage.removeItem(BETA_KEY); } catch (e) { /* ignore */ } };
+
+  function loadBeta(o) {
+    var base = o.remoteBase || (window.SHELL && SHELL.remoteBase) || '';
+    var q = '?t=' + Date.now();
+    return Promise.all([IPTV.util.fetchText(base + 'beta/app.js' + q, 20000), IPTV.util.fetchText(base + 'beta/app.css' + q, 20000)]).then(function (r) {
+      if (!/IPTV\.BETA = true/.test(r[0])) throw new Error('pas une version de test');
+      // Remplace le style de la version publiée (injecté par la coquille) puis le code
+      Array.prototype.forEach.call(document.querySelectorAll('head style'), function (s) {
+        if (s.textContent.indexOf('/* ---- ') >= 0) s.parentNode.removeChild(s);
+      });
+      var st = document.createElement('style');
+      st.textContent = r[1];
+      document.head.appendChild(st);
+      window.IPTV = {};
+      var sc = document.createElement('script');
+      sc.text = r[0] + '\n//# sourceURL=beta-app.js';
+      document.body.appendChild(sc);
+      window.IPTV.boot(Object.assign({}, o, { beta: true, version: window.IPTV.VERSION }));
+    });
+  }
+
   app.boot = function (o) {
+    o = o || {};
+    if (!o.beta && !IPTV.BETA && app.betaWanted() && !o.offline) {
+      var stable = IPTV;
+      loadBeta(o).catch(function (e) {
+        console.warn('[beta]', e);
+        window.IPTV = stable;
+        stable.app._boot(o);
+        stable.ui.toast(stable.i18n.t('beta.failed'), 5000);
+      });
+      return;
+    }
+    app._boot(o);
+  };
+
+  app._boot = function (o) {
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();

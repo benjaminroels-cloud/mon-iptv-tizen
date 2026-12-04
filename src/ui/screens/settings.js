@@ -85,6 +85,15 @@
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        var beta = IPTV.app.betaWanted();
+        panel.appendChild(head(t('beta.title')));
+        panel.appendChild(note(t(IPTV.BETA ? 'beta.running' : 'beta.note')));
+        panel.appendChild(btn(t(beta ? 'beta.on' : 'beta.off'), beta ? 'on' : '', function () {
+          IPTV.app.setBeta(!beta);
+          ui.toast(t('beta.restart'), 3000);
+          setTimeout(function () { location.reload(); }, 1500);
+        }));
       };
 
       R.sources = function () {

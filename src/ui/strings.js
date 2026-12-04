@@ -237,6 +237,13 @@
     'search.hint': 'Saisissez au moins 2 lettres',
 
     'settings.update': 'Rechercher une mise à jour',
+    'beta.title': 'Version de test',
+    'beta.note': 'Essayer les nouveautés avant leur publication. Vos profils et votre historique sont conservés.',
+    'beta.running': 'Version de test en cours d\'utilisation.',
+    'beta.on': 'Version de test : activée',
+    'beta.off': 'Version de test : désactivée',
+    'beta.restart': 'Redémarrage de l\'application…',
+    'beta.failed': 'Version de test indisponible : version normale chargée',
     'settings.updating': 'Recherche en cours…',
     'settings.kids': 'Profil Enfant',
     'settings.auto': 'Présélection automatique',

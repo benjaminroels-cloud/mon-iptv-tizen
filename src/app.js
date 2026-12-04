@@ -40,7 +40,51 @@
     });
   }
 
+  /* ---------- Canal Test (docs/beta/) ----------
+   * Si activé dans Paramètres, la version publiée télécharge docs/beta/app.js + app.css et lui passe la main
+   * avant tout démarrage (aucun écouteur n'est encore posé). Échec ou hors ligne → version publiée.
+   * Même stockage : la version de test ne doit jamais changer le schéma sans migration.
+   */
+  var BETA_KEY = 'shell.beta';
+  app.betaWanted = function () { try { return localStorage.getItem(BETA_KEY) === '1'; } catch (e) { return false; } };
+  app.setBeta = function (on) { try { if (on) localStorage.setItem(BETA_KEY, '1'); else localStorage.removeItem(BETA_KEY); } catch (e) { /* ignore */ } };
+
+  function loadBeta(o) {
+    var base = o.remoteBase || (window.SHELL && SHELL.remoteBase) || '';
+    var q = '?t=' + Date.now();
+    return Promise.all([IPTV.util.fetchText(base + 'beta/app.js' + q, 20000), IPTV.util.fetchText(base + 'beta/app.css' + q, 20000)]).then(function (r) {
+      if (!/IPTV\.BETA = true/.test(r[0])) throw new Error('pas une version de test');
+      // Remplace le style de la version publiée (injecté par la coquille) puis le code
+      Array.prototype.forEach.call(document.querySelectorAll('head style'), function (s) {
+        if (s.textContent.indexOf('/* ---- ') >= 0) s.parentNode.removeChild(s);
+      });
+      var st = document.createElement('style');
+      st.textContent = r[1];
+      document.head.appendChild(st);
+      window.IPTV = {};
+      var sc = document.createElement('script');
+      sc.text = r[0] + '\n//# sourceURL=beta-app.js';
+      document.body.appendChild(sc);
+      window.IPTV.boot(Object.assign({}, o, { beta: true, version: window.IPTV.VERSION }));
+    });
+  }
+
   app.boot = function (o) {
+    o = o || {};
+    if (!o.beta && !IPTV.BETA && app.betaWanted() && !o.offline) {
+      var stable = IPTV;
+      loadBeta(o).catch(function (e) {
+        console.warn('[beta]', e);
+        window.IPTV = stable;
+        stable.app._boot(o);
+        stable.ui.toast(stable.i18n.t('beta.failed'), 5000);
+      });
+      return;
+    }
+    app._boot(o);
+  };
+
+  app._boot = function (o) {
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
