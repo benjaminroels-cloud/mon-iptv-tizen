@@ -1,6 +1,6 @@
-/* IPTV 1.2.9 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.10 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.9";
+IPTV.VERSION = "1.2.10";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -444,6 +444,7 @@ IPTV.VERSION = "1.2.9";
     'hint.cats': 'Catégories',
     'hint.filter': 'Filtre',
     'hint.hide': 'Masquer / afficher',
+    'hint.check': 'Cocher / décocher',
     'hint.up': 'Monter',
     'hint.down': 'Descendre',
 
@@ -518,6 +519,18 @@ IPTV.VERSION = "1.2.9";
     'settings.movies': 'Films',
     'settings.series': 'Séries',
     'settings.hidden': 'masquée',
+    'settings.multi': '☑ Sélection multiple',
+    'settings.checkAll': 'Tout cocher',
+    'settings.uncheckAll': 'Tout décocher',
+    'settings.checkWord': 'Cocher par mot…',
+    'settings.clearFilter': '✕ « {w} » : tout revoir',
+    'settings.filterNone': 'Aucune catégorie ne contient « {w} ».',
+    'settings.hideSel': 'Masquer la sélection',
+    'settings.showSel': 'Afficher la sélection',
+    'settings.multiDone': 'Terminer',
+    'settings.checkedCount': '{n} cochée(s)',
+    'settings.bulkHidden': '{n} catégorie(s) masquée(s)',
+    'settings.bulkShown': '{n} catégorie(s) affichée(s)',
     'settings.switchProfile': 'Changer de profil',
     'settings.menuActions': 'Actions',
     'settings.exportedTo': 'Sauvegarde écrite : {path}',
@@ -3738,6 +3751,14 @@ IPTV.VERSION = "1.2.9";
     s.hiddenCats[kind] = l;
     IPTV.store.set('settings', s);
   };
+  // Masque/affiche plusieurs catégories en une seule écriture de stockage
+  ui.catSetHiddenMany = function (kind, ids, hide) {
+    var s = settingsGet(); s.hiddenCats = s.hiddenCats || {};
+    var l = (s.hiddenCats[kind] || []).filter(function (x) { return ids.indexOf(x) < 0; });
+    if (hide) l = l.concat(ids);
+    s.hiddenCats[kind] = l;
+    IPTV.store.set('settings', s);
+  };
   ui.catMove = function (kind, id, delta) {
     var ids = ui.catOrdered(kind).map(function (c) { return c.id; });
     var i = ids.indexOf(id), j = i + delta;
@@ -3772,7 +3793,6 @@ IPTV.VERSION = "1.2.9";
     render: function () {
       var manage = false;
       var list = IPTV.profiles.list();
-      var last = IPTV.store.get('lastProfile');
       var tiles = el('div.prof-grid');
       var root = el('div.prof-screen', {}, [
         el('h1.prof-title', { text: t('profiles.who') }),
@@ -3802,7 +3822,7 @@ IPTV.VERSION = "1.2.9";
           el('div.prof-name', { text: p.name }),
           p.type === 'kid' ? el('div.prof-kid', { text: t('profile.kid') }) : null
         ]);
-        if (p.id === last) b.setAttribute('data-autofocus', '');
+        if (tiles.children.length === 0) b.setAttribute('data-autofocus', ''); // premier profil, en haut à gauche
         b.addEventListener('click', function () {
           if (manage) {
             ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', { id: p.id }); });
@@ -5571,7 +5591,7 @@ IPTV.VERSION = "1.2.9";
     keepAlive: true,
 
     render: function () {
-      var st = { sec: 'version', kind: 'live', kidSel: null };
+      var st = { sec: 'version', kind: 'live', kidSel: null, multi: false, checked: {} };
       // Colonne : depuis le panneau, haut/bas restent dans le panneau ; on revient aux rubriques par Gauche
       var secBox = el('div.st-secs', { 'data-nav-column': '' });
       var panel = el('div.st-panel', { 'data-scroll-y': '' });
@@ -5727,25 +5747,78 @@ IPTV.VERSION = "1.2.9";
         panel.appendChild(head(t('settings.categories')));
         var tabs = el('div.st-tabs');
         ['live', 'movie', 'series'].forEach(function (k) {
-          var b = btn(t(KIND_LABEL[k]), st.kind === k ? 'on' : '', function () { st.kind = k; rerender('kt' + k); }, 'kt' + k);
+          var b = btn(t(KIND_LABEL[k]), st.kind === k ? 'on' : '', function () { st.kind = k; st.checked = {}; st.filter = ''; rerender('kt' + k); }, 'kt' + k);
           tabs.appendChild(b);
         });
         panel.appendChild(tabs);
         var hid = ui.catHidden(st.kind);
-        var cats = ui.catOrdered(st.kind);
-        if (!cats.length) panel.appendChild(note(t('browse.empty')));
+        var all = ui.catOrdered(st.kind);
+        if (!st.checked) st.checked = {};
+        // « Cocher par mot » filtre aussi la liste : seules les catégories trouvées restent affichées
+        var fw = st.multi && st.filter ? util.norm(st.filter) : '';
+        var cats = fw ? all.filter(function (c) { return util.norm(c.name).indexOf(fw) >= 0; }) : all;
+        function checkedIds() {
+          return cats.filter(function (c) { return st.checked[c.id]; }).map(function (c) { return c.id; });
+        }
+        function bulkApply(hide) {
+          var ids = checkedIds();
+          if (!ids.length) return;
+          ui.catSetHiddenMany(st.kind, ids, hide);
+          st.checked = {};
+          ui.toast(t(hide ? 'settings.bulkHidden' : 'settings.bulkShown', { n: ids.length }));
+          rerender(hide ? 'bk-hide' : 'bk-show');
+        }
+        var bulk = el('div.st-bulk');
+        if (!st.multi) {
+          bulk.appendChild(btn(t('settings.multi'), '', function () { st.multi = true; st.checked = {}; rerender('bk-all'); }, 'bk-multi'));
+        } else {
+          bulk.appendChild(btn(t('settings.checkAll'), '', function () {
+            cats.forEach(function (c) { st.checked[c.id] = true; });
+            rerender('bk-all');
+          }, 'bk-all'));
+          bulk.appendChild(btn(t('settings.uncheckAll'), '', function () { st.checked = {}; rerender('bk-none'); }, 'bk-none'));
+          bulk.appendChild(btn(t('settings.checkWord'), '', function () {
+            ui.keyboard(st.filter || '', { title: t('settings.checkWord') }).then(function (v) {
+              var w = util.norm(v);
+              if (v !== null && v !== undefined && w) {
+                st.filter = String(v).trim();
+                all.forEach(function (c) { if (util.norm(c.name).indexOf(w) >= 0) st.checked[c.id] = true; });
+              }
+              rerender('bk-word');
+            });
+          }, 'bk-word'));
+          if (st.filter) {
+            bulk.appendChild(btn(t('settings.clearFilter', { w: st.filter }), 'on', function () { st.filter = ''; rerender('bk-word'); }, 'bk-filter'));
+          }
+          bulk.appendChild(btn(t('settings.hideSel'), '', function () { bulkApply(true); }, 'bk-hide'));
+          bulk.appendChild(btn(t('settings.showSel'), '', function () { bulkApply(false); }, 'bk-show'));
+          bulk.appendChild(btn(t('settings.multiDone'), 'primary', function () { st.multi = false; st.checked = {}; st.filter = ''; rerender('bk-multi'); }, 'bk-done'));
+          bulk.appendChild(el('span.st-count', { text: t('settings.checkedCount', { n: checkedIds().length }) }));
+        }
+        panel.appendChild(bulk);
+        if (!cats.length) panel.appendChild(note(fw ? t('settings.filterNone', { w: st.filter }) : t('browse.empty')));
         cats.forEach(function (c) {
           var h = hid.indexOf(c.id) >= 0;
-          var b = el('button.st-row.st-catrow' + (h ? '.hidden' : ''), { 'data-focus': '', type: 'button', 'data-key': 'c' + c.id }, [
+          var on = !!(st.multi && st.checked[c.id]);
+          var b = el('button.st-row.st-catrow' + (h ? '.hidden' : '') + (on ? '.checked' : ''), { 'data-focus': '', type: 'button', 'data-key': 'c' + c.id }, [
+            st.multi ? el('span.st-check', { text: on ? '☑' : '☐' }) : null,
             el('span.st-eye', { text: h ? '✕' : '✓' }),
             el('span.st-row-l', { text: c.name }),
             h ? el('span.st-row-r', { text: t('settings.hidden') }) : null
           ]);
           b._cat = c;
-          b.addEventListener('click', function () { catAction(st.kind, c); });
+          b.addEventListener('click', function () {
+            if (st.multi) { toggleChecked(c.id); rerender('c' + c.id); } else catAction(st.kind, c);
+          });
           panel.appendChild(b);
         });
       };
+
+      function toggleChecked(id) {
+        if (!st.checked) st.checked = {};
+        if (st.checked[id]) delete st.checked[id]; else st.checked[id] = true;
+      }
+      root._toggleChecked = toggleChecked;
 
       R.live = function () {
         panel.appendChild(head(t('settings.liveChannels')));
@@ -5919,7 +5992,7 @@ IPTV.VERSION = "1.2.9";
         panel.textContent = '';
         (R[st.sec] || R.version)();
         ui.colorHints(st.sec === 'categories'
-          ? [{ color: 'green', label: t('hint.hide') }, { color: 'yellow', label: t('hint.up') }, { color: 'blue', label: t('hint.down') }]
+          ? [{ color: 'green', label: t(st.multi ? 'hint.check' : 'hint.hide') }, { color: 'yellow', label: t('hint.up') }, { color: 'blue', label: t('hint.down') }]
           : null);
       }
 
@@ -5980,6 +6053,7 @@ IPTV.VERSION = "1.2.9";
       var K = nav.KEYS, f = nav.current();
       if (!f || !f._cat || !active.contains(f)) return false;
       var c = f._cat, kind = active._st.kind;
+      if (code === K.GREEN && active._st.multi) { active._toggleChecked(c.id); active._rerender('c' + c.id); return true; }
       if (code === K.GREEN) { ui.catSetHidden(kind, c.id, ui.catHidden(kind).indexOf(c.id) < 0); active._rerender('c' + c.id); return true; }
       if (code === K.YELLOW) { ui.catMove(kind, c.id, -1); active._rerender('c' + c.id); return true; }
       if (code === K.BLUE) { ui.catMove(kind, c.id, 1); active._rerender('c' + c.id); return true; }
