@@ -480,6 +480,10 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .st-row.hidden .st-row-l { color: var(--text2); text-decoration: line-through; }
 .st-eye { flex: 0 0 auto; width: 40px; margin-right: 18px; color: var(--green); font-weight: 800; }
 .st-row.hidden .st-eye { color: var(--red); }
+.st-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 18px; }
+.st-bulk .st-count { font-size: 26px; color: var(--text2); }
+.st-check { flex: 0 0 auto; width: 48px; margin-right: 12px; font-size: 34px; line-height: 1; text-align: center; }
+.st-catrow.checked { background: rgba(80, 160, 255, 0.22); }
 .st-box { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: 20px; border: 3px solid var(--text2); border-radius: 8px; font-weight: 800; }
 .st-row.checked .st-box { background: var(--green); border-color: var(--green); color: #003; }
 .st-src { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; margin-bottom: 16px; border-radius: var(--radius); background: var(--card); }

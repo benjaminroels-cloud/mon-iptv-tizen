@@ -975,6 +975,14 @@
     s.hiddenCats[kind] = l;
     IPTV.store.set('settings', s);
   };
+  // Masque/affiche plusieurs catégories en une seule écriture de stockage
+  ui.catSetHiddenMany = function (kind, ids, hide) {
+    var s = settingsGet(); s.hiddenCats = s.hiddenCats || {};
+    var l = (s.hiddenCats[kind] || []).filter(function (x) { return ids.indexOf(x) < 0; });
+    if (hide) l = l.concat(ids);
+    s.hiddenCats[kind] = l;
+    IPTV.store.set('settings', s);
+  };
   ui.catMove = function (kind, id, delta) {
     var ids = ui.catOrdered(kind).map(function (c) { return c.id; });
     var i = ids.indexOf(id), j = i + delta;
