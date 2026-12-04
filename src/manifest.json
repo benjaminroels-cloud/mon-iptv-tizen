@@ -1,0 +1,37 @@
+{
+  "js": [
+    "core/util.js",
+    "core/bus.js",
+    "core/store.js",
+    "ui/strings.js",
+    "ui/avatars.js",
+    "core/kids-keywords.js",
+    "data/parsers.js",
+    "data/xtream.js",
+    "data/catalog.js",
+    "data/epg.js",
+    "core/profiles.js",
+    "core/kids.js",
+    "core/watch.js",
+    "core/newcontent.js",
+    "core/reco.js",
+    "ui/nav.js",
+    "ui/components.js",
+    "ui/screens/profiles.js",
+    "ui/screens/setup.js",
+    "ui/screens/home.js",
+    "ui/screens/browse.js",
+    "ui/screens/detail.js",
+    "ui/screens/guide.js",
+    "ui/screens/search.js",
+    "ui/screens/settings.js",
+    "player/player.js",
+    "app.js"
+  ],
+  "css": [
+    "css/base.css",
+    "css/components.css",
+    "css/screens.css",
+    "css/player.css"
+  ]
+}

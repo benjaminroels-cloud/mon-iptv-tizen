@@ -1,0 +1,775 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const H = require('./harness');
+
+const names = (l) => l.map((x) => x.name);
+
+// ---------------------------------------------------------------- 1. parsers.m3u
+test('parsers.m3u demo.m3u : live / films / séries', () => {
+  const I = H.fresh();
+  const r = I.parsers.m3u(H.readTest('demo.m3u'), 's1');
+  assert.equal(r.live.length, 6);
+  assert.equal(r.movies.length, 8);
+  assert.equal(r.series.length, 2);
+  assert.equal(r.epgUrl, 'epg.xml');
+  assert.deepEqual(r.live.map((c) => c.num), [1, 2, 3, 4, 5, 6]);
+  assert.equal(r.live[0].name, 'Démo Info');
+  assert.equal(r.live[0].epgId, 'demo1');
+  assert.equal(r.live[0].kind, 'live');
+  const catNames = (k) => r.categories.filter((c) => c.kind === k).map((c) => c.name).sort();
+  assert.deepEqual(catNames('live'), ['Documentaires', 'Info', 'Jeunesse', 'Sport']);
+  assert.deepEqual(catNames('movie'), ['Films | Action', 'Films | Animation', 'Films | Science-fiction', 'Films Enfants'].sort());
+  assert.deepEqual(catNames('series'), ['Séries | Animation', 'Séries | Documentaires']);
+  const lapin = r.movies.find((m) => m.name.startsWith('Le Lapin'));
+  assert.equal(lapin.year, 2008);
+  assert.deepEqual(lapin.genres, ['Animation']);
+});
+
+test('parsers.m3u : regroupement des épisodes SxxEyy', () => {
+  const I = H.fresh();
+  const r = I.parsers.m3u(H.readTest('demo.m3u'), 's1');
+  const pixel = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  const planete = r.series.find((s) => s.name === 'Planète Bleue');
+  assert.ok(pixel && planete);
+  assert.equal(pixel._episodes.length, 3);
+  assert.equal(planete._episodes.length, 2);
+  const info = I.parsers.seriesInfoFromEpisodes(pixel.id, pixel._episodes);
+  assert.equal(info.seasons.length, 1);
+  assert.deepEqual(info.seasons[0].episodes.map((e) => e.episode), [1, 2, 3]);
+  assert.ok(pixel._episodes.every((e) => e.seriesId === pixel.id && e.season === 1 && e.kind === 'episode'));
+});
+
+test('parsers.m3u demo_s2.m3u : saison 2 et nouvel épisode', () => {
+  const I = H.fresh();
+  const r = I.parsers.m3u(H.readTest('demo_s2.m3u'), 's1');
+  assert.equal(r.live.length, 6);
+  assert.equal(r.movies.length, 8);
+  assert.equal(r.series.length, 2);
+  const pixel = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  const planete = r.series.find((s) => s.name === 'Planète Bleue');
+  assert.equal(pixel._episodes.length, 5);
+  assert.equal(planete._episodes.length, 3);
+  const info = I.parsers.seriesInfoFromEpisodes(pixel.id, pixel._episodes);
+  assert.deepEqual(info.seasons.map((s) => s.num), [1, 2]);
+  assert.equal(r.epgUrl, 'epg.xml');
+});
+
+test("parsers.m3u : les ids d'épisodes sont uniques (dans une série et entre séries)", () => {
+  const I = H.fresh();
+  const r = I.parsers.m3u(H.readTest('demo_s2.m3u'), 's1');
+  const all = [];
+  r.series.forEach((s) => s._episodes.forEach((e) => all.push(e.id)));
+  assert.equal(new Set(all).size, all.length, "ids d'épisodes dupliqués : " + all.length + ' épisodes, ' + new Set(all).size + ' ids');
+});
+
+test('parsers.m3u : cas limites (vide, url-tvg multiple, EXTGRP, tvg-chno absent)', () => {
+  const I = H.fresh();
+  const e = I.parsers.m3u('', 'x');
+  assert.deepEqual([e.live.length, e.movies.length, e.series.length, e.epgUrl], [0, 0, 0, null]);
+  const t = '#EXTM3U url-tvg="http://a/1.xml,http://b/2.xml"\r\n#EXTINF:-1 group-title="G",Chaine A\r\nhttp://x/a.m3u8\r\n#EXTINF:-1,Chaine B\r\n#EXTGRP:Sport\r\nhttp://x/b.m3u8\r\n';
+  const r = I.parsers.m3u(t, 'x');
+  assert.equal(r.epgUrl, 'http://a/1.xml');
+  assert.deepEqual(r.live.map((c) => c.num), [1, 2]);
+  assert.equal(r.live[1].name, 'Chaine B');
+  assert.equal(r.categories.find((c) => c.name === 'Sport').kind, 'live');
+});
+
+// ---------------------------------------------------------------- 2. parsers.xmltv
+test('parsers.xmltvDate gère les fuseaux', () => {
+  const I = H.fresh();
+  const d = I.parsers.xmltvDate;
+  assert.equal(d('20261203200000 +0100'), Date.UTC(2026, 11, 3, 19, 0, 0));
+  assert.equal(d('20261203200000 -0500'), Date.UTC(2026, 11, 4, 1, 0, 0));
+  assert.equal(d('20261203200000'), Date.UTC(2026, 11, 3, 20, 0, 0));
+  assert.equal(d('garbage'), 0);
+});
+
+test('parsers.xmltv sur docs/test/epg.xml', () => {
+  const I = H.fresh();
+  const r = I.parsers.xmltv(H.readTest('epg.xml'));
+  assert.equal(Object.keys(r.channels).length, 6);
+  assert.equal(r.channels.demo1, 'Démo Info');
+  assert.equal(Object.keys(r.progs).length, 6);
+  const p = r.progs.demo1;
+  assert.equal(p.length, 168);
+  assert.equal(p[0].title, 'Reportage spécial');
+  assert.equal(p[0].start, Date.UTC(2026, 11, 2, 23, 0, 0)); // 00:00 +0100 = 23:00 UTC la veille
+  assert.equal(p[0].stop - p[0].start, 3600000);
+  assert.ok(p[0].desc.includes('Immersion'));
+  for (let i = 1; i < p.length; i++) assert.ok(p[i].start >= p[i - 1].start, 'tri');
+});
+
+test('parsers.xmltv : tri, filtre fenêtre, filtre ids, entités', () => {
+  const I = H.fresh();
+  const r0 = I.parsers.xmltv(H.readTest('epg.xml'));
+  const base = r0.progs.demo1[10].start;
+  const r = I.parsers.xmltv(H.readTest('epg.xml'), { from: base, to: base + 2 * 3600000, ids: { demo2: true } });
+  assert.deepEqual(Object.keys(r.progs), ['demo2']);
+  assert.ok(r.progs.demo2.length >= 2 && r.progs.demo2.length <= 4, 'taille fenêtre ' + r.progs.demo2.length);
+  r.progs.demo2.forEach((x) => assert.ok(x.stop >= base && x.start <= base + 2 * 3600000));
+  const xml = '<tv><programme start="20261203210000 +0000" stop="20261203220000 +0000" channel="c"><title>B &amp; B</title></programme>' +
+    '<programme start="20261203200000 +0000" stop="20261203210000 +0000" channel="c"><title><![CDATA[A]]></title></programme></tv>';
+  const o = I.parsers.xmltv(xml);
+  assert.deepEqual(o.progs.c.map((x) => x.title), ['A', 'B & B']);
+});
+
+test('epg.now/next/range avec données parsées', () => {
+  const I = H.fresh();
+  const r = I.parsers.xmltv(H.readTest('epg.xml'));
+  I.epg._set(r.progs);
+  const ch = { epgId: 'demo1' };
+  const t = r.progs.demo1[5].start + 1000;
+  assert.equal(I.epg.now(ch, t).title, r.progs.demo1[5].title);
+  assert.equal(I.epg.next(ch, t).start, r.progs.demo1[6].start);
+  assert.equal(I.epg.range(ch, t, t + 2 * 3600000).length, 3);
+  assert.equal(I.epg.now({ epgId: 'inconnu' }, t), null);
+});
+
+// ---------------------------------------------------------------- util / bus / catalog.idb
+test('util : norm, hash, fmtTime', () => {
+  const I = H.fresh();
+  assert.equal(I.util.norm('  Été Å Dessins Animés '), 'ete a dessins animes');
+  assert.equal(I.util.hash('abc'), I.util.hash('abc'));
+  assert.notEqual(I.util.hash('abc'), I.util.hash('abd'));
+  assert.equal(I.util.fmtTime(3723), '1:02:03');
+  assert.equal(I.util.fmtTime(123), '2:03');
+  assert.equal(I.util.fmtTime(-5), '0:00');
+  assert.notEqual(I.util.uid(), I.util.uid());
+});
+
+test("bus : on/off/emit, un handler qui plante n'empêche pas les autres", () => {
+  const I = H.fresh();
+  const calls = [];
+  const orig = console.error; console.error = () => {};
+  const a = () => { throw new Error('x'); }, b = (d) => calls.push(d);
+  I.bus.on('e', a); I.bus.on('e', b);
+  I.bus.emit('e', 1);
+  I.bus.off('e', a); I.bus.emit('e', 2);
+  I.bus.off('e', b); I.bus.emit('e', 3);
+  console.error = orig;
+  assert.deepEqual(calls, [1, 2]);
+});
+
+test('catalog.idb sans indexedDB : résout sans planter', async () => {
+  const I = H.fresh();
+  assert.equal(await I.catalog.idb.open(), null);
+  assert.equal(await I.catalog.idb.get('x'), undefined);
+  assert.equal(await I.catalog.idb.set('x', 1), false);
+  await I.catalog.load();
+  assert.equal(I.catalog.live().length, 0);
+});
+
+// ---------------------------------------------------------------- 3. store
+test('store : get/set/del/keys + repli mémoire', () => {
+  const I = H.fresh();
+  const s = I.store;
+  assert.equal(s.get('a', 5), 5);
+  s.set('a', { x: 1 });
+  assert.deepEqual(s.get('a'), { x: 1 });
+  assert.ok(localStorage.getItem('iptv.a'));
+  s.del('a');
+  assert.equal(s.get('a', 0), 0);
+  const orig = localStorage.setItem;
+  localStorage.setItem = () => { throw new Error('QuotaExceeded'); };
+  const w = console.warn; console.warn = () => {};
+  assert.equal(s.set('big', [1, 2]), false);
+  console.warn = w;
+  localStorage.setItem = orig;
+  assert.deepEqual(s.get('big'), [1, 2]);
+});
+
+test('store.migrate idempotent', () => {
+  const I = H.fresh();
+  I.store.migrate();
+  assert.equal(I.store.get('schema'), I.store.SCHEMA_VERSION);
+  assert.deepEqual(I.store.get('profiles'), []);
+  assert.deepEqual(I.store.get('sources'), []);
+  assert.equal(I.store.get('settings').refreshHours, 6);
+  I.store.set('profiles', [{ id: 'z' }]);
+  const snap = JSON.stringify(Array.from(localStorage._m.entries()));
+  I.store.migrate(); I.store.migrate();
+  assert.equal(JSON.stringify(Array.from(localStorage._m.entries())), snap);
+  assert.deepEqual(I.store.get('profiles'), [{ id: 'z' }]);
+});
+
+test('store.migrate : schéma plus récent que le code -> intact', () => {
+  const I = H.fresh();
+  I.store.set('schema', 99); I.store.set('profiles', [1]);
+  const w = console.warn; console.warn = () => {};
+  I.store.migrate();
+  console.warn = w;
+  assert.equal(I.store.get('schema'), 99);
+  assert.deepEqual(I.store.get('profiles'), [1]);
+});
+
+test('store.exportAll / importAll aller-retour, cache exclu, JSON invalide refusé', () => {
+  const I = H.fresh();
+  const s = I.store; s.migrate();
+  s.set('profiles', [{ id: 'p1', name: 'A' }]);
+  s.set('p.p1.favs', ['f1']);
+  s.set('cache.catalog', { big: true });
+  s.set('backup.v0', 'old');
+  const json = s.exportAll();
+  const obj = JSON.parse(json);
+  assert.equal(obj.app, 'iptv-tizen');
+  assert.ok(!Object.keys(obj.data).some((k) => k.startsWith('cache.') || k.startsWith('backup.')), 'cache/backup exportés');
+  assert.deepEqual(obj.data['p.p1.favs'], ['f1']);
+  const I2 = H.fresh();
+  assert.equal(I2.store.importAll(json), true);
+  assert.deepEqual(I2.store.get('profiles'), [{ id: 'p1', name: 'A' }]);
+  assert.deepEqual(I2.store.get('p.p1.favs'), ['f1']);
+  assert.equal(I2.store.get('cache.catalog'), undefined);
+  const I3 = H.fresh();
+  for (const bad of ['pas du json', '{}', '{"app":"autre","data":{}}', '{"app":"iptv-tizen"}', 'null', '']) {
+    assert.equal(I3.store.importAll(bad), false, 'devrait refuser : ' + bad);
+  }
+  assert.equal(I3.store.keys().length, 0, 'un import refusé ne doit rien écrire');
+});
+
+test("store : migration fictive v2 conserve l'historique de profil", () => {
+  // SCHEMA_VERSION est une variable fermée : on charge une variante du source (sans toucher src/).
+  const I = H.fresh();
+  const p = I.profiles.create({ name: 'Ben' });
+  I.profiles.select(p.id);
+  I.store.migrate();
+  I.watch.setProgress('s1:movie:a', 100, 7200, { kind: 'movie', title: 'A' });
+  I.profiles.toggleFav('s1:movie:a');
+  const before = JSON.stringify(I.store.get('p.' + p.id + '.watch'));
+  let src = fs.readFileSync(path.join(__dirname, '..', 'src', 'core', 'store.js'), 'utf8');
+  assert.ok(src.includes('var SCHEMA_VERSION = 1;') && src.includes('store.MIGRATIONS = MIGRATIONS;'));
+  src = src.replace('var SCHEMA_VERSION = 1;', 'var SCHEMA_VERSION = 2;')
+    .replace('store.MIGRATIONS = MIGRATIONS;', 'MIGRATIONS[2] = function () { store.set("profiles", store.get("profiles", []).map(function (x) { x.v2 = true; return x; })); };\n store.MIGRATIONS = MIGRATIONS;');
+  vm.runInThisContext(src, { filename: 'store.v2.js' });
+  const store2 = global.IPTV.store;
+  assert.equal(store2.SCHEMA_VERSION, 2);
+  store2.migrate();
+  assert.equal(store2.get('schema'), 2);
+  assert.equal(store2.get('profiles')[0].v2, true);
+  assert.equal(JSON.stringify(store2.get('p.' + p.id + '.watch')), before, 'historique conservé');
+  assert.deepEqual(store2.get('p.' + p.id + '.favs'), ['s1:movie:a']);
+  assert.ok(store2.get('backup.v1'), 'sauvegarde de la v1 créée');
+  const snap = JSON.stringify(Array.from(localStorage._m.entries()));
+  store2.migrate();
+  assert.equal(JSON.stringify(Array.from(localStorage._m.entries())), snap, 'idempotent');
+  const v1 = JSON.stringify({ app: 'iptv-tizen', schema: 1, at: 1, data: { profiles: [{ id: 'q', name: 'Q' }], 'p.q.watch': { x: { pos: 50 } } } });
+  assert.equal(store2.importAll(v1), true);
+  assert.equal(store2.get('schema'), 2);
+  assert.equal(store2.get('profiles').find((x) => x.id === 'q').v2, true);
+  assert.deepEqual(store2.get('p.q.watch'), { x: { pos: 50 } });
+});
+
+// ---------------------------------------------------------------- 4. profiles
+test('profiles : create / update / remove', () => {
+  const I = H.fresh(); I.store.migrate();
+  const P = I.profiles;
+  const a = P.create({ name: 'Alice', avatar: 'cat' });
+  const k = P.create({ name: 'Kid', type: 'kid', pin: '1234' });
+  assert.equal(P.list().length, 2);
+  assert.equal(a.type, 'adult'); assert.equal(k.type, 'kid');
+  assert.equal(P.create({ name: 'x'.repeat(50) }).name.length, 20);
+  P.update(a.id, { name: 'Alicia', type: 'kid', bogus: 1 });
+  assert.equal(P.get(a.id).name, 'Alicia');
+  assert.equal(P.get(a.id).type, 'kid');
+  assert.equal(P.get(a.id).bogus, undefined);
+  P.select(a.id);
+  P.toggleFav('x'); P.setData('watch', { a: 1 });
+  I.store.set('p.' + k.id + '.favs', ['k']);
+  assert.ok(I.store.keys().some((x) => x.startsWith('p.' + a.id + '.')));
+  P.remove(a.id);
+  assert.equal(P.get(a.id), null);
+  assert.equal(P.current(), null);
+  assert.ok(!I.store.keys().some((x) => x.startsWith('p.' + a.id + '.')), 'clés p.<id>.* effacées');
+  assert.deepEqual(I.store.get('p.' + k.id + '.favs'), ['k'], 'autre profil intact');
+  assert.equal(I.store.get('lastProfile'), undefined);
+});
+
+test("profiles.remove : ne supprime pas les clés d'un profil dont l'id est un préfixe", () => {
+  const I = H.fresh();
+  I.store.set('profiles', [{ id: 'ab' }, { id: 'abc' }]);
+  I.store.set('p.ab.favs', [1]); I.store.set('p.abc.favs', [2]);
+  I.profiles.remove('ab');
+  assert.deepEqual(I.store.get('p.abc.favs'), [2]);
+});
+
+test('profiles : PIN profil et PIN parent', () => {
+  const I = H.fresh();
+  const P = I.profiles;
+  const open = P.create({ name: 'Libre' });
+  const lock = P.create({ name: 'Verrou', pin: '4321' });
+  assert.equal(P.checkPin(open.id, ''), true);
+  assert.equal(P.checkPin(lock.id, '4321'), true);
+  assert.equal(P.checkPin(lock.id, 4321), true);
+  assert.equal(P.checkPin(lock.id, '0000'), false);
+  assert.equal(P.checkPin(lock.id, undefined), false);
+  assert.equal(P.checkPin('inconnu', ''), false);
+  assert.equal(P.parentPin.isSet(), false);
+  assert.equal(P.parentPin.check('x'), true);
+  P.parentPin.set(1234);
+  assert.equal(P.parentPin.isSet(), true);
+  assert.equal(P.parentPin.check('1234'), true);
+  assert.equal(P.parentPin.check('9999'), false);
+  P.update(lock.id, { pin: null });
+  assert.equal(P.checkPin(lock.id, ''), true);
+});
+
+test('profiles : favoris isolés par profil', () => {
+  const I = H.fresh();
+  const P = I.profiles;
+  const a = P.create({ name: 'A' }), b = P.create({ name: 'B' });
+  assert.deepEqual(P.favs(), []);
+  assert.equal(P.isFav('f1'), false);
+  P.select(a.id);
+  assert.equal(P.toggleFav('f1'), true);
+  P.toggleFav('f2');
+  assert.deepEqual(P.favs(), ['f2', 'f1']);
+  P.select(b.id);
+  assert.deepEqual(P.favs(), []);
+  assert.equal(P.isFav('f1'), false);
+  P.toggleFav('f1');
+  assert.equal(P.toggleFav('f1'), false);
+  assert.equal(P.isFav('f1'), false);
+  P.select(a.id);
+  assert.equal(P.isFav('f1'), true);
+  assert.equal(I.store.get('lastProfile'), a.id);
+});
+
+// ---------------------------------------------------------------- 5. watch
+function withProfile() {
+  const I = H.fresh(); I.store.migrate();
+  const p = I.profiles.create({ name: 'T' });
+  I.profiles.select(p.id);
+  return I;
+}
+
+test('watch : seuil « vu »', () => {
+  const W = withProfile().watch;
+  W.setProgress('a', 3000, 3200);
+  assert.equal(W.status('a'), 'done');
+  W.setProgress('b', 100, 7200);
+  assert.equal(W.status('b'), 'progress');
+  W.setProgress('c', 6600, 7200);
+  assert.equal(W.status('c'), 'done');
+  W.setProgress('d', 6900, 10000);
+  assert.equal(W.status('d'), 'progress');
+  W.setProgress('e', 9750, 10800);
+  assert.equal(W.status('e'), 'done');
+  W.setProgress('f', 7000, 7250);
+  assert.equal(W.status('f'), 'done');
+  W.setProgress('h', 4000, 5000);
+  assert.equal(W.status('h'), 'progress');
+  W.setProgress('i', 5, 7200);
+  assert.equal(W.status('i'), 'none');
+  assert.equal(W.status('inconnu'), 'none');
+  assert.equal(W.isDone(10, 0), false);
+});
+
+test('watch : un contenu vu reste vu, resumePos', () => {
+  const W = withProfile().watch;
+  W.setProgress('a', 3000, 3200);
+  W.setProgress('a', 50, 3200);
+  assert.equal(W.status('a'), 'done');
+  assert.equal(W.resumePos('a'), 0);
+  W.setProgress('b', 20, 7200); assert.equal(W.resumePos('b'), 0);
+  W.setProgress('b', 600, 7200); assert.equal(W.resumePos('b'), 600);
+  assert.equal(W.resumePos('zzz'), 0);
+});
+
+test('watch : mark / markMany', () => {
+  const I = withProfile(), W = I.watch;
+  W.setProgress('m', 600, 7200, { kind: 'movie' });
+  W.mark('m', true);
+  assert.equal(W.status('m'), 'done'); assert.equal(W.get('m').pos, 7200);
+  W.mark('m', false);
+  assert.equal(W.status('m'), 'none');
+  W.mark('x', true); W.mark('x', false);
+  assert.equal(W.get('x'), null, 'entrée sans méta supprimée');
+  const eps = [1, 2, 3].map((n) => ({ id: 'e' + n, seriesId: 'S', season: 1, episode: n, name: 'ep' + n }));
+  W.markMany(eps, true);
+  assert.equal(W.seriesStatus('S', ['e1', 'e2', 'e3']), 'done');
+  W.markMany([eps[1]], false);
+  assert.equal(W.seriesStatus('S', ['e1', 'e2', 'e3']), 'progress');
+  assert.equal(W.get('e1').kind, 'episode');
+});
+
+test('watch : seriesStatus', () => {
+  const W = withProfile().watch;
+  const ids = ['e1', 'e2', 'e3'];
+  assert.equal(W.seriesStatus('S', ids), 'none');
+  W.setProgress('e1', 600, 2000, { kind: 'episode', seriesId: 'S' });
+  assert.equal(W.seriesStatus('S', ids), 'progress');
+  W.setProgress('e1', 1990, 2000, { seriesId: 'S' });
+  W.setProgress('e2', 1990, 2000, { seriesId: 'S' });
+  assert.equal(W.seriesStatus('S', ids), 'progress');
+  W.setProgress('e3', 1990, 2000, { seriesId: 'S' });
+  assert.equal(W.seriesStatus('S', ids), 'done');
+  assert.equal(W.seriesStatus('S'), 'progress', 'sans liste ni état connu : au moins un vu');
+  assert.equal(W.seriesStatus('Autre'), 'none');
+});
+
+test('watch : continueList (1 entrée par série, tri par date) et history', () => {
+  const I = withProfile(), W = I.watch;
+  const realNow = Date.now; let t = 1000;
+  Date.now = () => (t += 1000);
+  try {
+    W.setProgress('m1', 600, 7200, { kind: 'movie' });
+    W.setProgress('e1', 600, 2000, { kind: 'episode', seriesId: 'S' });
+    W.setProgress('e2', 700, 2000, { kind: 'episode', seriesId: 'S' });
+    W.setProgress('m2', 600, 7200, { kind: 'movie' });
+    W.setProgress('e1', 650, 2000, { kind: 'episode', seriesId: 'S' });
+    W.setProgress('done1', 7000, 7200, { kind: 'movie' });
+    W.setProgress('ch', 5000, 0, { kind: 'live' });
+    W.setProgress('tiny', 5, 7200, { kind: 'movie' });
+  } finally { Date.now = realNow; }
+  const ids = W.continueList().map((e) => e.itemId);
+  assert.deepEqual(ids, ['e1', 'm2', 'm1']);
+  assert.ok(!ids.includes('done1') && !ids.includes('ch') && !ids.includes('tiny'));
+  const h = W.history().map((e) => e.itemId);
+  assert.ok(h.includes('done1') && h.includes('m1') && !h.includes('tiny'));
+  assert.deepEqual(Object.keys(W.watchedSeries()), ['S']);
+});
+
+test('watch : isolé par profil + lastChannel', () => {
+  const I = withProfile();
+  I.watch.setProgress('a', 600, 7200);
+  I.watch.setLastChannel('c1');
+  const other = I.profiles.create({ name: 'O' });
+  I.profiles.select(other.id);
+  assert.equal(I.watch.status('a'), 'none');
+  assert.equal(I.watch.lastChannel(), null);
+});
+
+test('watch sans profil sélectionné : pas de plantage', () => {
+  const I = H.fresh();
+  I.watch.setProgress('a', 600, 7200);
+  assert.equal(I.watch.status('a'), 'none');
+  assert.deepEqual(I.watch.continueList(), []);
+});
+
+// ---------------------------------------------------------------- 6. newcontent
+function setupSeries() {
+  const I = withProfile();
+  const r = H.loadDemo('demo.m3u', 's1');
+  const pixel = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  const planete = r.series.find((s) => s.name === 'Planète Bleue');
+  return { I, r, pixel, planete };
+}
+function watchEp(I, series, ep) {
+  I.watch.setProgress(ep.id, 600, 1500, { kind: 'episode', seriesId: series.id, season: ep.season, episode: ep.episode, name: ep.name });
+  I.newcontent.onEpisodeStarted(series.id, ep.season, ep.id);
+}
+
+test("newcontent : saison 2 de Pixel -> alerte season ; Planète Bleue non regardée -> pas d'alerte", async () => {
+  const { I, pixel, planete } = setupSeries();
+  watchEp(I, pixel, pixel._episodes[0]);
+  await H.tick();
+  assert.ok(I.newcontent.knownEpisodes(pixel.id), 'référence créée au premier épisode lancé');
+  assert.deepEqual(await I.newcontent.scan(), [], 'scan de référence : aucune alerte');
+  assert.equal(I.newcontent.ribbon(pixel.id), null);
+  H.loadDemo('demo_s2.m3u', 's1');
+  const al = await I.newcontent.scan();
+  assert.equal(al.length, 1);
+  assert.equal(al[0].type, 'season');
+  assert.equal(al[0].seriesId, pixel.id);
+  assert.equal(al[0].season, 2);
+  assert.equal(al[0].newIds.length, 2);
+  assert.equal(al.some((a) => a.seriesId === planete.id), false);
+  assert.equal(I.newcontent.ribbon(pixel.id), 'season');
+  assert.equal(I.newcontent.ribbon(planete.id), null);
+  assert.equal(I.newcontent.seasonRibbon(pixel.id, 2), 'season');
+  assert.equal(I.newcontent.seasonRibbon(pixel.id, 1), null);
+  assert.deepEqual(await I.newcontent.scan(), []);
+  assert.equal(I.newcontent.alerts().length, 1);
+});
+
+test('newcontent : Planète Bleue regardée -> alerte episode (S01E03)', async () => {
+  const { I, pixel, planete } = setupSeries();
+  watchEp(I, pixel, pixel._episodes[0]);
+  watchEp(I, planete, planete._episodes[0]);
+  await H.tick();
+  await I.newcontent.scan();
+  H.loadDemo('demo_s2.m3u', 's1');
+  const al = await I.newcontent.scan();
+  assert.equal(al.length, 2);
+  const pl = al.find((a) => a.seriesId === planete.id);
+  assert.equal(pl.type, 'episode');
+  assert.equal(pl.season, 1);
+  assert.equal(pl.newIds.length, 1);
+  assert.equal(I.newcontent.ribbon(planete.id), 'episode');
+  assert.equal(I.newcontent.isNewEpisode(pl.episodeId), true);
+});
+
+test('newcontent : pending / markShown', async () => {
+  const { I, pixel } = setupSeries();
+  watchEp(I, pixel, pixel._episodes[0]);
+  await H.tick(); await I.newcontent.scan();
+  H.loadDemo('demo_s2.m3u', 's1');
+  await I.newcontent.scan();
+  const pend = I.newcontent.pending();
+  assert.equal(pend.length, 1);
+  I.newcontent.markShown(pend);
+  assert.equal(I.newcontent.pending().length, 0);
+  assert.equal(I.newcontent.alerts().length, 1, 'le ruban reste après affichage du pop-up');
+  assert.equal(I.newcontent.ribbon(pixel.id), 'season');
+});
+
+test('newcontent : lancer S02E01 lève le ruban', async () => {
+  const { I, pixel } = setupSeries();
+  watchEp(I, pixel, pixel._episodes[0]);
+  await H.tick(); await I.newcontent.scan();
+  const r2 = H.loadDemo('demo_s2.m3u', 's1');
+  await I.newcontent.scan();
+  const pixel2 = r2.series.find((s) => s.id === pixel.id);
+  const s2e1 = pixel2._episodes.find((e) => e.season === 2 && e.episode === 1);
+  let fired = 0; I.bus.on('newcontent:changed', () => fired++);
+  I.newcontent.onEpisodeStarted(pixel.id, 2, s2e1.id);
+  assert.equal(I.newcontent.ribbon(pixel.id), null);
+  assert.equal(I.newcontent.alerts().length, 0);
+  assert.equal(fired, 1);
+});
+
+test('newcontent : seriesStatus repasse de done à progress avec une nouvelle saison (données demo)', async () => {
+  const { I, pixel } = setupSeries();
+  I.watch.markMany(pixel._episodes, true);
+  I.newcontent.onEpisodeStarted(pixel.id, 1, pixel._episodes[0].id);
+  await H.tick(); await I.newcontent.scan();
+  assert.equal(I.watch.seriesStatus(pixel.id), 'done');
+  H.loadDemo('demo_s2.m3u', 's1');
+  await I.newcontent.scan();
+  assert.equal(I.watch.seriesStatus(pixel.id), 'progress',
+    'ids connus : ' + JSON.stringify(I.newcontent.knownEpisodes(pixel.id)));
+});
+
+test('newcontent : seriesStatus done -> progress avec URLs distinctes (logique pure)', async () => {
+  const I = withProfile();
+  const mk = (extra) => {
+    let t = '#EXTM3U\n';
+    [[1, 1], [1, 2]].concat(extra || []).forEach(([s, e]) => { t += '#EXTINF:-1 tvg-type="series" group-title="Series | X",Zed S0' + s + ' E0' + e + '\nhttp://x/zed' + s + e + '.mp4\n'; });
+    return t;
+  };
+  const load = (t) => I.catalog._setData(H.toCatalogData(I.parsers.m3u(t, 's1')));
+  load(mk());
+  const sid = I.catalog.series()[0].id;
+  const eps = I.catalog.series()[0]._episodes;
+  I.watch.markMany(eps, true);
+  I.newcontent.onEpisodeStarted(sid, 1, eps[0].id);
+  await H.tick(); await I.newcontent.scan();
+  assert.equal(I.watch.seriesStatus(sid), 'done');
+  load(mk([[2, 1]]));
+  const al = await I.newcontent.scan();
+  assert.equal(al.length, 1); assert.equal(al[0].type, 'season');
+  assert.equal(I.watch.seriesStatus(sid), 'progress');
+});
+
+test('newcontent : scan sans profil -> vide', async () => {
+  const I = H.fresh();
+  assert.deepEqual(await I.newcontent.scan(), []);
+});
+
+// ---------------------------------------------------------------- 7. kids
+test('kids.matches', () => {
+  const I = H.fresh();
+  const m = I.kids.matches;
+  for (const ok of ['Dessins animés', 'Kids | Junior', 'Films Enfants', 'Jeunesse', 'Films | Animation', 'Disney Junior', 'Séries | Jeunesse'])
+    assert.equal(m(ok), true, ok);
+  for (const no of ['Hotel Sports', 'Adult Kids XXX', 'Sport', 'Info', 'Documentaires', 'Films | Action', 'Horreur Jeunesse', 'Hot Kids', 'Kids 18+', ''])
+    assert.equal(m(no), false, no);
+});
+
+test('kids : allowedList auto / setAllowed / resetAuto', () => {
+  const I = withProfile();
+  H.loadDemo('demo.m3u', 's1');
+  const auto = I.kids.allowedList();
+  const allCats = ['live', 'movie', 'series'].flatMap((k) => I.catalog.allCategories(k));
+  const nm = (id) => allCats.find((c) => c.id === id).name;
+  assert.deepEqual(auto.map(nm).sort(), ['Films | Animation', 'Films Enfants', 'Jeunesse', 'Séries | Animation'].sort());
+  const one = I.catalog.allCategories('movie')[0].id;
+  I.kids.setAllowed([one]);
+  assert.deepEqual(I.kids.allowedList(), [one]);
+  assert.equal(I.kids.allowed(one), true);
+  I.kids.setAllowed([]);
+  assert.deepEqual(I.kids.allowedList(), []);
+  assert.equal(I.kids.allowed(one), false);
+  I.kids.resetAuto();
+  assert.deepEqual(I.kids.allowedList().sort(), auto.slice().sort());
+});
+
+test('kids : filtrage catalog.categories/items/search pour un profil Enfant', () => {
+  const I = H.fresh(); I.store.migrate();
+  const adult = I.profiles.create({ name: 'Papa' });
+  const kid = I.profiles.create({ name: 'Zoe', type: 'kid' });
+  H.loadDemo('demo.m3u', 's1');
+  I.profiles.select(adult.id);
+  assert.equal(I.kids.active(), false);
+  assert.equal(I.catalog.categories('movie').length, 4);
+  assert.equal(I.catalog.items('movie').length, 8);
+  assert.equal(I.catalog.items('live').length, 6);
+  I.profiles.select(kid.id);
+  assert.equal(I.kids.active(), true);
+  assert.deepEqual(I.catalog.categories('movie').map((c) => c.name).sort(), ['Films | Animation', 'Films Enfants'].sort());
+  assert.deepEqual(I.catalog.categories('live').map((c) => c.name).sort(), ['Jeunesse']);
+  assert.deepEqual(I.catalog.categories('series').map((c) => c.name), ['Séries | Animation']);
+  assert.deepEqual(names(I.catalog.items('movie')).sort(), ['Le Lapin Géant (2008)', 'Les Petits Nuages (2014)', 'Mini Dragons (2016)', "Mon Ami l'Ours (2018)"]);
+  assert.deepEqual(names(I.catalog.items('live')), ['Démo Jeunesse', 'Démo Jeunesse 2']);
+  assert.deepEqual(names(I.catalog.items('series')), ['Les Aventures de Pixel']);
+  const s = I.catalog.search('demo');
+  assert.deepEqual(names(s.live), ['Démo Jeunesse', 'Démo Jeunesse 2']);
+  assert.equal(I.catalog.search('convoi').movies.length, 0);
+  assert.equal(I.catalog.search('lapin').movies.length, 1);
+  assert.equal(I.catalog.search('planete').series.length, 0);
+  assert.equal(I.catalog.search('pixel').series.length, 1);
+  assert.equal(I.catalog.visible(I.catalog.series().find((x) => x.name === 'Les Aventures de Pixel')), true);
+  assert.equal(I.catalog.visible(I.catalog.series().find((x) => x.name === 'Planète Bleue')), false);
+  I.profiles.select(adult.id);
+  assert.equal(I.catalog.items('movie').length, 8);
+});
+
+test('catalog : catégories masquées, ordre personnalisé', () => {
+  const I = withProfile();
+  H.loadDemo('demo.m3u', 's1');
+  const cats = I.catalog.categories('live');
+  assert.equal(cats.length, 4);
+  I.store.set('settings', { hiddenCats: { live: [cats[0].id] }, catOrder: { live: [cats[3].id] } });
+  const c2 = I.catalog.categories('live');
+  assert.equal(c2.length, 3);
+  assert.ok(!c2.some((c) => c.id === cats[0].id));
+  assert.equal(c2[0].id, cats[3].id);
+  assert.equal(I.catalog.items('live').length, 6 - I.catalog.live().filter((c) => c.categoryId === cats[0].id).length);
+  assert.deepEqual(I.catalog.live().map((c) => c.num), [1, 2, 3, 4, 5, 6]);
+});
+
+// ---------------------------------------------------------------- 8. reco
+function synth(spec) {
+  const movie = [], categories = [], cats = {};
+  spec.forEach((s, i) => {
+    const cid = 'x:movie:' + (s.cat || s.genre);
+    if (!cats[cid]) { cats[cid] = 1; categories.push({ id: cid, kind: 'movie', name: s.cat || s.genre, sourceId: 'x' }); }
+    movie.push({ id: 'x:movie:' + i, kind: 'movie', sourceId: 'x', name: s.genre + i, categoryId: cid,
+      genres: [s.genre], rating: s.rating, year: s.year, added: Date.now() - i * 1000 });
+  });
+  return { live: [], movie, series: [], categories, epgUrls: [], loadedAt: Date.now() };
+}
+const mainOf = (I, it) => I.util.norm(it.genres[0]);
+function maxRun(I, list) {
+  let best = 0, run = 0, last = null;
+  list.forEach((it) => { const g = mainOf(I, it); run = g === last ? run + 1 : 1; last = g; best = Math.max(best, run); });
+  return best;
+}
+
+test("reco : sans historique -> fallback (mieux notés d'abord)", () => {
+  const I = withProfile();
+  const spec = [];
+  for (let i = 0; i < 6; i++) spec.push({ genre: 'A' + i, rating: 5 + i });
+  for (let i = 0; i < 4; i++) spec.push({ genre: 'B' + i });
+  I.catalog._setData(synth(spec));
+  const r = I.reco.recommended(8);
+  assert.equal(r.length, 8);
+  assert.equal(r[0].rating, 10);
+  assert.ok(r.slice(0, 6).every((x) => x.rating));
+  assert.equal(I.reco.becauseYouWatched(3).length, 0);
+  H.loadDemo('demo.m3u', 's1');
+  assert.equal(I.reco.recommended(20).length, 10);
+});
+
+test("reco : après des films d'animation -> majoritairement animation, rien de déjà vu", () => {
+  const I = withProfile();
+  const spec = [];
+  for (let i = 0; i < 10; i++) spec.push({ genre: 'Animation', cat: 'Films | Animation', rating: 6 });
+  for (let i = 0; i < 4; i++) spec.push({ genre: 'Action', rating: 6 });
+  for (let i = 0; i < 4; i++) spec.push({ genre: 'Drame', rating: 6 });
+  for (let i = 0; i < 4; i++) spec.push({ genre: 'Western', rating: 6 });
+  I.catalog._setData(synth(spec));
+  const movies = I.catalog.movies();
+  I.watch.setProgress(movies[0].id, 7000, 7200, { kind: 'movie' });
+  I.watch.setProgress(movies[1].id, 7000, 7200, { kind: 'movie' });
+  I.watch.setProgress(movies[2].id, 600, 7200, { kind: 'movie' });
+  const r = I.reco.recommended(8);
+  assert.equal(r.length, 8);
+  const seen = new Set([movies[0].id, movies[1].id, movies[2].id]);
+  assert.ok(r.every((x) => !seen.has(x.id)), 'contenu déjà vu recommandé');
+  const anim = r.filter((x) => mainOf(I, x) === 'animation').length;
+  assert.ok(anim >= 4, 'animation : ' + anim + '/8');
+  assert.equal(new Set(r.map((x) => x.id)).size, r.length, 'doublons');
+});
+
+test("reco : règle de diversité (jamais 4 du même genre d'affilée)", () => {
+  const I = withProfile();
+  const spec = [];
+  for (let i = 0; i < 20; i++) spec.push({ genre: 'Animation', rating: 8 });
+  for (let i = 0; i < 6; i++) spec.push({ genre: 'Action', rating: 5 });
+  for (let i = 0; i < 4; i++) spec.push({ genre: 'Drame', rating: 5 });
+  I.catalog._setData(synth(spec));
+  const movies = I.catalog.movies();
+  I.watch.setProgress(movies[0].id, 7000, 7200, { kind: 'movie' });
+  I.watch.setProgress(movies[1].id, 7000, 7200, { kind: 'movie' });
+  for (const n of [8, 12, 20]) {
+    const r = I.reco.recommended(n);
+    assert.ok(maxRun(I, r) <= 3, 'n=' + n + ' plus longue suite : ' + maxRun(I, r) + ' [' + r.map((x) => x.genres[0][0]).join('') + ']');
+  }
+  const d = I.reco._diversify(I.catalog.movies(), 12);
+  assert.ok(maxRun(I, d) <= 3);
+});
+
+test('reco : diversité quand il reste trop peu d\'autres genres (n grand)', () => {
+  const I = withProfile();
+  const spec = [];
+  for (let i = 0; i < 12; i++) spec.push({ genre: 'Animation', rating: 8 });
+  for (let i = 0; i < 3; i++) spec.push({ genre: 'Action', rating: 5 });
+  I.catalog._setData(synth(spec));
+  const movies = I.catalog.movies();
+  I.watch.setProgress(movies[0].id, 7000, 7200, { kind: 'movie' });
+  const r = I.reco.recommended(14);
+  assert.ok(maxRun(I, r) <= 3, 'plus longue suite : ' + maxRun(I, r) + ' [' + r.map((x) => x.genres[0][0]).join('') + ']');
+});
+
+test('reco : becauseYouWatched renvoie des rangées avec items', () => {
+  const I = withProfile();
+  const spec = [];
+  for (let i = 0; i < 8; i++) spec.push({ genre: 'Animation', cat: 'Films | Animation', rating: 7 });
+  for (let i = 0; i < 6; i++) spec.push({ genre: 'Action', rating: 7 });
+  I.catalog._setData(synth(spec));
+  const m = I.catalog.movies();
+  I.watch.setProgress(m[0].id, 7000, 7200, { kind: 'movie' });
+  const rows = I.reco.becauseYouWatched(3);
+  assert.ok(rows.length >= 1);
+  rows.forEach((row) => {
+    assert.ok(row.title && row.items.length >= 3);
+    assert.ok(row.items.every((x) => x.id !== m[0].id));
+  });
+  assert.ok(rows[0].items.every((x) => mainOf(I, x) === 'animation'));
+  const used = rows.flatMap((r) => r.items.map((x) => x.id));
+  assert.equal(new Set(used).size, used.length, 'même titre dans 2 rangées');
+});
+
+test('reco : avec la démo (Pixel regardé) -> Pixel exclu, goût animation', () => {
+  const I = withProfile();
+  const r = H.loadDemo('demo.m3u', 's1');
+  const pixel = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  I.watch.setProgress(pixel._episodes[0].id, 600, 1500, { kind: 'episode', seriesId: pixel.id });
+  I.profiles.toggleFav(r.movies[0].id);
+  const rec = I.reco.recommended(20);
+  assert.ok(!rec.some((x) => x.id === pixel.id), 'série commencée recommandée');
+  assert.ok(rec.length > 0);
+  assert.ok(I.reco._taste()['g:animation'] > 0);
+  assert.equal(I.reco.recentlyAdded(3).length, 3);
+});
+
+test('reco : filtrage Enfant respecté', () => {
+  const I = H.fresh(); I.store.migrate();
+  const kid = I.profiles.create({ name: 'Zoe', type: 'kid' });
+  const r = H.loadDemo('demo.m3u', 's1');
+  I.profiles.select(kid.id);
+  const allowed = new Set(I.catalog.items('movie').concat(I.catalog.items('series')).map((x) => x.id));
+  assert.ok(allowed.size > 0 && allowed.size < 10);
+  const lapin = r.movies.find((m) => m.name.startsWith('Le Lapin'));
+  I.watch.setProgress(lapin.id, 7000, 7200, { kind: 'movie' });
+  for (const x of I.reco.recommended(20)) assert.ok(allowed.has(x.id), 'non autorisé : ' + x.name);
+  for (const row of I.reco.becauseYouWatched(3)) row.items.forEach((x) => assert.ok(allowed.has(x.id)));
+  for (const x of I.reco.recentlyAdded(20)) assert.ok(allowed.has(x.id), 'recentlyAdded non filtré : ' + x.name);
+  const kid2 = I.profiles.create({ name: 'Leo', type: 'kid' });
+  I.profiles.select(kid2.id);
+  for (const x of I.reco.recommended(20)) assert.ok(allowed.has(x.id), 'fallback non autorisé : ' + x.name);
+});

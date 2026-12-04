@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>IPTV — dev</title>
+<!-- Banc de développement navigateur : charge src/ sans build, simule la coquille.
+     Lancer : node dev/server.js  puis ouvrir http://localhost:8787/dev/ -->
+<style>html,body{margin:0;background:#000}#scale{width:1920px;height:1080px;transform-origin:0 0;position:relative;overflow:hidden}</style>
+</head>
+<body>
+<div id="scale"><div id="app"></div></div>
+<script>
+  // Mise à l'échelle pour les petits écrans de PC
+  function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080);document.getElementById('scale').style.transform='scale('+s+')';}
+  addEventListener('resize',fit);fit();
+  window.IPTV = {};
+  window.SHELL = {
+    version: 'dev', shellVersion: 1, remoteBase: location.origin + '/docs/',
+    checkUpdate: function(){ return Promise.resolve({version:'dev', updated:false}); }
+  };
+  fetch('/src/manifest.json').then(function(r){return r.json();}).then(function(m){
+    m.css.forEach(function(f){var l=document.createElement('link');l.rel='stylesheet';l.href='/src/'+f+'?t='+Date.now();document.head.appendChild(l);});
+    var i=0;(function next(){
+      if(i>=m.js.length){ IPTV.VERSION='dev'; IPTV.boot({version:'dev', updated:false, remoteBase:SHELL.remoteBase, root:document.getElementById('app')}); return; }
+      var s=document.createElement('script');s.src='/src/'+m.js[i++]+'?t='+Date.now();s.onload=next;
+      s.onerror=function(){console.warn('manquant: '+s.src);next();};document.body.appendChild(s);
+    })();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>UI demo</title>
+<link rel="stylesheet" href="/src/css/base.css">
+<link rel="stylesheet" href="/src/css/components.css">
+<link rel="stylesheet" href="/src/css/screens.css">
+<link rel="stylesheet" href="/src/css/player.css">
+<style>html,body{background:#000}#scale{width:1920px;height:1080px;transform-origin:0 0;position:relative;overflow:hidden}</style>
+</head>
+<body>
+<div id="scale"><div id="app"></div></div>
+<script>
+  function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080);document.getElementById('scale').style.transform='scale('+s+')';}
+  addEventListener('resize',fit);fit();
+  window.IPTV = {};
+</script>
+<script src="/src/core/util.js"></script>
+<script src="/src/core/bus.js"></script>
+<script src="/src/ui/strings.js"></script>
+<script src="/src/ui/nav.js"></script>
+<script src="/src/ui/components.js"></script>
+<script>
+(function (IPTV) {
+  'use strict';
+  var el = IPTV.util.el;
+  // Stubs
+  if (!IPTV.watch) IPTV.watch = {
+    status: function (id) { return id === 'm1' || id === 'm5' ? 'done' : (id === 'm2' || id === 'm6' ? 'progress' : 'none'); },
+    get: function (id) { return id === 'm2' || id === 'm6' ? { pos: 40, dur: 100 } : null; }
+  };
+  if (!IPTV.newcontent) IPTV.newcontent = { ribbon: function (id) { return id === 's3' ? 'season' : (id === 's4' ? 'episode' : null); } };
+  if (!IPTV.profiles) IPTV.profiles = {
+    current: function () { return { id: 'p', name: 'Demo', type: 'adult', avatar: 'a' }; },
+    isFav: function (id) { return id === 'm3' || id === 's2'; },
+    parentPin: { isSet: function () { return true; }, check: function (p) { return p === '1234'; } }
+  };
+
+  var movies = [], series = [];
+  for (var i = 1; i <= 20; i++) {
+    movies.push({ id: 'm' + i, kind: 'movie', name: 'Film numéro ' + i, logo: i % 3 === 0 ? 'http://localhost:1/x.jpg' : '' });
+    series.push({ id: 's' + i, kind: 'series', name: 'Série ' + i, logo: '' });
+  }
+  var sstat = { s1: 'done', s2: 'progress', s3: 'progress', s5: 'done' };
+
+  IPTV.ui.screens.demo = {
+    render: function () {
+      var out = el('div#out', { style: { position: 'absolute', right: '40px', top: '10px', fontSize: '20px', color: '#9AA3C0', zIndex: 5 } });
+      function btn(label, fn) { var b = el('button.btn', { 'data-focus': '', type: 'button', text: label }); b.addEventListener('click', fn); return b; }
+      var bar = el('div', { style: { display: 'flex', padding: '30px 90px 0' } }, [
+        btn('Popup', function () { IPTV.ui.popup({ title: 'Titre', body: 'Corps du message', list: [{ label: 'Option A', sub: 'sous-titre' }, { label: 'Option B' }], buttons: [{ label: 'Annuler', value: 'no' }, { label: 'OK', value: 'ok', primary: true }] }).then(function (v) { out.textContent = 'popup=' + v; }); }),
+        btn('PIN', function () { IPTV.ui.pinPrompt('Code PIN').then(function (v) { out.textContent = 'pin=' + v; }); }),
+        btn('Clavier', function () { IPTV.ui.keyboard('ab', { title: 'URL' }).then(function (v) { out.textContent = 'kb=' + v; }); }),
+        btn('Toast', function () { IPTV.ui.toast('Message de test'); })
+      ]);
+      var content = el('div.content', { 'data-scroll-y': '', style: { position: 'absolute', left: '110px', top: '0', right: '0', bottom: '0', overflow: 'hidden' } }, [
+        el('div', {}, [
+          bar,
+          IPTV.ui.row('Films', movies, { size: 'poster', onSelect: function (it) { out.textContent = 'select ' + it.id; }, onLongOk: function (it) { out.textContent = 'longok ' + it.id; } }),
+          IPTV.ui.row('Séries', series, { size: 'poster', itemOpts: function (it) { return { seriesStatus: sstat[it.id] || 'none' }; }, onSelect: function (it) { out.textContent = 'select ' + it.id; } })
+        ])
+      ]);
+      return el('div', {}, [content, IPTV.ui.menu(null, 'home'), out]);
+    }
+  };
+
+  IPTV.nav.register();
+  IPTV.ui.init(document.getElementById('app'));
+  IPTV.ui.screens.home = IPTV.ui.screens.demo;
+  IPTV.ui.show('demo');
+  IPTV.ui.colorHints([{ color: 'red', label: 'Favori' }, { color: 'green', label: 'Vu' }, { color: 'yellow', label: 'Catégories' }, { color: 'blue', label: 'Recherche' }]);
+})(window.IPTV);
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# CLAUDE.md — Mon IPTV (Tizen, Samsung QE75Q60C)
+
+## Architecture (détails : ARCHITECTURE.md)
+- `shell/` = coquille installée UNE fois sur la TV (config.xml, index.html, loader.js, icon.png). Elle télécharge `docs/version.json`, `docs/app.js`, `docs/app.css` depuis GitHub Pages, les met en cache dans localStorage et les exécute (hors ligne : cache).
+- `src/` = vrai code, concaténé par `node build.js` → `docs/app.js` + `docs/app.css` (ordre : `src/manifest.json`).
+- `docs/` = publié par GitHub Pages (branche main, dossier /docs). `docs/test/` = playlists et EPG de démo légales.
+- `dev/` = banc navigateur : `node dev/server.js` puis http://localhost:8787/dev/ (lecture via `<video>` au lieu d'AVPlay).
+- `tests/` = `node --test tests/core.test.js` (cœur : parsers, store, profils, suivi, nouveautés, enfant, reco).
+
+## Règles
+1. **Aucun identifiant IPTV dans le repo** (ni URL Xtream réelle, ni utilisateur/mot de passe, ni playlist privée). Ils sont saisis sur la TV et restent dans son localStorage.
+2. **Ne jamais casser le stockage des profils sans migration** : clés hors `iptv.cache.*` = données utilisateur. Changement de format → `SCHEMA_VERSION + 1` et `MIGRATIONS[n]` dans `src/core/store.js` + test dans `tests/core.test.js`.
+3. **Chaque mise à jour** : `node --test tests/core.test.js` → `node build.js` (refuse `?.`, `??` et les erreurs de syntaxe) → test dans `dev/` → **incrémenter `docs/version.json`** (sinon la TV ne télécharge pas) → `node build.js` → `git push`.
+4. JavaScript ES2017 max, IIFE `(function (IPTV) { ... })(window.IPTV);`, pas de bibliothèque externe.
+5. Modifier `shell/` (config.xml, privilèges, icône, loader.js) impose une **réinstallation** sur la TV (`shell\package.ps1 -Install`). Tout le reste se met à jour par `git push`.
+6. Outils Tizen : lancer avec `$env:__COMPAT_LAYER='RunAsInvoker'` et le JDK `~\tizen-studio\jdk\bin` dans le PATH (ils demandent l'élévation sans en avoir besoin).
+
+## Répartition des modèles (à réutiliser pour les évolutions)
+| Modèle | Tâches |
+|---|---|
+| **Opus** (session principale, jamais délégué) | architecture de la coquille et chargement distant avec cache ; lecteur AVPlay ; schéma de stockage et migrations ; moteur de recommandation ; détection nouvelles saisons/épisodes ; parsing Xtream, M3U, EPG ; installation Tizen (sdb, certificat, packaging) et débogage TV ; revue finale du code |
+| **Sonnet** (`model: "sonnet"`) | écrans (profils, accueil, fiches, guide, recherche, Paramètres, Enfant) ; navigation télécommande et focus ; badges et rubans ; pop-ups ; tests ; README.md |
+| **Haiku** (`model: "haiku"`) | avatars SVG ; mots-clés Enfant ; textes FR ; playlists et données de test ; incrémentation de version.json ; tâches simples sur fichiers |
+
+Règles de délégation : brief autonome (fichiers, API à respecter, critère de fin) ; l'architecte relit et intègre ; après deux échecs d'un sous-agent sur la même tâche, Opus la reprend.

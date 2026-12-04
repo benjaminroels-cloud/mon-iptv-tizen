@@ -1,0 +1,383 @@
+(function (IPTV) {
+  'use strict';
+  var util = IPTV.util, el = util.el;
+  var ui = IPTV.ui, nav = IPTV.nav, bus = IPTV.bus;
+  function t(k, v) { return IPTV.i18n.t(k, v); }
+
+  var SECTIONS = [
+    { id: 'version', label: 'settings.update' },
+    { id: 'sources', label: 'settings.sources' },
+    { id: 'categories', label: 'settings.categories' },
+    { id: 'kids', label: 'settings.kids' },
+    { id: 'pin', label: 'settings.pin' },
+    { id: 'refresh', label: 'settings.refresh' },
+    { id: 'backup', label: 'settings.backup' },
+    { id: 'profile', label: 'settings.switchProfile' }
+  ];
+  var KIND_LABEL = { live: 'settings.live', movie: 'settings.movies', series: 'settings.series' };
+  var active = null;
+
+  function hostOf(u) {
+    try { return new URL(u).host; } catch (e) { return String(u || '').replace(/^https?:\/\//, '').split(/[\/?]/)[0]; }
+  }
+  function errMsg(e) { return (e && e.message) || String(e); }
+
+  ui.screens.settings = {
+    keepAlive: true,
+
+    render: function () {
+      var st = { sec: 'version', kind: 'live', kidSel: null };
+      var secBox = el('div.st-secs');
+      var panel = el('div.st-panel', { 'data-scroll-y': '' });
+      var root = el('div.settings', {}, [
+        el('h1.st-title', { text: t('settings.title') }),
+        el('div.st-body', {}, [secBox, panel])
+      ]);
+      var secBtns = {};
+
+      // ---------- utilitaires ----------
+      function panelFocusables() { return Array.prototype.slice.call(panel.querySelectorAll('[data-focus]')); }
+
+      function rerender(focusKey) {
+        var f = nav.current();
+        var idx = f && panel.contains(f) ? panelFocusables().indexOf(f) : -1;
+        var keep = f && panel.contains(f) ? f.getAttribute('data-key') : null;
+        var sc = panel.scrollTop;
+        renderSection();
+        panel.scrollTop = sc;
+        if (idx < 0 && !focusKey) return;
+        var list = panelFocusables(), target = null, k = focusKey || keep;
+        if (k) list.forEach(function (b) { if (b.getAttribute('data-key') === k) target = b; });
+        if (!target) target = list[Math.min(idx < 0 ? 0 : idx, list.length - 1)];
+        if (target) nav.focus(target);
+      }
+
+      function btn(label, cls, fn, key) {
+        var b = ui.button(label, { class: 'btn ' + (cls || ''), 'data-key': key || null }, fn);
+        return b;
+      }
+      function head(text) { return el('h2.st-h', { text: text }); }
+      function note(text) { return el('p.st-note', { text: text }); }
+
+      function reloadCatalog() {
+        var ld = ui.loading(t('source.loading'));
+        return IPTV.catalog.load({ force: true }).then(function () { ld.close(); }, function (e) {
+          ld.close();
+          ui.toast(t('source.error', { msg: errMsg(e) }), 6000);
+        });
+      }
+
+      // ---------- sections ----------
+      var R = {};
+
+      R.version = function () {
+        panel.appendChild(head(t('app.name')));
+        panel.appendChild(el('p.st-big', { text: t('settings.version', { version: IPTV.VERSION || '' }) }));
+        var b = btn(t('update.check'), 'primary', function () {
+          if (!window.SHELL || !SHELL.checkUpdate) { ui.toast(t('update.none', { version: IPTV.VERSION || '' })); return; }
+          b.textContent = t('settings.updating');
+          SHELL.checkUpdate().then(function (r) {
+            b.textContent = t('update.check');
+            if (r && r.updated) ui.toast(t('update.found', { version: r.version }), 5000);
+            else ui.toast(t('update.none', { version: (r && r.version) || IPTV.VERSION || '' }));
+          }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
+        });
+        panel.appendChild(b);
+      };
+
+      R.sources = function () {
+        panel.appendChild(head(t('settings.sources')));
+        var list = IPTV.catalog.sources();
+        if (!list.length) panel.appendChild(note(t('source.empty')));
+        list.forEach(function (s) {
+          var on = s.enabled !== false;
+          var desc = (s.type === 'xtream' ? t('source.xtream') + ' · ' + hostOf(s.server) + ' · ' + (s.username || '') + ' · •••' : t('source.m3u') + ' · ' + hostOf(s.url));
+          var line = el('div.st-src' + (on ? '' : '.off'), {}, [
+            el('div.st-src-info', {}, [el('div.st-src-name', { text: s.name }), el('div.st-src-desc', { text: desc })]),
+            el('div.st-src-btns', {}, [
+              btn(t(on ? 'source.on' : 'source.off'), on ? 'on' : '', function () {
+                var all = IPTV.catalog.sources().map(function (x) { if (x.id === s.id) x.enabled = !on; return x; });
+                IPTV.catalog.saveSources(all);
+                rerender();
+                reloadCatalog();
+              }, 'tg' + s.id),
+              btn(t('btn.edit'), '', function () {
+                ui.show('sourceEdit', { id: s.id, onDone: function () { ui.back(); } });
+              }, 'ed' + s.id),
+              btn(t('btn.delete'), 'danger', function () {
+                ui.popup({
+                  title: t('btn.delete'), body: t('source.deleteConfirm', { name: s.name }),
+                  buttons: [{ label: t('btn.cancel'), value: false }, { label: t('btn.delete'), value: true }]
+                }).then(function (ok) {
+                  if (!ok) return;
+                  IPTV.catalog.saveSources(IPTV.catalog.sources().filter(function (x) { return x.id !== s.id; }));
+                  rerender();
+                  reloadCatalog();
+                });
+              }, 'rm' + s.id)
+            ])
+          ]);
+          panel.appendChild(line);
+        });
+        panel.appendChild(btn(t('source.add'), 'primary', function () {
+          ui.show('sourceEdit', { onDone: function () { ui.back(); } });
+        }, 'add'));
+      };
+
+      function catAction(kind, c) {
+        var hidden = ui.catHidden(kind).indexOf(c.id) >= 0;
+        ui.popup({
+          title: c.name,
+          list: [
+            { label: t(hidden ? 'settings.show' : 'settings.hide'), value: 'h' },
+            { label: t('settings.moveUp'), value: 'u' },
+            { label: t('settings.moveDown'), value: 'd' }
+          ]
+        }).then(function (v) {
+          if (v === 'h') ui.catSetHidden(kind, c.id, !hidden);
+          else if (v === 'u') ui.catMove(kind, c.id, -1);
+          else if (v === 'd') ui.catMove(kind, c.id, 1);
+          if (v) rerender('c' + c.id);
+        });
+      }
+
+      R.categories = function () {
+        panel.appendChild(head(t('settings.categories')));
+        var tabs = el('div.st-tabs');
+        ['live', 'movie', 'series'].forEach(function (k) {
+          var b = btn(t(KIND_LABEL[k]), st.kind === k ? 'on' : '', function () { st.kind = k; rerender('kt' + k); }, 'kt' + k);
+          tabs.appendChild(b);
+        });
+        panel.appendChild(tabs);
+        var hid = ui.catHidden(st.kind);
+        var cats = ui.catOrdered(st.kind);
+        if (!cats.length) panel.appendChild(note(t('browse.empty')));
+        cats.forEach(function (c) {
+          var h = hid.indexOf(c.id) >= 0;
+          var b = el('button.st-row.st-catrow' + (h ? '.hidden' : ''), { 'data-focus': '', type: 'button', 'data-key': 'c' + c.id }, [
+            el('span.st-eye', { text: h ? '✕' : '✓' }),
+            el('span.st-row-l', { text: c.name }),
+            h ? el('span.st-row-r', { text: t('settings.hidden') }) : null
+          ]);
+          b._cat = c;
+          b.addEventListener('click', function () { catAction(st.kind, c); });
+          panel.appendChild(b);
+        });
+      };
+
+      R.kids = function () {
+        panel.appendChild(head(t('settings.kidCats')));
+        if (!st.kidSel) { st.kidSel = {}; IPTV.kids.allowedList().forEach(function (id) { st.kidSel[id] = true; }); }
+        var bar = el('div.st-tabs', {}, [
+          btn(t('settings.auto'), '', function () {
+            IPTV.kids.resetAuto();
+            st.kidSel = null;
+            ui.toast(t('settings.autoDone'));
+            rerender('auto');
+          }, 'auto'),
+          btn(t('btn.save'), 'primary', function () {
+            var ids = [];
+            Object.keys(st.kidSel).forEach(function (k) { if (st.kidSel[k]) ids.push(k); });
+            IPTV.kids.setAllowed(ids);
+            ui.toast(t('settings.saved'));
+          }, 'save')
+        ]);
+        panel.appendChild(bar);
+        ['live', 'movie', 'series'].forEach(function (k) {
+          IPTV.catalog.allCategories(k).forEach(function (c) {
+            var on = !!st.kidSel[c.id];
+            var b = el('button.st-row' + (on ? '.checked' : ''), { 'data-focus': '', type: 'button', 'data-key': 'k' + c.id }, [
+              el('span.st-box', { text: on ? '✓' : '' }),
+              el('span.st-row-l', { text: c.name }),
+              el('span.st-row-r', { text: t(KIND_LABEL[k]) })
+            ]);
+            b.addEventListener('click', function () {
+              st.kidSel[c.id] = !st.kidSel[c.id];
+              b.classList.toggle('checked', !!st.kidSel[c.id]);
+              b.firstChild.textContent = st.kidSel[c.id] ? '✓' : '';
+            });
+            panel.appendChild(b);
+          });
+        });
+      };
+
+      function changePin() {
+        var pp = IPTV.profiles.parentPin;
+        var step = pp.isSet()
+          ? ui.pinPrompt(t('pin.old')).then(function (p) {
+            if (p === null) return false;
+            if (pp.check(p)) return true;
+            ui.toast(t('pin.wrong'));
+            return false;
+          })
+          : Promise.resolve(true);
+        step.then(function (ok) {
+          if (!ok) return;
+          ui.pinPrompt(t('pin.new')).then(function (a) {
+            if (a === null) return;
+            ui.pinPrompt(t('pin.confirm')).then(function (b) {
+              if (b === null) return;
+              if (a !== b) { ui.toast(t('pin.mismatch')); return; }
+              pp.set(a);
+              ui.toast(t('pin.changed'));
+            });
+          });
+        });
+      }
+
+      R.pin = function () {
+        panel.appendChild(head(t('settings.pin')));
+        panel.appendChild(btn(t('settings.parentPin'), 'primary', changePin));
+      };
+
+      R.refresh = function () {
+        panel.appendChild(head(t('settings.refresh')));
+        var b = btn(t('settings.refresh'), 'primary', function () {
+          b.textContent = t('settings.refreshing');
+          IPTV.catalog.load({ force: true }).then(function () { return IPTV.epg.load({ force: true }); }).then(function () {
+            b.textContent = t('settings.refresh');
+            ui.toast(t('settings.refreshDone'));
+          }, function (e) {
+            b.textContent = t('settings.refresh');
+            ui.toast(t('source.error', { msg: errMsg(e) }), 6000);
+          });
+        });
+        panel.appendChild(b);
+      };
+
+      function showExport() {
+        var code = IPTV.store.exportAll();
+        var box = el('div.code-box', { 'data-focus': '' }, [el('div.code-txt', { text: code })]);
+        var wrap = el('div', {}, [el('div.st-note', { text: t('settings.exportHelp') }), box]);
+        ui.popup({
+          title: t('settings.exportCode'), body: wrap,
+          buttons: [{ label: t('btn.close'), value: null }],
+          onKey: function (code2) {
+            var K = nav.KEYS, f = nav.current();
+            if (f !== box) return false;
+            var max = box.scrollHeight - box.clientHeight;
+            if (code2 === K.DOWN && box.scrollTop < max - 1) { box.scrollTop = Math.min(max, box.scrollTop + 160); return true; }
+            if (code2 === K.UP && box.scrollTop > 0) { box.scrollTop = Math.max(0, box.scrollTop - 160); return true; }
+            return false;
+          }
+        });
+      }
+
+      function afterImport() {
+        ui.toast(t('settings.importDone'));
+        setTimeout(function () { location.reload(); }, 900);
+      }
+
+      R.backup = function () {
+        panel.appendChild(head(t('settings.backup')));
+        panel.appendChild(btn(t('settings.export'), 'primary', showExport));
+        if (IPTV.app && IPTV.app.exportToFile) {
+          panel.appendChild(btn(t('settings.exportFile'), '', function () {
+            IPTV.app.exportToFile().then(function (p) { ui.toast(t('settings.exportedTo', { path: p })); }, function (e) { ui.toast(errMsg(e), 5000); });
+          }));
+        }
+        panel.appendChild(btn(t('settings.importCode'), '', function () {
+          ui.keyboard('', { title: t('settings.exportCode') }).then(function (v) {
+            if (v === null || !String(v).trim()) return;
+            if (IPTV.store.importAll(String(v).trim())) afterImport(); else ui.toast(t('settings.importError'));
+          });
+        }));
+        if (IPTV.app && IPTV.app.importFromFile) {
+          panel.appendChild(btn(t('settings.importFile'), '', function () {
+            IPTV.app.importFromFile().then(afterImport, function (e) { ui.toast(errMsg(e), 5000); });
+          }));
+        }
+      };
+
+      R.profile = function () {
+        panel.appendChild(head(t('settings.switchProfile')));
+        panel.appendChild(btn(t('settings.switchProfile'), 'primary', function () {
+          if (IPTV.app && IPTV.app.showProfiles) IPTV.app.showProfiles(); else ui.reset('profiles');
+        }));
+      };
+
+      function renderSection() {
+        panel.textContent = '';
+        (R[st.sec] || R.version)();
+        ui.colorHints(st.sec === 'categories'
+          ? [{ color: 'green', label: t('hint.hide') }, { color: 'yellow', label: t('hint.up') }, { color: 'blue', label: t('hint.down') }]
+          : null);
+      }
+
+      function selectSection(id) {
+        if (id === st.sec) return;
+        st.sec = id;
+        Object.keys(secBtns).forEach(function (k) { secBtns[k].classList.toggle('sel', k === id); });
+        renderSection();
+        panel.scrollTop = 0;
+      }
+
+      SECTIONS.forEach(function (s) {
+        var b = el('button.st-sec' + (s.id === st.sec ? '.sel' : ''), { 'data-focus': '', type: 'button', 'data-sec': s.id, text: t(s.label) });
+        b.addEventListener('click', function () {
+          selectSection(s.id);
+          var f = panel.querySelector('[data-focus]');
+          if (f) nav.focus(f);
+        });
+        secBtns[s.id] = b;
+        secBox.appendChild(b);
+      });
+
+      var secTimer = null;
+      function onFocus(f) {
+        if (!root.isConnected) return;
+        if (f && f.hasAttribute && f.hasAttribute('data-sec') && secBox.contains(f)) {
+          clearTimeout(secTimer);
+          secTimer = setTimeout(function () { selectSection(f.getAttribute('data-sec')); }, 120);
+        }
+      }
+      bus.on('nav:focus', onFocus);
+
+      root._st = st;
+      root._rerender = rerender;
+      root._render = renderSection;
+      renderSection();
+      return root;
+    },
+
+    onShow: function (root) {
+      active = root;
+      root._render();
+      if (IPTV.kids.active() && !root._verified) {
+        setTimeout(function () {
+          if (Date.now() - (ui.parentAt || 0) < 20000) { root._verified = true; return; }
+          ui.requireParent().then(function (ok) {
+            if (ok) { root._verified = true; return; }
+            if (!ui.back()) ui.show('home', {}, { replace: true });
+          });
+        }, 0);
+      }
+    },
+
+    onHide: function () { active = null; },
+
+    onKey: function (code) {
+      if (!active || active._st.sec !== 'categories') return false;
+      var K = nav.KEYS, f = nav.current();
+      if (!f || !f._cat || !active.contains(f)) return false;
+      var c = f._cat, kind = active._st.kind;
+      if (code === K.GREEN) { ui.catSetHidden(kind, c.id, ui.catHidden(kind).indexOf(c.id) < 0); active._rerender('c' + c.id); return true; }
+      if (code === K.YELLOW) { ui.catMove(kind, c.id, -1); active._rerender('c' + c.id); return true; }
+      if (code === K.BLUE) { ui.catMove(kind, c.id, 1); active._rerender('c' + c.id); return true; }
+      return false;
+    },
+
+    onBack: function () {
+      var f = nav.current(), cur = ui.current();
+      if (!f || !cur) return false;
+      var root = cur.el;
+      if (f.closest('.st-panel')) {
+        var s = root.querySelector('.st-sec.sel');
+        if (s) { nav.focus(s); return true; }
+        return false;
+      }
+      if (!ui.back()) ui.show('home', {}, { replace: true });
+      return true;
+    }
+  };
+})(window.IPTV);

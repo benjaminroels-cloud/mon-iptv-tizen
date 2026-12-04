@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Mon IPTV</title>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0B0F1A; color: #F5F7FF;
+    font-family: "Samsung One", "SamsungOneUI", Tahoma, Roboto, Arial, sans-serif; }
+  #app { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  #shell-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 40px; gap: 24px; text-align: center; }
+  #shell-msg .sub { font-size: 28px; color: #9AA3C0; }
+  #shell-msg .spin { width: 80px; height: 80px; border-radius: 50%; border: 8px solid rgba(255,255,255,.15);
+    border-top-color: #00B0FF; animation: shellspin 1s linear infinite; }
+  @keyframes shellspin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app"><div id="shell-msg"><div class="spin"></div><div>Mon IPTV</div><div class="sub">Chargement…</div></div></div>
+<script src="loader.js"></script>
+</body>
+</html>

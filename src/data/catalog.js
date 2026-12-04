@@ -1,0 +1,243 @@
+(function (IPTV) {
+  'use strict';
+  var util = IPTV.util, store = IPTV.store, bus = IPTV.bus;
+
+  // Cache du catalogue dans IndexedDB (les catalogues Xtream dépassent souvent le quota localStorage).
+  // Ce cache est reconstructible : aucune migration nécessaire.
+  var idb = {
+    db: null,
+    open: function () {
+      if (idb.db) return Promise.resolve(idb.db);
+      return new Promise(function (resolve) {
+        try {
+          var rq = indexedDB.open('iptv-cache', 1);
+          rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+          rq.onsuccess = function () { idb.db = rq.result; resolve(idb.db); };
+          rq.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    },
+    get: function (k) {
+      return idb.open().then(function (db) {
+        if (!db) return undefined;
+        return new Promise(function (resolve) {
+          var rq = db.transaction('kv', 'readonly').objectStore('kv').get(k);
+          rq.onsuccess = function () { resolve(rq.result); };
+          rq.onerror = function () { resolve(undefined); };
+        });
+      });
+    },
+    set: function (k, v) {
+      return idb.open().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction('kv', 'readwrite');
+            tx.objectStore('kv').put(v, k);
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      });
+    }
+  };
+
+  var data = { live: [], movie: [], series: [], categories: [], epgUrls: [], loadedAt: 0 };
+  var byId = {};
+  var seriesCache = {};
+  var loading = null;
+
+  function index() {
+    byId = {};
+    ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
+    data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
+  }
+
+  function settings() { return store.get('settings', {}) || {}; }
+
+  var catalog = { idb: idb };
+
+  catalog.sources = function () { return store.get('sources', []) || []; };
+  catalog.saveSources = function (list) { store.set('sources', list); };
+
+  function fetchSource(src) {
+    if (src.type === 'xtream') return IPTV.xtream.load(src);
+    return util.fetchText(src.url, 90000).then(function (t) { return IPTV.parsers.m3u(t, src.id); });
+  }
+
+  // Rafraîchit depuis le réseau toutes les sources actives
+  catalog.refresh = function () {
+    var srcs = catalog.sources().filter(function (s) { return s.enabled !== false; });
+    return Promise.all(srcs.map(function (s) {
+      return fetchSource(s).then(function (r) { return { src: s, r: r }; }, function (e) {
+        console.warn('[catalog] source ' + s.name, e);
+        return { src: s, err: e };
+      });
+    })).then(function (results) {
+      var ok = results.filter(function (x) { return x.r; });
+      if (!ok.length && srcs.length) throw (results[0] && results[0].err) || new Error('Aucune source');
+      var nd = { live: [], movie: [], series: [], categories: [], epgUrls: [], loadedAt: Date.now() };
+      // On garde les données en cache des sources en échec
+      results.forEach(function (x) {
+        if (x.r) {
+          nd.live = nd.live.concat(x.r.live); nd.movie = nd.movie.concat(x.r.movies); nd.series = nd.series.concat(x.r.series);
+          nd.categories = nd.categories.concat(x.r.categories);
+          var epg = x.src.epgUrl || x.r.epgUrl;
+          if (epg && x.src.url && !/^https?:/i.test(epg)) {
+            try { epg = new URL(epg, x.src.url).href; } catch (e) { epg = null; }
+          }
+          if (epg) nd.epgUrls.push(epg);
+        } else {
+          ['live', 'movie', 'series', 'categories'].forEach(function (k) {
+            nd[k] = nd[k].concat(data[k].filter(function (it) { return it.sourceId === x.src.id; }));
+          });
+          if (x.src.epgUrl) nd.epgUrls.push(x.src.epgUrl);
+        }
+      });
+      data = nd;
+      seriesCache = {};
+      index();
+      return idb.set('catalog', data).then(function () {
+        bus.emit('catalog:updated', { fresh: true });
+      });
+    });
+  };
+
+  /**
+   * Charge le catalogue : cache IndexedDB d'abord (démarrage rapide), puis réseau si
+   * le cache a plus de refreshHours ou si opts.force. Résout dès que des données sont disponibles.
+   */
+  catalog.load = function (opts) {
+    opts = opts || {};
+    if (loading && !opts.force) return loading;
+    loading = idb.get('catalog').then(function (cached) {
+      var sids = catalog.sources().map(function (s) { return s.id; });
+      if (cached && cached.live) {
+        // Ne garder que les sources encore configurées
+        ['live', 'movie', 'series', 'categories'].forEach(function (k) {
+          cached[k] = (cached[k] || []).filter(function (it) { return sids.indexOf(it.sourceId) >= 0; });
+        });
+        data = cached; index();
+      }
+      var age = Date.now() - (data.loadedAt || 0);
+      var stale = age > (settings().refreshHours || 6) * 3600000;
+      var hasData = data.live.length + data.movie.length + data.series.length > 0;
+      if (opts.force || !hasData) return catalog.refresh();
+      if (stale) catalog.refresh().catch(function (e) { console.warn('[catalog] refresh', e); });
+    });
+    loading.then(function () { loading = null; }, function () { loading = null; });
+    return loading;
+  };
+
+  catalog.live = function () { return data.live; };
+  catalog.movies = function () { return data.movie; };
+  catalog.series = function () { return data.series; };
+  catalog.byId = function (id) { return byId[id]; };
+  catalog.epgUrls = function () { return data.epgUrls.slice(); };
+  catalog.loadedAt = function () { return data.loadedAt; };
+
+  // Toutes les catégories d'un type, sans filtre (pour les Paramètres)
+  catalog.allCategories = function (kind) {
+    return data.categories.filter(function (c) { return c.kind === kind; });
+  };
+
+  // Catégories visibles pour le profil courant : masquage, ordre personnalisé, filtre Enfant
+  catalog.categories = function (kind) {
+    var s = settings(), hidden = (s.hiddenCats && s.hiddenCats[kind]) || [], order = (s.catOrder && s.catOrder[kind]) || [];
+    var list = catalog.allCategories(kind).filter(function (c) { return hidden.indexOf(c.id) < 0; });
+    if (IPTV.kids && IPTV.kids.active()) list = list.filter(function (c) { return IPTV.kids.allowed(c.id); });
+    var counts = {};
+    data[kind].forEach(function (it) { counts[it.categoryId] = (counts[it.categoryId] || 0) + 1; });
+    list = list.filter(function (c) { return counts[c.id]; });
+    return list.sort(function (a, b) {
+      var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      if (ia < 0) ia = 1e6; if (ib < 0) ib = 1e6;
+      return ia - ib;
+    });
+  };
+
+  // Éléments visibles (catégorie optionnelle), filtrés pour le profil courant
+  catalog.items = function (kind, categoryId) {
+    var vis = {};
+    catalog.categories(kind).forEach(function (c) { vis[c.id] = true; });
+    return data[kind].filter(function (it) { return vis[it.categoryId] && (!categoryId || it.categoryId === categoryId); });
+  };
+
+  catalog.visible = function (item) {
+    if (!item) return false;
+    var kind = item.kind === 'episode' ? 'series' : item.kind;
+    var cid = item.kind === 'episode' ? (byId[item.seriesId] || {}).categoryId : item.categoryId;
+    return catalog.categories(kind).some(function (c) { return c.id === cid; });
+  };
+
+  function sourceOf(item) {
+    return catalog.sources().filter(function (s) { return s.id === item.sourceId; })[0];
+  }
+
+  // Saisons/épisodes d'une série. Cache mémoire + IndexedDB.
+  catalog.seriesInfo = function (id, opts) {
+    var s = byId[id];
+    if (!s) return Promise.reject(new Error('Série inconnue'));
+    if (s._episodes) {
+      return Promise.resolve(IPTV.parsers.seriesInfoFromEpisodes(id, s._episodes));
+    }
+    if (seriesCache[id] && !(opts && opts.force)) return Promise.resolve(seriesCache[id]);
+    var src = sourceOf(s);
+    if (!src) return Promise.reject(new Error('Source absente'));
+    return IPTV.xtream.seriesInfo(src, s).then(function (info) {
+      seriesCache[id] = info;
+      if (info.meta) Object.keys(info.meta).forEach(function (k) { if (info.meta[k] !== undefined && info.meta[k] !== '') s[k] = info.meta[k]; });
+      idb.set('series.' + id, info);
+      return info;
+    }, function (e) {
+      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = c; return c; } throw e; });
+    });
+  };
+
+  // Métadonnées détaillées d'un film (Xtream get_vod_info), fusionnées dans l'item
+  catalog.vodInfo = function (id) {
+    var it = byId[id];
+    if (!it) return Promise.reject(new Error('Film inconnu'));
+    if (it._detailed || !it.streamId) return Promise.resolve(it);
+    var src = sourceOf(it);
+    if (!src || src.type !== 'xtream') return Promise.resolve(it);
+    return IPTV.xtream.vodInfo(src, it).then(function (info) {
+      Object.keys(info).forEach(function (k) {
+        if (info[k] !== undefined && info[k] !== '' && !(Array.isArray(info[k]) && !info[k].length)) it[k] = info[k];
+      });
+      it._detailed = true;
+      return it;
+    }, function () { return it; });
+  };
+
+  // Recherche dans le catalogue visible (+ programmes EPG)
+  catalog.search = function (q, limit) {
+    q = util.norm(q);
+    limit = limit || 60;
+    var res = { live: [], movies: [], series: [], programs: [] };
+    if (q.length < 2) return res;
+    function match(list) {
+      var starts = [], contains = [];
+      list.forEach(function (it) {
+        var n = it._n || (it._n = util.norm(it.name));
+        var i = n.indexOf(q);
+        if (i === 0) starts.push(it); else if (i > 0) contains.push(it);
+      });
+      return starts.concat(contains).slice(0, limit);
+    }
+    res.live = match(catalog.items('live'));
+    res.movies = match(catalog.items('movie'));
+    res.series = match(catalog.items('series'));
+    if (IPTV.epg) {
+      var visLive = {};
+      res.live.concat(catalog.items('live')).forEach(function (c) { visLive[c.id] = true; });
+      res.programs = IPTV.epg.search(q).filter(function (x) { return visLive[x.channel.id]; }).slice(0, limit);
+    }
+    return res;
+  };
+
+  // Test : injecter des données (utilisé par les tests Node)
+  catalog._setData = function (d) { data = d; seriesCache = {}; index(); };
+
+  IPTV.catalog = catalog;
+})(window.IPTV);

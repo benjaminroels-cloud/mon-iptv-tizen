@@ -1,0 +1,184 @@
+(function (IPTV) {
+  'use strict';
+  var el = IPTV.util.el;
+  var ui = IPTV.ui;
+  function t(k, v) { return IPTV.i18n.t(k, v); }
+
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9zM9 7a3 3 0 0 1 6 0v2H9z"/></svg>';
+  var PLUS_SVG = '<svg viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>';
+  var EDIT_SVG = '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+
+  function goBack() { if (!ui.back()) IPTV.app.showProfiles(); }
+
+  // =====================================================================
+  // Choix du profil
+  // =====================================================================
+  ui.screens.profiles = {
+    render: function () {
+      var manage = false;
+      var list = IPTV.profiles.list();
+      var last = IPTV.store.get('lastProfile');
+      var tiles = el('div.prof-grid');
+      var root = el('div.prof-screen', {}, [
+        el('h1.prof-title', { text: t('profiles.who') }),
+        tiles
+      ]);
+      var manageBtn = ui.button(t('profiles.manage'), { class: 'btn prof-manage' }, function () {
+        manage = !manage;
+        root.classList.toggle('managing', manage);
+        manageBtn.textContent = t(manage ? 'profiles.done' : 'profiles.manage');
+      });
+
+      function enter(p) {
+        if (p.pin) {
+          ui.pinPrompt(t('pin.enter')).then(function (pin) {
+            if (pin === null) return;
+            if (IPTV.profiles.checkPin(p.id, pin)) IPTV.app.enterProfile(p.id);
+            else ui.toast(t('pin.wrong'));
+          });
+        } else IPTV.app.enterProfile(p.id);
+      }
+
+      list.forEach(function (p) {
+        var b = el('button.prof-tile', { 'data-focus': '', type: 'button' }, [
+          el('div.prof-avatar', { html: IPTV.avatars.get(p.avatar) }),
+          p.pin ? el('div.prof-lock', { html: LOCK_SVG }) : null,
+          el('div.prof-editmark', { html: EDIT_SVG }),
+          el('div.prof-name', { text: p.name }),
+          p.type === 'kid' ? el('div.prof-kid', { text: t('profile.kid') }) : null
+        ]);
+        if (p.id === last) b.setAttribute('data-autofocus', '');
+        b.addEventListener('click', function () {
+          if (manage) {
+            ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', { id: p.id }); });
+          } else enter(p);
+        });
+        tiles.appendChild(b);
+      });
+
+      var add = el('button.prof-tile.prof-add', { 'data-focus': '', type: 'button' }, [
+        el('div.prof-avatar', { html: PLUS_SVG }),
+        el('div.prof-name', { text: t('profiles.add') })
+      ]);
+      add.addEventListener('click', function () {
+        ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', {}); });
+      });
+      tiles.appendChild(add);
+
+      root.appendChild(el('div.prof-foot', {}, manageBtn));
+      return root;
+    },
+    onBack: function () { return true; } // on ne quitte pas l'écran de choix par Retour
+  };
+
+  // =====================================================================
+  // Création / modification d'un profil
+  // =====================================================================
+  ui.screens.profileEdit = {
+    render: function (params) {
+      params = params || {};
+      var existing = params.id ? IPTV.profiles.get(params.id) : null;
+      var n = IPTV.profiles.list().length;
+      var st = {
+        name: existing ? existing.name : t('profile.nameDefault', { n: n + 1 }),
+        avatar: existing ? existing.avatar : IPTV.avatars.list()[n % IPTV.avatars.list().length].id,
+        type: existing ? existing.type : (params.first ? 'adult' : 'adult'),
+        pin: existing ? existing.pin : null
+      };
+
+      var preview = el('div.pe-preview-img');
+      var previewName = el('div.pe-preview-name');
+      var nameVal = el('span.pe-val');
+      var pinVal = el('span.pe-val');
+      var avatarBtns = [];
+
+      function paint() {
+        preview.innerHTML = IPTV.avatars.get(st.avatar);
+        previewName.textContent = st.name;
+        nameVal.textContent = st.name;
+        pinVal.textContent = st.pin ? t('profile.pinSet') + ' ••••' : t('profile.none');
+        avatarBtns.forEach(function (b) { b.classList.toggle('on', b._id === st.avatar); });
+        adultBtn.classList.toggle('on', st.type === 'adult');
+        kidBtn.classList.toggle('on', st.type === 'kid');
+        pinClear.style.display = st.pin ? '' : 'none';
+      }
+
+      var nameRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('profile.name') }), nameVal]);
+      nameRow.addEventListener('click', function () {
+        ui.keyboard(st.name, { title: t('profile.name') }).then(function (v) {
+          if (v !== null && String(v).trim()) { st.name = String(v).trim().slice(0, 20); paint(); }
+        });
+      });
+
+      var adultBtn = ui.button(t('profile.adult'), { class: 'btn pe-toggle' }, function () { st.type = 'adult'; paint(); });
+      var kidBtn = ui.button(t('profile.kid'), { class: 'btn pe-toggle' }, function () { st.type = 'kid'; paint(); });
+      var typeRow = el('div.pe-line', {}, [el('span.pe-lbl', { text: t('profile.type') }), adultBtn, kidBtn]);
+
+      var pinRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('profile.pin') }), pinVal]);
+      pinRow.addEventListener('click', function () {
+        ui.pinPrompt(t('pin.enter')).then(function (a) {
+          if (a === null) return null;
+          return ui.pinPrompt(t('pin.confirm')).then(function (b) {
+            if (b === null) return;
+            if (a === b) { st.pin = a; paint(); } else ui.toast(t('profile.pinMismatch'));
+          });
+        });
+      });
+      var pinClear = ui.button(t('profile.pinRemove'), { class: 'btn pe-small' }, function () { st.pin = null; paint(); nav.focus(pinRow); });
+      var nav = IPTV.nav;
+
+      var grid = el('div.pe-avatars');
+      IPTV.avatars.list().forEach(function (a) {
+        var b = el('button.pe-av', { 'data-focus': '', type: 'button', html: a.svg });
+        b._id = a.id;
+        b.addEventListener('click', function () { st.avatar = a.id; paint(); });
+        avatarBtns.push(b);
+        grid.appendChild(b);
+      });
+
+      function save() {
+        if (!String(st.name).trim()) { ui.toast(t('profile.nameEmpty')); return; }
+        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+        else IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+        goBack();
+      }
+
+      var saveBtn = ui.button(t('profile.save'), { class: 'btn primary' }, save);
+      var buttons = [saveBtn];
+      if (existing) {
+        buttons.push(ui.button(t('profile.delete'), { class: 'btn danger' }, function () {
+          ui.popup({
+            title: t('profile.delete'),
+            body: t('profile.deleteConfirm', { name: existing.name }),
+            buttons: [{ label: t('btn.cancel'), value: false }, { label: t('btn.delete'), value: true }]
+          }).then(function (ok) {
+            if (!ok) return;
+            IPTV.profiles.remove(existing.id);
+            goBack();
+          });
+        }));
+      }
+      buttons.push(ui.button(t('btn.cancel'), { class: 'btn' }, function () { goBack(); }));
+
+      var root = el('div.pe-screen', {}, [
+        el('h1.pe-title', { text: t(existing ? 'profiles.edit' : 'profile.new') }),
+        el('div.pe-body', {}, [
+          el('div.pe-preview', {}, [preview, previewName]),
+          el('div.pe-form', {}, [
+            nameRow, typeRow,
+            el('div.pe-line', {}, [pinRow, pinClear]),
+            el('div.pe-lbl.pe-avlbl', { text: t('profile.avatar') }),
+            grid
+          ])
+        ]),
+        el('div.pe-buttons', {}, buttons)
+      ]);
+      paint();
+      return root;
+    },
+    onBack: function (/* défaut : ui.back */) {
+      if (!ui.back()) IPTV.app.showProfiles();
+      return true;
+    }
+  };
+})(window.IPTV);

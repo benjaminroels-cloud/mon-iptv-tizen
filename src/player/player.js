@@ -1,0 +1,493 @@
+(function (IPTV) {
+  'use strict';
+  var util = IPTV.util, el = util.el, t = function (k, v) { return IPTV.i18n.t(k, v); };
+
+  /* ------------------------------------------------------------------
+   * Backends : AVPlay (TV) ou <video> (navigateur de développement).
+   * Interface commune : open(url, cb) , play, pause, seek(sec), time(), duration(),
+   * tracks() -> {audio:[{index,label}], text:[...]}, setTrack(type, index), aspect(mode), close()
+   * cb = {onReady, onEnd, onError, onBuffering(bool), onSubtitle(text)}
+   * ------------------------------------------------------------------ */
+  function avplayBackend() {
+    var av = webapis.avplay, cbs = {}, obj = null;
+    function lang(extra) {
+      try { var e = JSON.parse(extra); return (e.language || e.track_lang || e.lang || '').toUpperCase(); } catch (x) { return ''; }
+    }
+    var ASPECT = {
+      auto: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO', fit: 'PLAYER_DISPLAY_MODE_LETTER_BOX',
+      full: 'PLAYER_DISPLAY_MODE_FULL_SCREEN', zoom: 'PLAYER_DISPLAY_MODE_CROPPED_FULL'
+    };
+    return {
+      name: 'avplay',
+      mount: function (container) {
+        obj = el('object#av-player', { type: 'application/avplayer' });
+        container.appendChild(obj);
+      },
+      open: function (url, cb, startSec) {
+        cbs = cb;
+        try { av.stop(); av.close(); } catch (e) { /* rien */ }
+        av.open(url);
+        av.setDisplayRect(0, 0, 1920, 1080);
+        av.setListener({
+          onbufferingstart: function () { cbs.onBuffering(true); },
+          onbufferingcomplete: function () { cbs.onBuffering(false); },
+          onstreamcompleted: function () { cbs.onEnd(); },
+          onerror: function (e) { cbs.onError(String(e)); },
+          onsubtitlechange: function (dur, text) { cbs.onSubtitle(text, dur); },
+          onevent: function () {}, oncurrentplaytime: function () {}, ondrmevent: function () {}
+        });
+        try { av.setTimeoutForBuffering(20); } catch (e) { /* optionnel */ }
+        // Flux adaptatifs : démarrer sur la meilleure qualité possible
+        try { if (/\.m3u8(\?|$)/i.test(url)) av.setStreamingProperty('ADAPTIVE_INFO', 'STARTBITRATE=HIGHEST'); } catch (e) { /* optionnel */ }
+        av.prepareAsync(function () {
+          var go = function () { av.play(); cbs.onReady(); };
+          if (startSec > 0) av.seekTo(Math.floor(startSec * 1000), go, go); else go();
+        }, function (e) { cbs.onError(String(e)); });
+      },
+      play: function () { try { av.play(); } catch (e) { /* rien */ } },
+      pause: function () { try { av.pause(); } catch (e) { /* rien */ } },
+      paused: function () { try { return av.getState() === 'PAUSED'; } catch (e) { return false; } },
+      seek: function (sec) { try { av.seekTo(Math.max(0, Math.floor(sec * 1000)), function () {}, function () {}); } catch (e) { /* rien */ } },
+      time: function () { try { return av.getCurrentTime() / 1000; } catch (e) { return 0; } },
+      duration: function () { try { var d = av.getDuration(); return d > 0 ? d / 1000 : 0; } catch (e) { return 0; } },
+      tracks: function () {
+        var out = { audio: [], text: [] };
+        try {
+          av.getTotalTrackInfo().forEach(function (tr) {
+            var l = lang(tr.extra_info);
+            if (tr.type === 'AUDIO') out.audio.push({ index: tr.index, label: l || ('Piste ' + (out.audio.length + 1)) });
+            if (tr.type === 'TEXT' || tr.type === 'SUBTITLE') out.text.push({ index: tr.index, label: l || ('Sous-titres ' + (out.text.length + 1)) });
+          });
+          var cur = av.getCurrentStreamInfo() || [];
+          cur.forEach(function (c) {
+            var list = c.type === 'AUDIO' ? out.audio : (c.type === 'TEXT' ? out.text : null);
+            if (list) list.forEach(function (x) { x.active = x.index === c.index; });
+          });
+        } catch (e) { /* pas d'info de pistes */ }
+        return out;
+      },
+      setTrack: function (type, index) {
+        try {
+          if (type === 'text' && index < 0) { av.setSilentSubtitle(true); return; }
+          if (type === 'text') av.setSilentSubtitle(false);
+          av.setSelectTrack(type === 'audio' ? 'AUDIO' : 'TEXT', index);
+        } catch (e) { console.warn('[player] piste', e); }
+      },
+      aspect: function (mode) {
+        try { av.setDisplayMethod(ASPECT[mode] || ASPECT.auto); }
+        catch (e) { try { av.setDisplayMethod(ASPECT.full); } catch (e2) { /* rien */ } }
+      },
+      suspend: function () { try { av.suspend(); } catch (e) { /* rien */ } },
+      restore: function () { try { av.restore(); } catch (e) { /* rien */ } },
+      close: function () { try { av.stop(); av.close(); } catch (e) { /* rien */ } }
+    };
+  }
+
+  function videoBackend() {
+    var v = null, cbs = {}, hls = null;
+    var FIT = { auto: 'contain', fit: 'contain', full: 'fill', zoom: 'cover' };
+    return {
+      name: 'video',
+      mount: function (container) {
+        v = el('video#av-video', { playsinline: true });
+        container.appendChild(v);
+        v.addEventListener('ended', function () { cbs.onEnd && cbs.onEnd(); });
+        v.addEventListener('error', function () { cbs.onError && cbs.onError('code ' + (v.error ? v.error.code : '?')); });
+        v.addEventListener('waiting', function () { cbs.onBuffering && cbs.onBuffering(true); });
+        v.addEventListener('playing', function () { cbs.onBuffering && cbs.onBuffering(false); });
+      },
+      open: function (url, cb, startSec) {
+        cbs = cb;
+        v.src = url;
+        v.onloadedmetadata = function () {
+          if (startSec > 0) v.currentTime = startSec;
+          v.play().then(function () { cbs.onReady(); }, function (e) { cbs.onError(String(e)); });
+          v.onloadedmetadata = null;
+        };
+      },
+      play: function () { v.play(); }, pause: function () { v.pause(); }, paused: function () { return v.paused; },
+      seek: function (s) { v.currentTime = Math.max(0, s); },
+      time: function () { return v.currentTime || 0; },
+      duration: function () { return isFinite(v.duration) ? v.duration : 0; },
+      tracks: function () {
+        var out = { audio: [], text: [] }, at = v.audioTracks || [], tt = v.textTracks || [];
+        for (var i = 0; i < at.length; i++) out.audio.push({ index: i, label: at[i].language || ('Piste ' + (i + 1)), active: at[i].enabled });
+        for (var j = 0; j < tt.length; j++) out.text.push({ index: j, label: tt[j].language || ('Sous-titres ' + (j + 1)), active: tt[j].mode === 'showing' });
+        return out;
+      },
+      setTrack: function (type, index) {
+        var list = type === 'audio' ? (v.audioTracks || []) : (v.textTracks || []);
+        for (var i = 0; i < list.length; i++) {
+          if (type === 'audio') list[i].enabled = i === index; else list[i].mode = i === index ? 'showing' : 'disabled';
+        }
+      },
+      aspect: function (mode) { v.style.objectFit = FIT[mode] || 'contain'; },
+      suspend: function () { v.pause(); }, restore: function () {},
+      close: function () { if (hls) hls.destroy(); v.removeAttribute('src'); v.load(); }
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  var backend = null, layer = null, root = null;
+  var S = null; // état de la session de lecture
+  var hideTimer = null, saveTimer = null, tickTimer = null, numTimer = null, countdownTimer = null;
+
+  function settings() { return IPTV.store.get('settings', {}) || {}; }
+
+  function ensureMounted() {
+    if (root) return;
+    var useAv = !!(window.webapis && webapis.avplay);
+    backend = useAv ? avplayBackend() : videoBackend();
+    root = el('div#player.player', {}, [
+      el('div.player-video'),
+      el('div.player-subs'),
+      el('div.player-spinner'),
+      el('div.player-num'),
+      el('div.player-osd'),
+      el('div.player-panel'),
+      el('div.player-next'),
+      el('div.player-error')
+    ]);
+    backend.mount(root.querySelector('.player-video'));
+    document.body.appendChild(root);
+    document.addEventListener('visibilitychange', function () {
+      if (!S) return;
+      if (document.hidden) { saveProgress(); backend.suspend(); } else { backend.restore(); }
+    });
+  }
+
+  function q(sel) { return root.querySelector(sel); }
+
+  function isLive() { return S && S.item.kind === 'live'; }
+
+  /* ---------- Progression ---------- */
+  function saveProgress() {
+    if (!S || isLive() || !S.started) return;
+    var pos = backend.time(), dur = backend.duration() || S.item.dur || 0;
+    if (pos < 5) return;
+    var it = S.item;
+    IPTV.watch.setProgress(it.id, pos, dur, { kind: it.kind, seriesId: it.seriesId, season: it.season, episode: it.episode, name: it.name });
+  }
+
+  /* ---------- OSD (bandeau d'info) ---------- */
+  function osdHtml() {
+    var it = S.item, rows = [];
+    if (isLive()) {
+      var now = IPTV.epg.now(it), next = IPTV.epg.next(it);
+      var pct = now ? Math.min(100, (Date.now() - now.start) / (now.stop - now.start) * 100) : 0;
+      rows.push(el('div.osd-head', {}, [
+        el('div.osd-num', { text: String(it.num || '') }),
+        it.logo ? el('img.osd-logo', { src: it.logo, onerror: function () { this.style.display = 'none'; } }) : null,
+        el('div.osd-title', { text: it.name }),
+        el('div.osd-clock', { text: util.fmtClock(Date.now()) })
+      ]));
+      if (now) {
+        rows.push(el('div.osd-prog', {}, [
+          el('span.osd-label', { text: t('player.now') }),
+          el('span.osd-time', { text: util.fmtClock(now.start) + ' – ' + util.fmtClock(now.stop) }),
+          el('span.osd-ptitle', { text: now.title })
+        ]));
+        rows.push(el('div.osd-bar', {}, el('div.osd-fill', { style: { width: pct + '%' } })));
+        if (now.desc) rows.push(el('div.osd-desc', { text: now.desc }));
+      } else rows.push(el('div.osd-prog', { text: t('player.noEpg') }));
+      if (next) {
+        rows.push(el('div.osd-prog.osd-next', {}, [
+          el('span.osd-label', { text: t('player.nextProg') }),
+          el('span.osd-time', { text: util.fmtClock(next.start) }),
+          el('span.osd-ptitle', { text: next.title })
+        ]));
+      }
+    } else {
+      var pos = backend.time(), dur = backend.duration() || it.dur || 0;
+      var title = it.kind === 'episode' && S.seriesName
+        ? S.seriesName + ' — S' + util.pad(it.season) + 'E' + util.pad(it.episode) + (it.name && !/^S\d/i.test(it.name) ? ' · ' + it.name : '')
+        : it.name;
+      rows.push(el('div.osd-head', {}, [
+        el('div.osd-title', { text: title }),
+        el('div.osd-clock', { text: util.fmtClock(Date.now()) })
+      ]));
+      rows.push(el('div.osd-timeline', {}, [
+        el('span.osd-time', { text: util.fmtTime(pos) }),
+        el('div.osd-bar', {}, el('div.osd-fill', { style: { width: (dur ? pos / dur * 100 : 0) + '%' } })),
+        el('span.osd-time', { text: dur ? '-' + util.fmtTime(dur - pos) : '' })
+      ]));
+      if (backend.paused()) rows.push(el('div.osd-paused', { text: '❚❚' }));
+    }
+    rows.push(el('div.osd-hints', {}, [
+      hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', t('player.aspect')),
+      isLive() ? hint('blue', t('player.prevChannel')) : null
+    ]));
+    return rows;
+  }
+  function hint(color, label) {
+    return el('span.osd-hint', {}, [el('i.dot.dot-' + color), label]);
+  }
+
+  function showOsd(ms) {
+    var o = q('.player-osd');
+    o.innerHTML = '';
+    osdHtml().forEach(function (r) { o.appendChild(r); });
+    o.classList.add('show');
+    clearTimeout(hideTimer);
+    if (ms !== 0) hideTimer = setTimeout(hideOsd, ms || 5000);
+  }
+  function hideOsd() { q('.player-osd').classList.remove('show'); }
+  function osdVisible() { return q('.player-osd').classList.contains('show'); }
+
+  /* ---------- Panneau d'options (pistes, sous-titres, format) ---------- */
+  function openPanel(kind) {
+    var p = q('.player-panel'), tr = backend.tracks(), items = [], title;
+    if (kind === 'audio') {
+      title = t('player.audio');
+      items = tr.audio.map(function (a) { return { label: a.label, active: a.active, run: function () { backend.setTrack('audio', a.index); } }; });
+    } else if (kind === 'text') {
+      title = t('player.subs');
+      items = [{ label: t('player.subsOff'), active: !tr.text.some(function (x) { return x.active; }), run: function () { backend.setTrack('text', -1); q('.player-subs').textContent = ''; } }]
+        .concat(tr.text.map(function (s) { return { label: s.label, active: s.active, run: function () { backend.setTrack('text', s.index); } }; }));
+    } else {
+      title = t('player.aspect');
+      var cur = settings().aspect || 'auto';
+      items = ['auto', 'fit', 'full', 'zoom'].map(function (m) {
+        return { label: t('player.aspect.' + m), active: m === cur, run: function () {
+          backend.aspect(m); var s = settings(); s.aspect = m; IPTV.store.set('settings', s);
+        } };
+      });
+    }
+    if (!items.length) items = [{ label: t('player.noTracks'), active: true, run: function () {} }];
+    p.innerHTML = '';
+    p.appendChild(el('div.panel-title', { text: title }));
+    var btns = items.map(function (it) {
+      var b = el('div.panel-item' + (it.active ? '.active' : ''), { 'data-focus': true, text: it.label });
+      b.addEventListener('click', function () { it.run(); closePanel(); IPTV.ui.toast(title + ' : ' + it.label); });
+      p.appendChild(b);
+      return b;
+    });
+    p.classList.add('show');
+    S.panel = true;
+    var act = btns.filter(function (b) { return b.classList.contains('active'); })[0] || btns[0];
+    IPTV.nav.focus(act);
+  }
+  function closePanel() {
+    q('.player-panel').classList.remove('show');
+    if (S) S.panel = false;
+    var f = root.querySelector('.focused');
+    if (f) f.classList.remove('focused');
+  }
+
+  /* ---------- Épisode suivant ---------- */
+  function hasNext() { return S && !isLive() && S.list && S.index + 1 < S.list.length; }
+
+  function startCountdown() {
+    if (!hasNext() || S.countdown) return;
+    var n = 10, box = q('.player-next');
+    S.countdown = true;
+    var nextIt = S.list[S.index + 1];
+    function render() {
+      box.innerHTML = '';
+      box.appendChild(el('div.next-title', { text: t('player.next', { s: n }) }));
+      box.appendChild(el('div.next-name', { text: 'S' + util.pad(nextIt.season || 0) + 'E' + util.pad(nextIt.episode || 0) + ' · ' + (nextIt.name || '') }));
+      box.appendChild(el('div.next-hint', {}, [el('span.next-btn', { text: 'OK : ' + t('btn.play') }), el('span.next-btn', { text: t('btn.back') + ' : ' + t('player.nextCancel') })]));
+    }
+    render();
+    box.classList.add('show');
+    countdownTimer = setInterval(function () {
+      n--;
+      if (n <= 0) { cancelCountdown(); playIndex(S.index + 1); } else render();
+    }, 1000);
+  }
+  function cancelCountdown() {
+    clearInterval(countdownTimer);
+    if (root) q('.player-next').classList.remove('show');
+    if (S) S.countdown = false;
+  }
+
+  /* ---------- Lecture ---------- */
+  function onTick() {
+    if (!S || isLive() || !S.started) return;
+    if (osdVisible() && !S.panel) {
+      // Rafraîchit la barre de temps sans reconstruire le focus
+      var pos = backend.time(), dur = backend.duration();
+      var fill = q('.osd-timeline .osd-fill'), times = root.querySelectorAll('.osd-timeline .osd-time');
+      if (fill && dur) fill.style.width = (pos / dur * 100) + '%';
+      if (times.length === 2) { times[0].textContent = util.fmtTime(pos); times[1].textContent = dur ? '-' + util.fmtTime(dur - pos) : ''; }
+    }
+    // Certains flux n'envoient pas « fin » : on lance le compte à rebours dans les 2 dernières secondes
+    var d = backend.duration();
+    if (d > 30 && d - backend.time() < 2 && hasNext() && !S.countdown) startCountdown();
+  }
+
+  function start(item, startSec) {
+    S.item = item;
+    S.started = false;
+    q('.player-error').classList.remove('show');
+    q('.player-subs').textContent = '';
+    q('.player-spinner').classList.add('show');
+    if (item.kind === 'live') {
+      var last = IPTV.watch.lastChannel();
+      if (last && last !== item.id) IPTV.watch.setPrevChannel(last);
+      IPTV.watch.setLastChannel(item.id);
+    }
+    if (item.kind === 'episode') IPTV.newcontent.onEpisodeStarted(item.seriesId, item.season, item.id);
+    backend.open(item.url, {
+      onReady: function () {
+        if (!S || S.item !== item) return;
+        S.started = true;
+        q('.player-spinner').classList.remove('show');
+        backend.aspect(settings().aspect || 'auto');
+        showOsd();
+      },
+      onBuffering: function (b) { if (root) q('.player-spinner').classList.toggle('show', b); },
+      onEnd: function () {
+        if (!S) return;
+        saveProgress();
+        if (hasNext()) startCountdown(); else if (!isLive()) close();
+      },
+      onError: function (msg) {
+        if (!S) return;
+        q('.player-spinner').classList.remove('show');
+        var e = q('.player-error');
+        e.textContent = t('player.error', { msg: msg });
+        e.classList.add('show');
+      },
+      onSubtitle: function (text) { if (root) q('.player-subs').innerHTML = String(text || '').replace(/</g, '&lt;').replace(/\n/g, '<br>'); }
+    }, startSec || 0);
+    showOsd(0);
+  }
+
+  function playIndex(i) {
+    if (!S.list || i < 0 || i >= S.list.length) return;
+    saveProgress();
+    cancelCountdown();
+    S.index = i;
+    var it = S.list[i];
+    start(it, isLive() ? 0 : IPTV.watch.resumePos(it.id));
+  }
+
+  /* ---------- Zapping ---------- */
+  function zap(delta) {
+    if (!S.list || !S.list.length) return;
+    var i = (S.index + delta + S.list.length) % S.list.length;
+    playIndex(i);
+  }
+  function numberInput(d) {
+    var box = q('.player-num');
+    S.num = (S.num || '') + d;
+    box.textContent = S.num;
+    box.classList.add('show');
+    clearTimeout(numTimer);
+    numTimer = setTimeout(function () {
+      var n = parseInt(S.num, 10);
+      S.num = '';
+      box.classList.remove('show');
+      for (var i = 0; i < S.list.length; i++) if (S.list[i].num === n) { playIndex(i); return; }
+      IPTV.ui.toast(t('player.noChannel', { n: n }));
+    }, S.num.length >= 3 ? 300 : 1800);
+  }
+  function previousChannel() {
+    var prev = IPTV.watch.prevChannel();
+    if (!prev) return;
+    for (var i = 0; i < S.list.length; i++) if (S.list[i].id === prev) { playIndex(i); return; }
+    var it = IPTV.catalog.byId(prev);
+    if (it) { S.list.push(it); playIndex(S.list.length - 1); }
+  }
+
+  /* ---------- Touches ---------- */
+  function onKey(code) {
+    var K = IPTV.nav.KEYS;
+    if (S.panel) {
+      if (code === K.BACK) { closePanel(); return true; }
+      return false; // flèches/OK gérés par la navigation spatiale
+    }
+    if (S.countdown) {
+      if (code === K.ENTER) { cancelCountdown(); playIndex(S.index + 1); return true; }
+      if (code === K.BACK) { cancelCountdown(); if (backend.duration() - backend.time() < 3) close(); return true; }
+    }
+    if (code === K.RED) { openPanel('audio'); return true; }
+    if (code === K.GREEN) { openPanel('text'); return true; }
+    if (code === K.YELLOW) { openPanel('aspect'); return true; }
+    if (code === K.INFO) { osdVisible() ? hideOsd() : showOsd(); return true; }
+    if (code === K.STOP) { close(); return true; }
+    if (isLive()) {
+      if (code === K.CH_UP || code === K.UP) { zap(1); return true; }
+      if (code === K.CH_DOWN || code === K.DOWN) { zap(-1); return true; }
+      if (code === K.BLUE || code === K.PRECH) { previousChannel(); return true; }
+      if (code >= 48 && code <= 57) { numberInput(String(code - 48)); return true; }
+      if (code === K.ENTER || code === K.LEFT || code === K.RIGHT) { showOsd(); return true; }
+    } else {
+      var step = 0;
+      if (code === K.RIGHT) step = 10; else if (code === K.LEFT) step = -10;
+      else if (code === K.FF) step = 60; else if (code === K.RW) step = -60;
+      else if (code === K.UP) step = 300; else if (code === K.DOWN) step = -300;
+      if (step) {
+        var d = backend.duration(), p = Math.max(0, Math.min(d ? d - 3 : 1e9, backend.time() + step));
+        backend.seek(p); showOsd(); setTimeout(onTick, 300); return true;
+      }
+      if (code === K.ENTER || code === K.PLAYPAUSE || code === K.PLAY || code === K.PAUSE) {
+        if (code === K.PLAY) backend.play();
+        else if (code === K.PAUSE) backend.pause();
+        else if (backend.paused()) backend.play(); else backend.pause();
+        saveProgress();
+        showOsd(backend.paused() ? 0 : 3000);
+        return true;
+      }
+      if (code === K.CH_UP && hasNext()) { playIndex(S.index + 1); return true; }
+      if (code === K.CH_DOWN && S.list && S.index > 0) { playIndex(S.index - 1); return true; }
+    }
+    if (code === K.BACK) {
+      if (osdVisible()) { hideOsd(); return true; }
+      close(); return true;
+    }
+    return true; // le lecteur capture toutes les touches
+  }
+
+  function close() {
+    if (!S) return;
+    saveProgress();
+    cancelCountdown();
+    clearInterval(saveTimer); clearInterval(tickTimer); clearTimeout(hideTimer); clearTimeout(numTimer);
+    backend.close();
+    var item = S.item;
+    S = null;
+    root.classList.remove('show');
+    document.body.classList.remove('playing');
+    closePanel();
+    hideOsd();
+    if (layer) { IPTV.nav.pop(); layer = null; }
+    IPTV.bus.emit('player:closed', item);
+  }
+
+  var player = {};
+
+  /**
+   * Lance la lecture.
+   * opts.list  : liste pour zapping (chaînes) ou enchaînement (épisodes) ; opts.index : position de item dans la liste.
+   * opts.resume: position en secondes (défaut : reprise automatique depuis l'historique ; 0 pour forcer le début).
+   * opts.seriesName : titre de la série (affichage épisodes).
+   */
+  player.play = function (item, opts) {
+    opts = opts || {};
+    ensureMounted();
+    if (S) { saveProgress(); cancelCountdown(); }
+    var list = opts.list || [item];
+    var index = opts.index !== undefined ? opts.index : list.map(function (x) { return x.id; }).indexOf(item.id);
+    if (index < 0) { list = [item]; index = 0; }
+    S = { item: item, list: list, index: index, seriesName: opts.seriesName || '' };
+    root.classList.add('show');
+    document.body.classList.add('playing');
+    if (!layer) {
+      layer = { root: root, onKey: function (code) { return S ? onKey(code) : false; }, onBack: function () { return S ? onKey(IPTV.nav.KEYS.BACK) : false; } };
+      IPTV.nav.push(layer);
+    }
+    var resume = opts.resume !== undefined ? opts.resume : (item.kind === 'live' ? 0 : IPTV.watch.resumePos(item.id));
+    start(item, resume);
+    clearInterval(saveTimer); clearInterval(tickTimer);
+    saveTimer = setInterval(saveProgress, 10000);
+    tickTimer = setInterval(onTick, 1000);
+  };
+
+  player.stop = close;
+  player.isOpen = function () { return !!S; };
+  player.current = function () { return S ? S.item : null; };
+
+  IPTV.player = player;
+})(window.IPTV);

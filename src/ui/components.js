@@ -1,0 +1,798 @@
+(function (IPTV) {
+  'use strict';
+
+  var el = IPTV.util.el;
+  var nav = IPTV.nav;
+  function t(k, v) { return IPTV.i18n ? IPTV.i18n.t(k, v) : k; }
+
+  var ui = IPTV.ui = IPTV.ui || {};
+  ui.screens = ui.screens || {};
+  ui.root = ui.root || null;
+
+  function host() { return ui.root || document.body; }
+  function log(e) { if (window.console) console.error('[ui]', e); }
+
+  ui.init = function (rootEl) {
+    ui.root = rootEl;
+    rootEl.classList.add('ui-root');
+    ui.applyTheme();
+  };
+
+  ui.applyTheme = function () {
+    var p = IPTV.profiles && IPTV.profiles.current ? IPTV.profiles.current() : null;
+    document.body.classList.toggle('kid', !!(p && p.type === 'kid'));
+  };
+
+  // =====================================================================
+  // Écrans : pile d'historique
+  // =====================================================================
+  var stack = [];
+  var MAX_HISTORY = 20;
+
+  function focusIndex(entry, f) {
+    var list = entry.el.querySelectorAll('[data-focus]');
+    for (var i = 0; i < list.length; i++) if (list[i] === f) return i;
+    return -1;
+  }
+
+  function saveFocus(entry) {
+    var f = nav.current();
+    if (!f || !entry.el || !entry.el.contains(f)) return null;
+    return { el: f, id: f._item ? f._item.id : null, idx: focusIndex(entry, f) };
+  }
+
+  function restoreFocus(entry) {
+    var s = entry.saved, target = null, i, list;
+    if (!s) return false;
+    if (s.el && s.el.isConnected) target = s.el;
+    if (!target && s.id) {
+      list = entry.el.querySelectorAll('[data-item-id]');
+      for (i = 0; i < list.length; i++) if (list[i]._item && list[i]._item.id === s.id) { target = list[i]; break; }
+    }
+    if (!target && s.idx >= 0) target = entry.el.querySelectorAll('[data-focus]')[s.idx] || null;
+    if (target) { nav.focus(target); return true; }
+    return false;
+  }
+
+  function hideEntry(entry) {
+    if (!entry.layer) return;
+    try { if (entry.scr.onHide) entry.scr.onHide(); } catch (e) { log(e); }
+    entry.saved = saveFocus(entry);
+    nav.remove(entry.layer, true);
+    entry.layer = null;
+  }
+
+  function detach(entry, keepEntryEl) {
+    if (!entry.el) return;
+    if (keepEntryEl) { entry.el.style.display = 'none'; return; }
+    if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+    entry.el = null;
+  }
+
+  function mount(entry, restore) {
+    var scr = entry.scr;
+    try {
+      if (!entry.el) {
+        entry.el = scr.render(entry.params);
+        entry.el.classList.add('screen');
+      }
+    } catch (e) {
+      log(e);
+      ui.toast(t('error.generic'));
+      return;
+    }
+    if (!entry.el.parentNode) host().appendChild(entry.el);
+    entry.el.style.display = '';
+    entry.layer = {
+      root: entry.el,
+      onKey: function (code, e) { return scr.onKey ? scr.onKey(code, e) === true : false; },
+      onBack: function () {
+        if (scr.onBack && scr.onBack() === true) return true;
+        if (stack.length > 1) ui.back(); else IPTV.bus.emit('ui:exit');
+        return true;
+      }
+    };
+    nav.push(entry.layer);
+    try { if (scr.onShow) scr.onShow(entry.el, entry.params); } catch (e2) { log(e2); }
+    var ok = restore ? restoreFocus(entry) : false;
+    if (!ok) nav.focusFirst(entry.el);
+  }
+
+  ui.show = function (name, params, opts) {
+    opts = opts || {};
+    var scr = ui.screens[name];
+    if (!scr) { log('écran inconnu: ' + name); return; }
+    var cur = stack[stack.length - 1];
+    if (cur) {
+      hideEntry(cur);
+      if (opts.replace) { detach(cur, false); stack.pop(); } else detach(cur, !!cur.scr.keepAlive);
+    }
+    while (stack.length >= MAX_HISTORY) { var old = stack.shift(); detach(old, false); }
+    var entry = { name: name, params: params || {}, scr: scr, el: null, layer: null, saved: null };
+    stack.push(entry);
+    ui.colorHints(null);
+    ui.applyTheme();
+    mount(entry, false);
+    return entry.el;
+  };
+
+  ui.back = function () {
+    if (stack.length < 2) return false;
+    var cur = stack.pop();
+    hideEntry(cur);
+    detach(cur, false);
+    var prev = stack[stack.length - 1];
+    ui.colorHints(null);
+    ui.applyTheme();
+    mount(prev, true);
+    return true;
+  };
+
+  ui.reset = function (name, params) {
+    while (stack.length) {
+      var e = stack.pop();
+      hideEntry(e);
+      detach(e, false);
+    }
+    return ui.show(name, params);
+  };
+
+  ui.current = function () {
+    var e = stack[stack.length - 1];
+    return e ? { name: e.name, params: e.params, el: e.el, screen: e.scr } : null;
+  };
+
+  // =====================================================================
+  // Toast
+  // =====================================================================
+  var toasts = null;
+  ui.toast = function (text, ms) {
+    ms = ms || 3500;
+    if (!toasts || toasts.parentNode !== host()) {
+      toasts = el('div.toasts');
+      host().appendChild(toasts);
+    }
+    var n = el('div.toast', { text: text });
+    toasts.appendChild(n);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { n.classList.add('in'); }); });
+    setTimeout(function () {
+      n.classList.remove('in');
+      setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 300);
+    }, ms);
+    return n;
+  };
+
+  // =====================================================================
+  // Modale générique
+  // =====================================================================
+  function openModal(content, o) {
+    var overlay = el('div.overlay', {}, content);
+    host().appendChild(overlay);
+    var layer = { root: overlay, focusFirst: true, onKey: o.onKey, onBack: o.onBack };
+    nav.push(layer);
+    requestAnimationFrame(function () { overlay.classList.add('in'); });
+    return {
+      overlay: overlay,
+      close: function () {
+        nav.remove(layer);
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }
+    };
+  }
+
+  function button(label, attrs, onclick) {
+    var b = el('button.btn', Object.assign({ 'data-focus': '', type: 'button', text: label }, attrs || {}));
+    b.addEventListener('click', onclick);
+    return b;
+  }
+
+  // =====================================================================
+  // Popup
+  // =====================================================================
+  ui.popup = function (o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      var done = false, modal;
+      function close(v) {
+        if (done) return;
+        done = true;
+        modal.close();
+        resolve(v === undefined ? null : v);
+      }
+      var box = el('div.popup');
+      if (o.title) box.appendChild(el('h2.popup-title', { text: o.title }));
+      if (o.body) {
+        if (typeof o.body === 'string') box.appendChild(el('div.popup-body', { text: o.body }));
+        else box.appendChild(el('div.popup-body', {}, o.body));
+      }
+      var firstItem = null, primary = null;
+      if (o.list && o.list.length) {
+        var list = el('div.popup-list', { 'data-scroll-y': '' });
+        o.list.forEach(function (it, i) {
+          var kids = [];
+          if (it.image) kids.push(el('img.popup-item-img', { src: it.image, alt: '' }));
+          kids.push(el('div.popup-item-text', {}, [
+            el('div.popup-item-label', { text: it.label || '' }),
+            it.sub ? el('div.popup-item-sub', { text: it.sub }) : null
+          ]));
+          var b = el('button.popup-item', { 'data-focus': '', type: 'button' }, kids);
+          b.addEventListener('click', function () {
+            var r = it.action ? it.action() : undefined;
+            close(it.value !== undefined ? it.value : (r !== undefined ? r : i));
+          });
+          if (!firstItem) firstItem = b;
+          list.appendChild(b);
+        });
+        box.appendChild(list);
+      }
+      if (o.buttons && o.buttons.length) {
+        var bar = el('div.popup-buttons');
+        o.buttons.forEach(function (bt) {
+          var b = button(bt.label, { class: 'btn' + (bt.primary ? ' primary' : '') }, function () {
+            if (bt.action) bt.action();
+            close(bt.value !== undefined ? bt.value : bt.label);
+          });
+          if (bt.primary && !primary) primary = b;
+          bar.appendChild(b);
+        });
+        box.appendChild(bar);
+      }
+      var af = primary || firstItem || box.querySelector('[data-focus]');
+      if (af) af.setAttribute('data-autofocus', '');
+      var dismissable = o.dismissable !== false;
+      modal = openModal(box, {
+        onKey: function (code, e) { return o.onKey ? o.onKey(code, e) === true : false; },
+        onBack: function () { if (dismissable) close(null); return true; }
+      });
+      if (!af) { /* popup sans élément focusable : Retour la ferme */ }
+    });
+  };
+
+  // =====================================================================
+  // PIN
+  // =====================================================================
+  ui.pinPrompt = function (title, o) {
+    o = o || {};
+    var len = o.length || 4;
+    return new Promise(function (resolve) {
+      var digits = '', done = false, modal;
+      var boxes = [];
+      var boxRow = el('div.pin-boxes');
+      for (var i = 0; i < len; i++) { var b = el('div.pin-box', {}, el('span.pin-dot')); boxes.push(b); boxRow.appendChild(b); }
+      function paint() { boxes.forEach(function (x, k) { x.classList.toggle('filled', k < digits.length); }); }
+      function close(v) { if (done && v === null) return; done = true; modal.close(); resolve(v); }
+      function add(d) {
+        if (done || digits.length >= len) return;
+        digits += d; paint();
+        if (digits.length === len) { done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160); }
+      }
+      function del() { if (done) return; digits = digits.slice(0, -1); paint(); }
+
+      var pad = el('div.pin-pad');
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (d) {
+        pad.appendChild(button(d, { class: 'btn pin-key' + (d === '5' ? '' : '') , 'data-autofocus': d === '5' ? '' : null }, function () { add(d); }));
+      });
+      pad.appendChild(button(t('kb.delete'), { class: 'btn pin-key pin-small' }, del));
+      pad.appendChild(button('0', { class: 'btn pin-key' }, function () { add('0'); }));
+      pad.appendChild(button(t('btn.cancel'), { class: 'btn pin-key pin-small' }, function () { close(null); }));
+
+      var box = el('div.popup.pin-popup', {}, [el('h2.popup-title', { text: title || t('pin.enter') }), boxRow, pad]);
+      modal = openModal(box, {
+        onKey: function (code, e) {
+          if (code >= 48 && code <= 57) { add(String.fromCharCode(code)); return true; }
+          if (e && e.keyCode === 8) { del(); return true; }
+          return false;
+        },
+        onBack: function () { close(null); return true; }
+      });
+    });
+  };
+
+  ui.requireParent = function () {
+    var pp = IPTV.profiles && IPTV.profiles.parentPin;
+    if (!pp || !pp.isSet()) return Promise.resolve(true);
+    return ui.pinPrompt(t('pin.parent')).then(function (pin) {
+      if (pin === null) return false;
+      if (pp.check(pin)) { ui.parentAt = Date.now(); return true; }
+      ui.toast(t('pin.wrong'));
+      return false;
+    });
+  };
+
+  // =====================================================================
+  // Clavier AZERTY
+  // =====================================================================
+  var KB_ROWS = [
+    '1234567890'.split(''),
+    'azertyuiop'.split(''),
+    'qsdfghjklm'.split(''),
+    ['w', 'x', 'c', 'v', 'b', 'n', '.', '-', '_', '@'],
+    [':', '/', '?', '=', '&', '%', { txt: '.com', w: 2 }, { txt: 'https://', w: 2 }]
+  ];
+
+  ui.keyboard = function (initial, o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      var text = String(initial || ''), caps = false, reveal = false, done = false, modal;
+      var field = el('div.kb-field');
+      var letterKeys = [];
+
+      function paint() {
+        var shown = o.secret && !reveal ? new Array(text.length + 1).join('•') : text;
+        field.textContent = '';
+        field.appendChild(document.createTextNode(shown));
+        field.appendChild(el('span.kb-caret'));
+        if (o.onChange) { try { o.onChange(text); } catch (e) { log(e); } }
+      }
+      function add(s) { text += s; paint(); }
+      function del() { text = text.slice(0, -1); paint(); }
+      function finish(v) { if (done) return; done = true; modal.close(); resolve(v); }
+
+      var grid = el('div.kb-grid');
+      KB_ROWS.forEach(function (row) {
+        row.forEach(function (k) {
+          var label = typeof k === 'string' ? k : k.txt;
+          var span = typeof k === 'string' ? 1 : k.w;
+          var b = button(label, { class: 'btn kb-key', style: span > 1 ? { gridColumn: 'span ' + span } : null }, function () {
+            if (typeof k === 'string') add(caps && /[a-z]/.test(k) ? k.toUpperCase() : k); else add(k.txt);
+          });
+          if (typeof k === 'string' && /[a-z]/.test(k)) { b._base = k; letterKeys.push(b); }
+          if (k === 'a') b.setAttribute('data-autofocus', '');
+          grid.appendChild(b);
+        });
+      });
+      var shiftBtn = button(t('kb.shift'), { class: 'btn kb-key kb-wide', style: { gridColumn: 'span 2' } }, function () {
+        caps = !caps;
+        shiftBtn.classList.toggle('on', caps);
+        letterKeys.forEach(function (b) { b.textContent = caps ? b._base.toUpperCase() : b._base; });
+      });
+      grid.appendChild(shiftBtn);
+      grid.appendChild(button(t('kb.space'), { class: 'btn kb-key kb-wide', style: { gridColumn: 'span 2' } }, function () { add(' '); }));
+      grid.appendChild(button(t('kb.delete'), { class: 'btn kb-key kb-wide', style: { gridColumn: 'span 2' } }, del));
+      grid.appendChild(button(t('btn.cancel'), { class: 'btn kb-key kb-wide', style: { gridColumn: 'span 2' } }, function () { finish(null); }));
+      grid.appendChild(button(t('kb.ok'), { class: 'btn kb-key kb-wide primary', style: { gridColumn: 'span 2' } }, function () { finish(text); }));
+
+      var head = el('div.kb-head', {}, [field]);
+      if (o.secret) {
+        var eye = button(t('kb.show'), { class: 'btn kb-eye' }, function () {
+          reveal = !reveal; eye.textContent = reveal ? t('kb.hide') : t('kb.show'); paint();
+        });
+        head.appendChild(eye);
+      }
+      var box = el('div.kb', {}, [o.title ? el('h2.kb-title', { text: o.title }) : null, head, grid]);
+      modal = openModal(box, {
+        onKey: function (code, e) {
+          if (e) {
+            if (e.keyCode === 8) { del(); return true; }
+            if (e.key && e.key.length === 1) { add(e.key); return true; }
+          }
+          if (code >= 48 && code <= 57) { add(String.fromCharCode(code)); return true; }
+          return false;
+        },
+        onBack: function () { finish(null); return true; }
+      });
+      paint();
+    });
+  };
+
+  // =====================================================================
+  // Barre d'aide couleurs
+  // =====================================================================
+  var hints = null;
+  ui.colorHints = function (list) {
+    if (!hints || hints.parentNode !== host()) {
+      hints = el('div.hints');
+      host().appendChild(hints);
+    }
+    hints.textContent = '';
+    if (!list || !list.length) { hints.style.display = 'none'; return hints; }
+    hints.style.display = '';
+    list.forEach(function (h) {
+      hints.appendChild(el('span.hint', {}, [el('i.dot.dot-' + h.color), el('span', { text: h.label })]));
+    });
+    return hints;
+  };
+
+  // =====================================================================
+  // Vignettes + badges
+  // =====================================================================
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var HEART_SVG = '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="#FF4081" d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>';
+
+  function hue(s) {
+    var h = 0;
+    s = String(s || '');
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return h;
+  }
+
+  function fallbackCard(item) {
+    var h = hue(item.name || item.title);
+    return el('div.poster-fallback', {
+      style: { background: 'linear-gradient(145deg,hsl(' + h + ',55%,38%),hsl(' + ((h + 40) % 360) + ',60%,22%))' }
+    }, el('span', { text: item.name || item.title || '' }));
+  }
+
+  function applyBadges(card) {
+    var item = card._item, o = card._opts || {};
+    if (!item) return;
+    var box = card.querySelector('.poster-img');
+    if (!box) return;
+    var old = box.querySelectorAll('.badge'), i;
+    for (i = old.length - 1; i >= 0; i--) old[i].parentNode.removeChild(old[i]);
+
+    var status = 'none', prog = null, w = null;
+    if (item.kind === 'series') {
+      var ss = o.seriesStatus;
+      if (typeof ss === 'function') ss = ss(item);
+      status = ss || 'none';
+    } else if (item.kind !== 'live' && IPTV.watch && IPTV.watch.status) {
+      status = IPTV.watch.status(item.id) || 'none';
+    }
+    if (status === 'progress') {
+      prog = typeof o.progress === 'function' ? o.progress(item) : o.progress;
+      if ((prog === undefined || prog === null) && item.kind !== 'series' && IPTV.watch && IPTV.watch.get) {
+        w = IPTV.watch.get(item.id);
+        if (w && w.dur > 0) prog = w.pos / w.dur;
+      }
+    }
+
+    var rb = o.ribbon;
+    if (rb === undefined && item.kind === 'series' && IPTV.newcontent && IPTV.newcontent.ribbon) rb = IPTV.newcontent.ribbon(item.id);
+    card.classList.toggle('has-ribbon', !!rb);
+    if (rb === 'season') box.appendChild(el('div.badge.badge-ribbon.season', { text: t('badge.newSeason') }));
+    else if (rb === 'episode') box.appendChild(el('div.badge.badge-ribbon.episode', { text: t('badge.newEpisode') }));
+
+    if (status === 'done') box.appendChild(el('div.badge.badge-done', { html: CHECK_SVG }));
+    else if (status === 'progress') {
+      box.appendChild(el('div.badge.badge-corner'));
+      if (prog !== null && prog !== undefined && !isNaN(prog)) {
+        var pct = Math.max(0, Math.min(1, prog)) * 100;
+        box.appendChild(el('div.badge.badge-bar', {}, el('div.badge-fill', { style: { width: pct + '%' } })));
+      }
+    }
+
+    if (IPTV.profiles && IPTV.profiles.isFav && IPTV.profiles.isFav(item.id)) {
+      box.appendChild(el('div.badge.badge-fav', { html: HEART_SVG }));
+    }
+  }
+
+  ui.poster = function (item, opts) {
+    opts = opts || {};
+    var size = opts.size || 'poster';
+    var name = item.name || item.title || '';
+    var card = el('div.poster.poster-' + size, { 'data-focus': '', 'data-item-id': item.id });
+    var box = el('div.poster-img');
+    if (item.logo) {
+      var img = el('img', { src: item.logo, alt: '', loading: 'lazy', decoding: 'async' });
+      img.addEventListener('error', function () {
+        if (img.parentNode) box.replaceChild(fallbackCard(item), img);
+      });
+      box.appendChild(img);
+    } else {
+      box.appendChild(fallbackCard(item));
+    }
+    card.appendChild(box);
+    card.appendChild(el('div.poster-title', { text: name }));
+    card._item = item;
+    card._opts = opts;
+    applyBadges(card);
+    return card;
+  };
+
+  ui.refreshBadges = function (root) {
+    var list = (root || ui.root || document).querySelectorAll('[data-item-id]');
+    for (var i = 0; i < list.length; i++) applyBadges(list[i]);
+  };
+
+  // =====================================================================
+  // Rangée horizontale
+  // =====================================================================
+  var CHUNK = 30;
+
+  ui.row = function (title, items, opts) {
+    opts = opts || {};
+    items = items || [];
+    var rendered = 0;
+    var track = el('div.row-track');
+    var scroller = el('div.row-scroll', { 'data-scroll-x': '' }, track);
+    var row = el('section.row', { 'data-row': '' }, [title ? el('h2.row-title', { text: title }) : null, scroller]);
+    row._items = items;
+
+    function more() {
+      var end = Math.min(items.length, rendered + CHUNK);
+      for (; rendered < end; rendered++) {
+        var it = items[rendered];
+        var po = {};
+        var k;
+        for (k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) po[k] = opts[k];
+        if (opts.itemOpts) { var extra = opts.itemOpts(it) || {}; for (k in extra) po[k] = extra[k]; }
+        track.appendChild(ui.poster(it, po));
+      }
+    }
+    more();
+
+    track.addEventListener('click', function (e) {
+      var c = e.target.closest ? e.target.closest('[data-item-id]') : null;
+      if (c && opts.onSelect) opts.onSelect(c._item, c);
+    });
+    track.addEventListener('longok', function (e) {
+      var c = e.target.closest ? e.target.closest('[data-item-id]') : null;
+      if (c && opts.onLongOk) opts.onLongOk(c._item, c);
+    });
+
+    var seen = false;
+    function onFocus(f) {
+      if (!row.isConnected) { if (seen) IPTV.bus.off('nav:focus', onFocus); return; }
+      seen = true;
+      if (rendered >= items.length || !track.contains(f)) return;
+      var idx = Array.prototype.indexOf.call(track.children, f);
+      if (idx >= rendered - 6) more();
+    }
+    IPTV.bus.on('nav:focus', onFocus);
+
+    row.update = function (newItems) {
+      items = newItems || [];
+      row._items = items;
+      track.textContent = '';
+      rendered = 0;
+      more();
+    };
+    return row;
+  };
+
+  // =====================================================================
+  // Menu latéral
+  // =====================================================================
+  var ICONS = {
+    home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    live: '<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M8 2l4 4 4-4"/>',
+    movies: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/>',
+    series: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M7 4h10M5 6h14"/>',
+    guide: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h8"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+    favs: '<path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>',
+    settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    profiles: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'
+  };
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
+  }
+
+  var MENU_ITEMS = [
+    { id: 'home', key: 'menu.home', icon: 'home', screen: 'home' },
+    { id: 'live', key: 'menu.live', icon: 'live', screen: 'live' },
+    { id: 'movies', key: 'menu.movies', icon: 'movies', screen: 'movies' },
+    { id: 'series', key: 'menu.series', icon: 'series', screen: 'series' },
+    { id: 'guide', key: 'menu.guide', icon: 'guide', screen: 'guide' },
+    { id: 'search', key: 'menu.search', icon: 'search', screen: 'search' },
+    { id: 'favs', key: 'menu.favs', icon: 'favs', screen: 'favs' },
+    { id: 'settings', key: 'menu.settings', icon: 'settings', screen: 'settings' },
+    { id: 'profiles', key: 'menu.profiles', icon: 'profiles', screen: 'profiles' }
+  ];
+
+  function avatarSvg(id) {
+    if (!IPTV.avatars || !IPTV.avatars.list) return '';
+    var l = IPTV.avatars.list();
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].svg;
+    return l.length ? l[0].svg : '';
+  }
+
+  ui.menu = function (items, active) {
+    var prof = IPTV.profiles && IPTV.profiles.current ? IPTV.profiles.current() : null;
+    var kid = !!(prof && prof.type === 'kid');
+    items = items || MENU_ITEMS;
+
+    function go(it) {
+      if (it.action) { it.action(); return; }
+      var name = it.screen || it.id, params = it.params;
+      if (it.id === 'favs' && !ui.screens.favs) { name = 'home'; params = { view: 'favs' }; }
+      if (it.id === 'profiles') {
+        // Quitter un profil Enfant exige le PIN parent
+        if (kid) ui.requireParent().then(function (ok) { if (ok) IPTV.app.leaveProfile(); });
+        else IPTV.app.leaveProfile();
+        return;
+      }
+      if (it.id === active) return;
+      if (it.id === 'settings' && kid) {
+        ui.requireParent().then(function (ok) { if (ok) ui.show(name, params, { replace: true }); });
+        return;
+      }
+      ui.show(name, params, { replace: true });
+    }
+
+    var head = el('div.menu-head', {}, [
+      el('div.menu-avatar', { html: prof ? avatarSvg(prof.avatar) : '' }),
+      el('div.menu-name.menu-label', { text: prof ? prof.name : '' })
+    ]);
+    var list = el('div.menu-list');
+    items.forEach(function (it) {
+      if (kid && it.id === 'guide') return;
+      var b = el('button.menu-item' + (it.id === active ? '.active' : ''), { 'data-focus': '', 'data-menu-id': it.id, type: 'button' }, [
+        el('span.menu-icon', { html: icon(it.icon || it.id) }),
+        el('span.menu-label', { text: it.label || t(it.key) })
+      ]);
+      b.addEventListener('click', function () { go(it); });
+      if (it.id === active) b.setAttribute('data-autofocus-menu', '');
+      list.appendChild(b);
+    });
+    var menu = el('nav.menu', {}, [el('div.menu-bg'), head, list]);
+
+    var seen = false;
+    function onFocus(f) {
+      if (!menu.isConnected) { if (seen) IPTV.bus.off('nav:focus', onFocus); return; }
+      seen = true;
+      menu.classList.toggle('open', menu.contains(f));
+    }
+    IPTV.bus.on('nav:focus', onFocus);
+    return menu;
+  };
+
+  // =====================================================================
+  // Chargement bloquant
+  // =====================================================================
+  ui.loading = function (text) {
+    return openModal(el('div.popup.loading-popup', {}, [el('div.spinner'), el('div.popup-title', { text: text || '' })]), {
+      onKey: function () { return true; },
+      onBack: function () { return true; }
+    });
+  };
+
+  // Le lecteur (AVPlay) est un plan sous la page : html/body/#app doivent être transparents pendant la lecture.
+  try {
+    new MutationObserver(function () {
+      document.documentElement.classList.toggle('playing', document.body.classList.contains('playing'));
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) { /* ignore */ }
+
+  // =====================================================================
+  // Aides communes aux écrans
+  // =====================================================================
+  ui.button = button;
+  var epIds = {};
+
+  ui.epCode = function (ep) { return 'S' + IPTV.util.pad(ep.season || 0) + 'E' + IPTV.util.pad(ep.episode || 0); };
+
+  ui.seriesInfo = function (id) {
+    return IPTV.catalog.seriesInfo(id).then(function (info) {
+      var ids = [];
+      (info.seasons || []).forEach(function (s) { s.episodes.forEach(function (e) { ids.push(e.id); }); });
+      epIds[id] = ids;
+      return info;
+    });
+  };
+  ui.seriesStatus = function (item) { return IPTV.watch.seriesStatus(item.id, epIds[item.id]); };
+
+  ui.flatEpisodes = function (info) {
+    var out = [];
+    (info.seasons || []).slice().sort(function (a, b) { return a.num - b.num; }).forEach(function (s) {
+      s.episodes.slice().sort(function (a, b) { return a.episode - b.episode; }).forEach(function (e) { out.push(e); });
+    });
+    return out;
+  };
+
+  // Épisode à lancer : le plus récemment en cours, sinon le premier non vu, sinon le premier
+  ui.nextEpisode = function (flat) {
+    var best = null, bu = 0, i, w;
+    for (i = 0; i < flat.length; i++) {
+      if (IPTV.watch.status(flat[i].id) === 'progress') {
+        w = IPTV.watch.get(flat[i].id);
+        if (w && (w.updated || 0) >= bu) { bu = w.updated || 0; best = flat[i]; }
+      }
+    }
+    if (best) return best;
+    for (i = 0; i < flat.length; i++) if (IPTV.watch.status(flat[i].id) !== 'done') return flat[i];
+    return flat[0] || null;
+  };
+
+  ui.playSeries = function (seriesId, o) {
+    o = o || {};
+    return ui.seriesInfo(seriesId).then(function (info) {
+      var flat = ui.flatEpisodes(info), s = IPTV.catalog.byId(seriesId), ep = null, i;
+      if (o.episodeId) { for (i = 0; i < flat.length; i++) if (flat[i].id === o.episodeId) ep = flat[i]; }
+      if (!ep && o.season !== undefined && o.season !== null) { for (i = 0; i < flat.length; i++) if (flat[i].season === o.season) { ep = flat[i]; break; } }
+      if (!ep) ep = ui.nextEpisode(flat);
+      if (!ep) { ui.toast(t('error.generic')); return; }
+      var po = { list: flat, seriesName: s ? s.name : '' };
+      if (o.resume !== undefined) po.resume = o.resume;
+      IPTV.player.play(ep, po);
+    }, function () { ui.toast(t('error.generic')); });
+  };
+
+  ui.playItem = function (item, o) {
+    o = o || {};
+    var e = item._entry;
+    if (e) {
+      if (e.seriesId) return ui.playSeries(e.seriesId, { episodeId: e.itemId });
+      var m = IPTV.catalog.byId(e.itemId);
+      if (m) IPTV.player.play(m, {});
+      return Promise.resolve();
+    }
+    if (item.kind === 'series') return ui.playSeries(item.id, {});
+    IPTV.player.play(item, item.kind === 'live' && o.list ? { list: o.list } : {});
+    return Promise.resolve();
+  };
+
+  ui.openItem = function (item, o) {
+    if (item.kind === 'live') ui.playItem(item, o);
+    else ui.show('detail', { id: item.id });
+  };
+
+  ui.isSeen = function (item) {
+    if (item.kind === 'series') return ui.seriesStatus(item) === 'done';
+    return IPTV.watch.status(item.id) === 'done';
+  };
+
+  ui.setSeen = function (item, done) {
+    if (item.kind === 'series') {
+      return ui.seriesInfo(item.id).then(function (info) { IPTV.watch.markMany(ui.flatEpisodes(info), done); });
+    }
+    var meta = null;
+    if (done) {
+      meta = item.kind === 'episode'
+        ? { kind: 'episode', seriesId: item.seriesId, season: item.season, episode: item.episode, name: item.name }
+        : { kind: 'movie', name: item.name };
+    }
+    IPTV.watch.mark(item.id, done, meta);
+    return Promise.resolve();
+  };
+
+  ui.toggleFav = function (item) {
+    var on = IPTV.profiles.toggleFav(item.id);
+    ui.toast(t(on ? 'toast.favAdded' : 'toast.favRemoved', { name: item.name }));
+    return on;
+  };
+
+  // Menu contextuel (appui long OK). o.list = liste de chaînes pour le zapping
+  ui.itemMenu = function (item, o) {
+    o = o || {};
+    var live = item.kind === 'live';
+    var seen = !live && ui.isSeen(item);
+    var list = [
+      { label: t('btn.play'), value: 'play' },
+      { label: t(IPTV.profiles.isFav(item.id) ? 'btn.unfav' : 'btn.fav'), value: 'fav' }
+    ];
+    if (!live) {
+      list.push({ label: t(seen ? 'btn.markUnseen' : 'btn.markSeen'), value: 'seen' });
+      list.push({ label: t('btn.details'), value: 'detail' });
+    }
+    return ui.popup({ title: item.name, list: list }).then(function (v) {
+      if (v === 'play') ui.playItem(item, o);
+      else if (v === 'fav') ui.toggleFav(item);
+      else if (v === 'seen') ui.setSeen(item, !seen);
+      else if (v === 'detail') ui.show('detail', { id: item._entry && item._entry.seriesId ? item._entry.seriesId : item.id });
+      return v;
+    });
+  };
+
+  // ---------- Catégories : masquage / ordre (settings.hiddenCats / settings.catOrder) ----------
+  function settingsGet() { return IPTV.store.get('settings', {}) || {}; }
+  ui.catHidden = function (kind) { var s = settingsGet(); return (s.hiddenCats && s.hiddenCats[kind]) || []; };
+  ui.catOrdered = function (kind) {
+    var order = (settingsGet().catOrder || {})[kind] || [];
+    return IPTV.catalog.allCategories(kind).slice().sort(function (a, b) {
+      var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      if (ia < 0) ia = 1e6;
+      if (ib < 0) ib = 1e6;
+      return ia - ib;
+    });
+  };
+  ui.catSetHidden = function (kind, id, hide) {
+    var s = settingsGet(); s.hiddenCats = s.hiddenCats || {};
+    var l = (s.hiddenCats[kind] || []).filter(function (x) { return x !== id; });
+    if (hide) l.push(id);
+    s.hiddenCats[kind] = l;
+    IPTV.store.set('settings', s);
+  };
+  ui.catMove = function (kind, id, delta) {
+    var ids = ui.catOrdered(kind).map(function (c) { return c.id; });
+    var i = ids.indexOf(id), j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return false;
+    ids.splice(i, 1); ids.splice(j, 0, id);
+    var s = settingsGet(); s.catOrder = s.catOrder || {};
+    s.catOrder[kind] = ids;
+    IPTV.store.set('settings', s);
+    return true;
+  };
+
+})(window.IPTV);
