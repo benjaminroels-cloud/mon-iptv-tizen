@@ -191,6 +191,11 @@
         return;
       }
     }
+    // Hors menu : on n'entre dans une colonne (menu latéral) que par Gauche
+    if (!col && dir !== 'left') {
+      cands = cands.filter(function (x) { return !x.closest('[data-nav-column]'); });
+      if (!cands.length) return;
+    }
     var c = current.getBoundingClientRect();
     var best = null, bestD = Infinity, i, d;
     for (i = 0; i < cands.length; i++) {

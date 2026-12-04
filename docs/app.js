@@ -1,6 +1,6 @@
-/* IPTV 1.0.2 — généré par build.js, ne pas éditer */
+/* IPTV 1.0.3 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.0.2";
+IPTV.VERSION = "1.0.3";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -1992,6 +1992,11 @@ IPTV.VERSION = "1.0.2";
         nav.focus(layer._lastContent);
         return;
       }
+    }
+    // Hors menu : on n'entre dans une colonne (menu latéral) que par Gauche
+    if (!col && dir !== 'left') {
+      cands = cands.filter(function (x) { return !x.closest('[data-nav-column]'); });
+      if (!cands.length) return;
     }
     var c = current.getBoundingClientRect();
     var best = null, bestD = Infinity, i, d;
