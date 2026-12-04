@@ -716,8 +716,11 @@
     if (!id) { ui.toast(IPTV.i18n.t('trailer.none')); return null; }
     var wait = el('div.trailer-wait', { text: IPTV.i18n.t('trailer.loading') });
     var hint = el('div.trailer-hint', { text: IPTV.i18n.t('trailer.close') });
+    // Sur la TV (origine file://, sans Referer) YouTube refuse l'intégration (erreur 153) : relais docs/trailer.html en https
+    var base = IPTV.app.remoteBase();
     var frame = el('iframe', {
-      src: 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=1',
+      src: /^https:/.test(base) ? base + 'trailer.html?v=' + id
+        : 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=1',
       width: '1920', height: '1080', frameborder: '0', tabindex: '-1', allowfullscreen: '', allow: 'autoplay; encrypted-media; fullscreen'
     });
     var layerEl = el('div.trailer-layer', { tabindex: '-1' }, [wait, frame, hint]);

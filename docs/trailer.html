@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Bande-annonce</title>
+<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head>
+<body>
+<!-- Relais : l'appli TV (origine file://) n'envoie pas de Referer, ce que YouTube refuse (erreur 153).
+     Intégré depuis cette page https, le lecteur reçoit le Referer github.io. -->
+<script>
+(function () {
+  var m = /[?&]v=([A-Za-z0-9_-]{6,20})/.exec(location.search);
+  if (!m) return;
+  var f = document.createElement('iframe');
+  f.src = 'https://www.youtube.com/embed/' + m[1] + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=1';
+  f.setAttribute('allow', 'autoplay; encrypted-media; fullscreen');
+  f.setAttribute('allowfullscreen', '');
+  f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  document.body.appendChild(f);
+})();
+</script>
+</body>
+</html>
