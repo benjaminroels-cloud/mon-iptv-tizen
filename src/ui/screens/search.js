@@ -48,7 +48,7 @@
           any = true;
           var o = { size: extra && extra.size ? extra.size : (kid ? 'kid' : 'poster'), seriesStatus: ui.seriesStatus };
           o.onSelect = extra && extra.onSelect ? extra.onSelect : function (it) { ui.openItem(it, { list: res.live }); };
-          o.onLongOk = function (it) { if (!it._prog) ui.itemMenu(it, { list: res.live }).then(function () { ui.refreshBadges(root); }); };
+          o.onLongOk = function (it) { if (!it._prog) ui.toggleFavorite(it, root); };
           results.appendChild(ui.row(t(key) + ' (' + items.length + ')', items, o));
         }
         add('search.channels', res.live, { size: 'channel' });

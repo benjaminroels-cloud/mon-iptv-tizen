@@ -41,13 +41,43 @@
     return { el: f, id: f._item ? f._item.id : null, idx: focusIndex(entry, f) };
   }
 
+  function findById(root, id) {
+    var list = root.querySelectorAll('[data-item-id]');
+    for (var i = 0; i < list.length; i++) if (list[i]._item && list[i]._item.id === id) return list[i];
+    return null;
+  }
+
+  // Positions de défilement : display:none les fait perdre
+  function saveScroll(entry) {
+    var out = [{ el: entry.el, l: entry.el.scrollLeft, t: entry.el.scrollTop }];
+    var list = entry.el.querySelectorAll('[data-scroll-x],[data-scroll-y]');
+    for (var i = 0; i < list.length; i++) out.push({ el: list[i], l: list[i].scrollLeft, t: list[i].scrollTop });
+    return out;
+  }
+
+  function restoreScroll(entry) {
+    var s = entry.scroll;
+    if (!s) return;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i].l) s[i].el.scrollLeft = s[i].l;
+      if (s[i].t) s[i].el.scrollTop = s[i].t;
+    }
+  }
+
   function restoreFocus(entry) {
     var s = entry.saved, target = null, i, list;
     if (!s) return false;
     if (s.el && s.el.isConnected) target = s.el;
     if (!target && s.id) {
-      list = entry.el.querySelectorAll('[data-item-id]');
-      for (i = 0; i < list.length; i++) if (list[i]._item && list[i]._item.id === s.id) { target = list[i]; break; }
+      target = findById(entry.el, s.id);
+      if (!target) {
+        // rendu par morceaux : étendre rangées / grille jusqu'à l'élément
+        list = entry.el.querySelectorAll('[data-row]');
+        for (i = 0; i < list.length && !target; i++) {
+          if (list[i].ensureItem && list[i].ensureItem(s.id)) target = findById(list[i], s.id);
+        }
+        if (!target && entry.el._ensureItem && entry.el._ensureItem(s.id)) target = findById(entry.el, s.id);
+      }
     }
     if (!target && s.idx >= 0) target = entry.el.querySelectorAll('[data-focus]')[s.idx] || null;
     if (target) { nav.focus(target); return true; }
@@ -58,6 +88,7 @@
     if (!entry.layer) return;
     try { if (entry.scr.onHide) entry.scr.onHide(); } catch (e) { log(e); }
     entry.saved = saveFocus(entry);
+    if (entry.el) entry.scroll = saveScroll(entry);
     nav.remove(entry.layer, true);
     entry.layer = null;
   }
@@ -71,6 +102,7 @@
 
   function mount(entry, restore) {
     var scr = entry.scr;
+    var kept = !!entry.el;
     try {
       if (!entry.el) {
         entry.el = scr.render(entry.params);
@@ -83,6 +115,7 @@
     }
     if (!entry.el.parentNode) host().appendChild(entry.el);
     entry.el.style.display = '';
+    if (restore && kept) restoreScroll(entry);
     entry.layer = {
       root: entry.el,
       onKey: function (code, e) { return scr.onKey ? scr.onKey(code, e) === true : false; },
@@ -93,7 +126,8 @@
       }
     };
     nav.push(entry.layer);
-    try { if (scr.onShow) scr.onShow(entry.el, entry.params); } catch (e2) { log(e2); }
+    try { if (scr.onShow) scr.onShow(entry.el, entry.params, restore && kept); } catch (e2) { log(e2); }
+    if (restore && kept) { try { ui.refreshBadges(entry.el); } catch (e3) { log(e3); } }
     var ok = restore ? restoreFocus(entry) : false;
     if (!ok) nav.focusFirst(entry.el);
   }
@@ -531,6 +565,14 @@
     }
     IPTV.bus.on('nav:focus', onFocus);
 
+    row.ensureItem = function (id) {
+      var idx = -1, i;
+      for (i = 0; i < items.length; i++) if (items[i].id === id) { idx = i; break; }
+      if (idx < 0) return false;
+      while (rendered <= idx && rendered < items.length) more();
+      return true;
+    };
+
     row.update = function (newItems) {
       items = newItems || [];
       row._items = items;
@@ -605,7 +647,7 @@
       el('div.menu-avatar', { html: prof ? avatarSvg(prof.avatar) : '' }),
       el('div.menu-name.menu-label', { text: prof ? prof.name : '' })
     ]);
-    var list = el('div.menu-list');
+    var list = el('div.menu-list', { 'data-nav-column': '' });
     items.forEach(function (it) {
       if (kid && it.id === 'guide') return;
       var b = el('button.menu-item' + (it.id === active ? '.active' : ''), { 'data-focus': '', 'data-menu-id': it.id, type: 'button' }, [
@@ -740,6 +782,14 @@
   ui.toggleFav = function (item) {
     var on = IPTV.profiles.toggleFav(item.id);
     ui.toast(t(on ? 'toast.favAdded' : 'toast.favRemoved', { name: item.name }));
+    return on;
+  };
+
+  // Appui long OK sur une affiche : bascule le favori, toast, badges à jour
+  ui.toggleFavorite = function (item, root) {
+    if (!item || item._prog) return null;
+    var on = ui.toggleFav(item);
+    ui.refreshBadges(root || ui.root || document);
     return on;
   };
 

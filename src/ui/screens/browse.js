@@ -51,6 +51,7 @@
     }
 
     return {
+      keepAlive: def.kind !== 'favs',
       render: function () {
         var kid = IPTV.kids.active();
         var size = kid && def.size === 'poster' ? 'kid' : def.size;
@@ -156,11 +157,8 @@
         grid.addEventListener('longok', function (e) {
           var c = e.target.closest ? e.target.closest('[data-item-id]') : null;
           if (!c) return;
-          ui.itemMenu(c._item, { list: st.items.filter(function (x) { return x.kind === 'live'; }) }).then(function () {
-            if (!root.isConnected) return;
-            ui.refreshBadges(root);
-            if (st.cats[st.sel].special === 'favs' || def.kind === 'favs') reload();
-          });
+          ui.toggleFavorite(c._item, root);
+          if (st.cats[st.sel].special === 'favs' || def.kind === 'favs') reload();
         });
 
         function reload() {
@@ -178,6 +176,20 @@
           }
         }
         root._reload = reload;
+        // Rendu par morceaux : étend la grille jusqu'à l'élément (restauration du focus)
+        root._ensureItem = function (id) {
+          for (var k = 0; k < st.items.length; k++) {
+            if (st.items[k].id === id) {
+              while (st.rendered <= k && st.rendered < st.items.length) more();
+              return true;
+            }
+          }
+          return false;
+        };
+        // Retour sur l'écran conservé : les favoris ont pu changer (fiche détail)
+        function favSig() { return favItems(def.kind === 'favs' ? null : def.kind).map(function (x) { return x.id; }).join(','); }
+        root._favSig = favSig;
+        root._lastFav = favSig();
 
         function onEpg() {
           if (!root.isConnected) { bus.off('epg:updated', onEpg); return; }
@@ -199,8 +211,13 @@
         return root;
       },
 
-      onShow: function (root) {
+      onShow: function (root, params, returning) {
         active = root;
+        if (returning && root._favSig) {
+          var fs = root._favSig(), sp = root._st.cats[root._st.sel].special;
+          if (fs !== root._lastFav && (def.kind === 'favs' || sp === 'favs')) root._reload();
+          root._lastFav = fs;
+        }
         root._evs.forEach(function (ev) { bus.on(ev, root._onChange); });
         var hints = [{ color: 'red', label: t('hint.fav') }];
         if (def.kind !== 'live') hints.push({ color: 'green', label: t('hint.seen') });

@@ -16,7 +16,7 @@
   DIRS[KEYS.LEFT] = 'left'; DIRS[KEYS.UP] = 'up'; DIRS[KEYS.RIGHT] = 'right'; DIRS[KEYS.DOWN] = 'down';
 
   var MARGIN = 80;          // marge de visibilité au défilement (px)
-  var LONG_MS = 600;        // appui long OK
+  var LONG_MS = 800;        // appui long OK
 
   var nav = { KEYS: KEYS, longPress: { ms: LONG_MS } };
   var stack = [];
@@ -133,6 +133,8 @@
     el.classList.add('focused');
     var row = el.closest('[data-row]');
     if (row) row._navLast = el;
+    var top = nav.top();
+    if (top && top.root && top.root.contains(el) && !el.closest('[data-nav-column]')) top._lastContent = el;
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
       try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     } else if (document.activeElement && isText(document.activeElement)) {
@@ -173,6 +175,22 @@
     var cands = focusables(root);
     if (!cands.length) return;
     if (!current || cands.indexOf(current) < 0) { nav.focusFirst(root); return; }
+    // Colonne de navigation (ex. menu latéral) : haut/bas restent dans la colonne
+    var col = current.closest('[data-nav-column]');
+    if (col) {
+      if (dir === 'up' || dir === 'down') {
+        var inCol = cands.filter(function (x) { return col.contains(x); });
+        inCol.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
+        var ci = inCol.indexOf(current), nx = inCol[ci + (dir === 'down' ? 1 : -1)];
+        if (nx) nav.focus(nx); // en butée : rien
+        return;
+      }
+      if (dir === 'right' && layer && layer._lastContent && layer._lastContent !== current &&
+          cands.indexOf(layer._lastContent) >= 0 && !col.contains(layer._lastContent)) {
+        nav.focus(layer._lastContent);
+        return;
+      }
+    }
     var c = current.getBoundingClientRect();
     var best = null, bestD = Infinity, i, d;
     for (i = 0; i < cands.length; i++) {
@@ -217,20 +235,33 @@
     if (IPTV.ui && IPTV.ui.back) IPTV.ui.back();
   }
 
+  function clearEnter() {
+    if (enterState && enterState.timer) clearTimeout(enterState.timer);
+    enterState = null;
+  }
+
+  function fireLong(st) {
+    st.fired = true;
+    st.el.dispatchEvent(new CustomEvent('longok', { bubbles: true }));
+  }
+
   function onEnterDown(e, layer) {
     e.preventDefault();
-    if (layer && layer.onKey && layer.onKey(KEYS.ENTER, e) === true) { enterState = null; return; }
+    if (layer && layer.onKey && layer.onKey(KEYS.ENTER, e) === true) { clearEnter(); return; }
     var now = Date.now();
-    if (enterState && !e.repeat && now - enterState.last > 800) enterState = null; // keyup perdu
+    if (enterState && !e.repeat && now - enterState.last > 800) clearEnter(); // keyup perdu
     if (!enterState) {
-      enterState = { el: ensureFocus(), t: now, last: now, fired: false };
+      var st = { el: ensureFocus(), t: now, last: now, fired: false, timer: null };
+      // La télécommande Samsung n'envoie souvent pas de keydown répété : minuterie dédiée
+      st.timer = setTimeout(function () {
+        st.timer = null;
+        if (enterState === st && !st.fired && st.el && st.el.isConnected) fireLong(st);
+      }, LONG_MS);
+      enterState = st;
       return;
     }
     enterState.last = now;
-    if (!enterState.fired && now - enterState.t >= LONG_MS && enterState.el) {
-      enterState.fired = true;
-      enterState.el.dispatchEvent(new CustomEvent('longok', { bubbles: true }));
-    }
+    if (!enterState.fired && now - enterState.t >= LONG_MS && enterState.el) fireLong(enterState);
   }
 
   function onKeyDown(e) {
@@ -248,11 +279,13 @@
   function onKeyUp(e) {
     if (e.keyCode !== KEYS.ENTER) return;
     var s = enterState;
-    enterState = null;
+    clearEnter();
     if (!s) return;
     e.preventDefault();
     if (s.fired) return;
-    if (s.el && s.el.isConnected) activate(s.el);
+    if (!s.el || !s.el.isConnected) return;
+    if (Date.now() - s.t >= LONG_MS) fireLong(s); // sécurité : minuterie en retard
+    else activate(s.el);
   }
 
   nav.register = function () {

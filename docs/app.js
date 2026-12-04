@@ -1,6 +1,6 @@
-/* IPTV 1.0.0 — généré par build.js, ne pas éditer */
+/* IPTV 1.0.1 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.0.0";
+IPTV.VERSION = "1.0.1";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -394,8 +394,8 @@ IPTV.VERSION = "1.0.0";
     'btn.ignore': 'Ignorer',
     'btn.details': 'Fiche',
     'btn.watchChannel': 'Regarder la chaîne',
-    'toast.favAdded': 'Ajouté aux favoris',
-    'toast.favRemoved': 'Retiré des favoris',
+    'toast.favAdded': 'Ajouté à Mes favoris',
+    'toast.favRemoved': 'Retiré de Mes favoris',
     'hint.fav': 'Favori',
     'hint.seen': 'Vu / non vu',
     'hint.cats': 'Catégories',
@@ -1818,7 +1818,7 @@ IPTV.VERSION = "1.0.0";
   DIRS[KEYS.LEFT] = 'left'; DIRS[KEYS.UP] = 'up'; DIRS[KEYS.RIGHT] = 'right'; DIRS[KEYS.DOWN] = 'down';
 
   var MARGIN = 80;          // marge de visibilité au défilement (px)
-  var LONG_MS = 600;        // appui long OK
+  var LONG_MS = 800;        // appui long OK
 
   var nav = { KEYS: KEYS, longPress: { ms: LONG_MS } };
   var stack = [];
@@ -1935,6 +1935,8 @@ IPTV.VERSION = "1.0.0";
     el.classList.add('focused');
     var row = el.closest('[data-row]');
     if (row) row._navLast = el;
+    var top = nav.top();
+    if (top && top.root && top.root.contains(el) && !el.closest('[data-nav-column]')) top._lastContent = el;
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
       try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     } else if (document.activeElement && isText(document.activeElement)) {
@@ -1975,6 +1977,22 @@ IPTV.VERSION = "1.0.0";
     var cands = focusables(root);
     if (!cands.length) return;
     if (!current || cands.indexOf(current) < 0) { nav.focusFirst(root); return; }
+    // Colonne de navigation (ex. menu latéral) : haut/bas restent dans la colonne
+    var col = current.closest('[data-nav-column]');
+    if (col) {
+      if (dir === 'up' || dir === 'down') {
+        var inCol = cands.filter(function (x) { return col.contains(x); });
+        inCol.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
+        var ci = inCol.indexOf(current), nx = inCol[ci + (dir === 'down' ? 1 : -1)];
+        if (nx) nav.focus(nx); // en butée : rien
+        return;
+      }
+      if (dir === 'right' && layer && layer._lastContent && layer._lastContent !== current &&
+          cands.indexOf(layer._lastContent) >= 0 && !col.contains(layer._lastContent)) {
+        nav.focus(layer._lastContent);
+        return;
+      }
+    }
     var c = current.getBoundingClientRect();
     var best = null, bestD = Infinity, i, d;
     for (i = 0; i < cands.length; i++) {
@@ -2019,20 +2037,33 @@ IPTV.VERSION = "1.0.0";
     if (IPTV.ui && IPTV.ui.back) IPTV.ui.back();
   }
 
+  function clearEnter() {
+    if (enterState && enterState.timer) clearTimeout(enterState.timer);
+    enterState = null;
+  }
+
+  function fireLong(st) {
+    st.fired = true;
+    st.el.dispatchEvent(new CustomEvent('longok', { bubbles: true }));
+  }
+
   function onEnterDown(e, layer) {
     e.preventDefault();
-    if (layer && layer.onKey && layer.onKey(KEYS.ENTER, e) === true) { enterState = null; return; }
+    if (layer && layer.onKey && layer.onKey(KEYS.ENTER, e) === true) { clearEnter(); return; }
     var now = Date.now();
-    if (enterState && !e.repeat && now - enterState.last > 800) enterState = null; // keyup perdu
+    if (enterState && !e.repeat && now - enterState.last > 800) clearEnter(); // keyup perdu
     if (!enterState) {
-      enterState = { el: ensureFocus(), t: now, last: now, fired: false };
+      var st = { el: ensureFocus(), t: now, last: now, fired: false, timer: null };
+      // La télécommande Samsung n'envoie souvent pas de keydown répété : minuterie dédiée
+      st.timer = setTimeout(function () {
+        st.timer = null;
+        if (enterState === st && !st.fired && st.el && st.el.isConnected) fireLong(st);
+      }, LONG_MS);
+      enterState = st;
       return;
     }
     enterState.last = now;
-    if (!enterState.fired && now - enterState.t >= LONG_MS && enterState.el) {
-      enterState.fired = true;
-      enterState.el.dispatchEvent(new CustomEvent('longok', { bubbles: true }));
-    }
+    if (!enterState.fired && now - enterState.t >= LONG_MS && enterState.el) fireLong(enterState);
   }
 
   function onKeyDown(e) {
@@ -2050,11 +2081,13 @@ IPTV.VERSION = "1.0.0";
   function onKeyUp(e) {
     if (e.keyCode !== KEYS.ENTER) return;
     var s = enterState;
-    enterState = null;
+    clearEnter();
     if (!s) return;
     e.preventDefault();
     if (s.fired) return;
-    if (s.el && s.el.isConnected) activate(s.el);
+    if (!s.el || !s.el.isConnected) return;
+    if (Date.now() - s.t >= LONG_MS) fireLong(s); // sécurité : minuterie en retard
+    else activate(s.el);
   }
 
   nav.register = function () {
@@ -2119,13 +2152,43 @@ IPTV.VERSION = "1.0.0";
     return { el: f, id: f._item ? f._item.id : null, idx: focusIndex(entry, f) };
   }
 
+  function findById(root, id) {
+    var list = root.querySelectorAll('[data-item-id]');
+    for (var i = 0; i < list.length; i++) if (list[i]._item && list[i]._item.id === id) return list[i];
+    return null;
+  }
+
+  // Positions de défilement : display:none les fait perdre
+  function saveScroll(entry) {
+    var out = [{ el: entry.el, l: entry.el.scrollLeft, t: entry.el.scrollTop }];
+    var list = entry.el.querySelectorAll('[data-scroll-x],[data-scroll-y]');
+    for (var i = 0; i < list.length; i++) out.push({ el: list[i], l: list[i].scrollLeft, t: list[i].scrollTop });
+    return out;
+  }
+
+  function restoreScroll(entry) {
+    var s = entry.scroll;
+    if (!s) return;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i].l) s[i].el.scrollLeft = s[i].l;
+      if (s[i].t) s[i].el.scrollTop = s[i].t;
+    }
+  }
+
   function restoreFocus(entry) {
     var s = entry.saved, target = null, i, list;
     if (!s) return false;
     if (s.el && s.el.isConnected) target = s.el;
     if (!target && s.id) {
-      list = entry.el.querySelectorAll('[data-item-id]');
-      for (i = 0; i < list.length; i++) if (list[i]._item && list[i]._item.id === s.id) { target = list[i]; break; }
+      target = findById(entry.el, s.id);
+      if (!target) {
+        // rendu par morceaux : étendre rangées / grille jusqu'à l'élément
+        list = entry.el.querySelectorAll('[data-row]');
+        for (i = 0; i < list.length && !target; i++) {
+          if (list[i].ensureItem && list[i].ensureItem(s.id)) target = findById(list[i], s.id);
+        }
+        if (!target && entry.el._ensureItem && entry.el._ensureItem(s.id)) target = findById(entry.el, s.id);
+      }
     }
     if (!target && s.idx >= 0) target = entry.el.querySelectorAll('[data-focus]')[s.idx] || null;
     if (target) { nav.focus(target); return true; }
@@ -2136,6 +2199,7 @@ IPTV.VERSION = "1.0.0";
     if (!entry.layer) return;
     try { if (entry.scr.onHide) entry.scr.onHide(); } catch (e) { log(e); }
     entry.saved = saveFocus(entry);
+    if (entry.el) entry.scroll = saveScroll(entry);
     nav.remove(entry.layer, true);
     entry.layer = null;
   }
@@ -2149,6 +2213,7 @@ IPTV.VERSION = "1.0.0";
 
   function mount(entry, restore) {
     var scr = entry.scr;
+    var kept = !!entry.el;
     try {
       if (!entry.el) {
         entry.el = scr.render(entry.params);
@@ -2161,6 +2226,7 @@ IPTV.VERSION = "1.0.0";
     }
     if (!entry.el.parentNode) host().appendChild(entry.el);
     entry.el.style.display = '';
+    if (restore && kept) restoreScroll(entry);
     entry.layer = {
       root: entry.el,
       onKey: function (code, e) { return scr.onKey ? scr.onKey(code, e) === true : false; },
@@ -2171,7 +2237,8 @@ IPTV.VERSION = "1.0.0";
       }
     };
     nav.push(entry.layer);
-    try { if (scr.onShow) scr.onShow(entry.el, entry.params); } catch (e2) { log(e2); }
+    try { if (scr.onShow) scr.onShow(entry.el, entry.params, restore && kept); } catch (e2) { log(e2); }
+    if (restore && kept) { try { ui.refreshBadges(entry.el); } catch (e3) { log(e3); } }
     var ok = restore ? restoreFocus(entry) : false;
     if (!ok) nav.focusFirst(entry.el);
   }
@@ -2609,6 +2676,14 @@ IPTV.VERSION = "1.0.0";
     }
     IPTV.bus.on('nav:focus', onFocus);
 
+    row.ensureItem = function (id) {
+      var idx = -1, i;
+      for (i = 0; i < items.length; i++) if (items[i].id === id) { idx = i; break; }
+      if (idx < 0) return false;
+      while (rendered <= idx && rendered < items.length) more();
+      return true;
+    };
+
     row.update = function (newItems) {
       items = newItems || [];
       row._items = items;
@@ -2683,7 +2758,7 @@ IPTV.VERSION = "1.0.0";
       el('div.menu-avatar', { html: prof ? avatarSvg(prof.avatar) : '' }),
       el('div.menu-name.menu-label', { text: prof ? prof.name : '' })
     ]);
-    var list = el('div.menu-list');
+    var list = el('div.menu-list', { 'data-nav-column': '' });
     items.forEach(function (it) {
       if (kid && it.id === 'guide') return;
       var b = el('button.menu-item' + (it.id === active ? '.active' : ''), { 'data-focus': '', 'data-menu-id': it.id, type: 'button' }, [
@@ -2818,6 +2893,14 @@ IPTV.VERSION = "1.0.0";
   ui.toggleFav = function (item) {
     var on = IPTV.profiles.toggleFav(item.id);
     ui.toast(t(on ? 'toast.favAdded' : 'toast.favRemoved', { name: item.name }));
+    return on;
+  };
+
+  // Appui long OK sur une affiche : bascule le favori, toast, badges à jour
+  ui.toggleFavorite = function (item, root) {
+    if (!item || item._prog) return null;
+    var on = ui.toggleFav(item);
+    ui.refreshBadges(root || ui.root || document);
     return on;
   };
 
@@ -3268,8 +3351,19 @@ IPTV.VERSION = "1.0.0";
     return rows.filter(function (r) { return r.items && r.items.length; });
   }
 
+  // Signature du contenu des rangées (détecte les changements pendant que l'accueil est caché)
+  function rowsSig(rows) {
+    return rows.map(function (r) {
+      return r.key + ':' + r.items.map(function (it) {
+        var e = it._entry;
+        return it.id + (e ? '@' + e.season + '.' + e.episode + '.' + Math.round(e.pos || 0) : '');
+      }).join(',');
+    }).join('|');
+  }
+
   var active = null;
   ui.screens.home = {
+    keepAlive: true,
     render: function () {
       var kid = IPTV.kids.active();
       var heroImg = el('div.hero-img');
@@ -3322,7 +3416,7 @@ IPTV.VERSION = "1.0.0";
             else ui.openItem(item, { list: r.favRow ? favChannels() : null });
           },
           onLongOk: function (item) {
-            ui.itemMenu(item, { list: r.favRow ? favChannels() : null }).then(function () { ui.refreshBadges(root); });
+            ui.toggleFavorite(item, root); // la rangée « Mes favoris » suit via favs:changed
           },
           itemOpts: function (item) {
             var o = {};
@@ -3355,6 +3449,7 @@ IPTV.VERSION = "1.0.0";
           rowsBox.appendChild(re);
         });
         empty.style.display = rows.length ? 'none' : '';
+        root._sig = rowsSig(rows);
         return rows;
       }
 
@@ -3408,13 +3503,21 @@ IPTV.VERSION = "1.0.0";
         clearTimeout(timer); clearTimeout(heroTimer);
       };
 
+      // Retour sur l'écran conservé : reconstruit seulement si le contenu a changé
+      root._resume = function () {
+        var scroll = rowsBox.scrollTop;
+        if (rowsSig(buildRows()) !== root._sig) { fill(); rowsBox.scrollTop = scroll; }
+        ui.refreshBadges(root);
+      };
+
       fill();
       return root;
     },
 
-    onShow: function (root) {
+    onShow: function (root, params, returning) {
       active = root;
       root._on();
+      if (returning && root._resume) root._resume();
       ui.colorHints([{ color: 'red', label: t('hint.fav') }, { color: 'green', label: t('hint.seen') }]);
     },
 
@@ -3504,6 +3607,7 @@ IPTV.VERSION = "1.0.0";
     }
 
     return {
+      keepAlive: def.kind !== 'favs',
       render: function () {
         var kid = IPTV.kids.active();
         var size = kid && def.size === 'poster' ? 'kid' : def.size;
@@ -3609,11 +3713,8 @@ IPTV.VERSION = "1.0.0";
         grid.addEventListener('longok', function (e) {
           var c = e.target.closest ? e.target.closest('[data-item-id]') : null;
           if (!c) return;
-          ui.itemMenu(c._item, { list: st.items.filter(function (x) { return x.kind === 'live'; }) }).then(function () {
-            if (!root.isConnected) return;
-            ui.refreshBadges(root);
-            if (st.cats[st.sel].special === 'favs' || def.kind === 'favs') reload();
-          });
+          ui.toggleFavorite(c._item, root);
+          if (st.cats[st.sel].special === 'favs' || def.kind === 'favs') reload();
         });
 
         function reload() {
@@ -3631,6 +3732,20 @@ IPTV.VERSION = "1.0.0";
           }
         }
         root._reload = reload;
+        // Rendu par morceaux : étend la grille jusqu'à l'élément (restauration du focus)
+        root._ensureItem = function (id) {
+          for (var k = 0; k < st.items.length; k++) {
+            if (st.items[k].id === id) {
+              while (st.rendered <= k && st.rendered < st.items.length) more();
+              return true;
+            }
+          }
+          return false;
+        };
+        // Retour sur l'écran conservé : les favoris ont pu changer (fiche détail)
+        function favSig() { return favItems(def.kind === 'favs' ? null : def.kind).map(function (x) { return x.id; }).join(','); }
+        root._favSig = favSig;
+        root._lastFav = favSig();
 
         function onEpg() {
           if (!root.isConnected) { bus.off('epg:updated', onEpg); return; }
@@ -3652,8 +3767,13 @@ IPTV.VERSION = "1.0.0";
         return root;
       },
 
-      onShow: function (root) {
+      onShow: function (root, params, returning) {
         active = root;
+        if (returning && root._favSig) {
+          var fs = root._favSig(), sp = root._st.cats[root._st.sel].special;
+          if (fs !== root._lastFav && (def.kind === 'favs' || sp === 'favs')) root._reload();
+          root._lastFav = fs;
+        }
         root._evs.forEach(function (ev) { bus.on(ev, root._onChange); });
         var hints = [{ color: 'red', label: t('hint.fav') }];
         if (def.kind !== 'live') hints.push({ color: 'green', label: t('hint.seen') });
@@ -4360,7 +4480,7 @@ IPTV.VERSION = "1.0.0";
           any = true;
           var o = { size: extra && extra.size ? extra.size : (kid ? 'kid' : 'poster'), seriesStatus: ui.seriesStatus };
           o.onSelect = extra && extra.onSelect ? extra.onSelect : function (it) { ui.openItem(it, { list: res.live }); };
-          o.onLongOk = function (it) { if (!it._prog) ui.itemMenu(it, { list: res.live }).then(function () { ui.refreshBadges(root); }); };
+          o.onLongOk = function (it) { if (!it._prog) ui.toggleFavorite(it, root); };
           results.appendChild(ui.row(t(key) + ' (' + items.length + ')', items, o));
         }
         add('search.channels', res.live, { size: 'channel' });

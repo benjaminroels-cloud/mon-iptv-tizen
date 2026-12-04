@@ -42,8 +42,19 @@
     return rows.filter(function (r) { return r.items && r.items.length; });
   }
 
+  // Signature du contenu des rangées (détecte les changements pendant que l'accueil est caché)
+  function rowsSig(rows) {
+    return rows.map(function (r) {
+      return r.key + ':' + r.items.map(function (it) {
+        var e = it._entry;
+        return it.id + (e ? '@' + e.season + '.' + e.episode + '.' + Math.round(e.pos || 0) : '');
+      }).join(',');
+    }).join('|');
+  }
+
   var active = null;
   ui.screens.home = {
+    keepAlive: true,
     render: function () {
       var kid = IPTV.kids.active();
       var heroImg = el('div.hero-img');
@@ -96,7 +107,7 @@
             else ui.openItem(item, { list: r.favRow ? favChannels() : null });
           },
           onLongOk: function (item) {
-            ui.itemMenu(item, { list: r.favRow ? favChannels() : null }).then(function () { ui.refreshBadges(root); });
+            ui.toggleFavorite(item, root); // la rangée « Mes favoris » suit via favs:changed
           },
           itemOpts: function (item) {
             var o = {};
@@ -129,6 +140,7 @@
           rowsBox.appendChild(re);
         });
         empty.style.display = rows.length ? 'none' : '';
+        root._sig = rowsSig(rows);
         return rows;
       }
 
@@ -182,13 +194,21 @@
         clearTimeout(timer); clearTimeout(heroTimer);
       };
 
+      // Retour sur l'écran conservé : reconstruit seulement si le contenu a changé
+      root._resume = function () {
+        var scroll = rowsBox.scrollTop;
+        if (rowsSig(buildRows()) !== root._sig) { fill(); rowsBox.scrollTop = scroll; }
+        ui.refreshBadges(root);
+      };
+
       fill();
       return root;
     },
 
-    onShow: function (root) {
+    onShow: function (root, params, returning) {
       active = root;
       root._on();
+      if (returning && root._resume) root._resume();
       ui.colorHints([{ color: 'red', label: t('hint.fav') }, { color: 'green', label: t('hint.seen') }]);
     },
 
