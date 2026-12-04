@@ -1,6 +1,6 @@
-/* IPTV 1.2.5-test.12041714 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.6-test.12041732 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.5-test.12041714";
+IPTV.VERSION = "1.2.6-test.12041732";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -344,6 +344,8 @@ IPTV.BETA = true;
     'player.prevChannel': 'Chaîne précédente',
     'player.noTracks': 'Aucune piste disponible',
     'player.noChannel': 'Aucune chaîne n° {n}',
+    'player.quality': 'Qualité',
+    'player.qualityFallback': 'Version {from} indisponible : passage en {to}',
     'player.audio': 'Piste audio',
     'player.subs': 'Sous-titres',
     'player.subsOff': 'Désactivés',
@@ -380,6 +382,14 @@ IPTV.BETA = true;
     'settings.refresh': 'Rafraîchir la playlist et l\'EPG',
     'settings.refreshing': 'Rafraîchissement…',
     'settings.backup': 'Sauvegarde',
+    'settings.liveChannels': 'Chaînes en direct',
+    'settings.groupOn': 'Regrouper les qualités : activé',
+    'settings.groupOff': 'Regrouper les qualités : désactivé',
+    'settings.groupNote': 'Une chaîne proposée en SD, HD, FHD, 4K… n\'apparaît qu\'une fois. Touche JAUNE pendant la lecture pour changer de qualité.',
+    'settings.defaultQuality': 'Qualité par défaut',
+    'settings.qBest': 'Meilleure disponible',
+    'settings.forgetQualities': 'Oublier les qualités choisies par chaîne',
+    'settings.qualitiesForgotten': 'Qualités par chaîne oubliées',
     'settings.export': 'Exporter les profils',
     'settings.import': 'Importer une sauvegarde',
     'settings.exportCode': 'Code de sauvegarde',
@@ -1037,6 +1047,141 @@ IPTV.BETA = true;
 })(window.IPTV);
 
 
+/* ---- data/channels.js ---- */
+(function (IPTV) {
+  'use strict';
+  var util = IPTV.util;
+
+  /*
+   * Regroupement des chaînes en direct présentes en plusieurs qualités (« TF1 HD », « TF1 FHD », « TF1 4K HEVC »…),
+   * éventuellement dans des catégories différentes, en une seule chaîne.
+   * - parse(name) : qualité reconnue + nom de base + clé de regroupement (préfixe pays inclus : « FR| » ≠ « BE| »).
+   * - group(live) : liste affichée ; une chaîne en une seule version reste l'objet d'origine (ids inchangés),
+   *   un groupe = {id:'g:'+source+':'+clé, variants:[chaînes d'origine], categoryIds:[…], …}.
+   * - pick(group) : version à lire selon la qualité choisie pour cette chaîne, sinon la qualité par défaut.
+   * Réglages (settings) : groupQualities (true par défaut), liveQuality ('best'|'4K'|'FHD'|'HD'|'SD'),
+   * chanQuality {groupId: libellé de version} (choix fait dans le lecteur).
+   */
+  var RANK = { '4K': 4, FHD: 3, HD: 2, SD: 1 };
+  // Petites capitales / exposants fréquents dans les playlists (ᴴᴰ est déjà ramené à HD par NFKC)
+  var SMALL = { 'ʜ': 'H', 'ᴅ': 'D', 'ғ': 'F', 'ꜰ': 'F', 'ꜱ': 'S', 'ᴋ': 'K', 'ᴜ': 'U', 'ᴠ': 'V', 'ᴇ': 'E', 'ᴄ': 'C', 'ʀ': 'R', 'ᴀ': 'A', 'ᴡ': 'W' };
+
+  var TAGS = [
+    { re: /^(4K|UHD|2160P?|8K)$/, q: '4K' },
+    { re: /^(FHD|1080P?|1080I)$/, q: 'FHD' },
+    { re: /^(HD|720P?|HQ)$/, q: 'HD' },
+    { re: /^(SD|480P?|576P?|LQ|LOW)$/, q: 'SD' },
+    { re: /^(HEVC|H265|H\.265|X265)$/, c: 'HEVC' },
+    { re: /^(H264|H\.264|X264|AVC)$/, c: '' },
+    { re: /^(50|60|25|30)FPS$|^FPS(50|60)$/, f: true },
+    { re: /^(HDR|HDR10|DOLBY|RAW|BACKUP|BK|ALT|MULTI|ᴿᴬᵂ)$/, x: true }
+  ];
+
+  function clean(s) {
+    s = String(s || '');
+    try { s = s.normalize('NFKC'); } catch (e) { /* ancien moteur */ }
+    return s.replace(/[ʜᴅғꜰꜱᴋᴜᴠᴇᴄʀᴀᴡ]/g, function (c) { return SMALL[c] || c; });
+  }
+
+  function parse(name) {
+    var s = clean(name).trim(), prefix = '';
+    var pm = s.match(/^\s*[|[(]?\s*([A-Z]{2,3})\s*[|\]):-]\s*/);
+    if (pm) { prefix = pm[1]; s = s.slice(pm[0].length); }
+    s = s.replace(/\b([HX])\.26([45])\b/gi, '$126$2'); // « H.265 » : un seul jeton
+    var qual = '', codec = '', fps = '', extra = [];
+    // Jetons séparés par espaces / ponctuation ; les crochets « [FHD] » « (4K) » sont des jetons comme les autres
+    var kept = s.split(/[\s|[\]()_\-–:.]+/).filter(function (tok) {
+      if (!tok) return false;
+      var T = tok.toUpperCase();
+      for (var i = 0; i < TAGS.length; i++) {
+        var g = TAGS[i];
+        if (!g.re.test(T)) continue;
+        if (g.q) { if (!qual || RANK[g.q] > RANK[qual]) qual = g.q; } else if (g.c !== undefined) { if (g.c) codec = g.c; } else if (g.f) fps = T.replace(/\D/g, '') + 'FPS'; else extra.push(T);
+        return false;
+      }
+      return true;
+    });
+    var base = kept.join(' ').trim() || s.trim();
+    var key = util.norm(prefix) + '|' + util.norm(base).replace(/[^a-z0-9+]/g, '');
+    var label = [qual, codec, fps].concat(extra).filter(Boolean).join(' ');
+    return { prefix: prefix, base: base, quality: qual, rank: qual ? RANK[qual] : 2, codec: codec, label: label, key: key,
+      display: (prefix ? prefix + ' | ' : '') + base };
+  }
+
+  // Analyse mémorisée hors de l'objet (le catalogue est sauvegardé tel quel dans IndexedDB)
+  var parsed = new WeakMap();
+  function q(ch) {
+    var p = parsed.get(ch);
+    if (!p) { p = parse(ch.name); parsed.set(ch, p); }
+    return p;
+  }
+
+  function settings() { return IPTV.store.get('settings', {}) || {}; }
+
+  var channels = { _parse: parse, RANK: RANK };
+
+  channels.enabled = function () { return settings().groupQualities !== false; };
+
+  /** Liste affichée à partir des chaînes d'origine (ordre et numéros conservés : position de la 1re version) */
+  channels.group = function (live) {
+    if (!channels.enabled()) return live;
+    var groups = {}, order = [];
+    live.forEach(function (ch) {
+      var p = q(ch);
+      var k = ch.sourceId + ':' + p.key;
+      if (!p.key || /\|$/.test(p.key)) k = ch.id; // nom vide après nettoyage : pas de regroupement
+      var g = groups[k];
+      if (!g) { g = groups[k] = { k: k, list: [] }; order.push(g); }
+      g.list.push(ch);
+    });
+    return order.map(function (g) {
+      if (g.list.length === 1) return g.list[0];
+      var vs = g.list.slice().sort(function (a, b) { return q(b).rank - q(a).rank || (q(a).codec ? 1 : 0) - (q(b).codec ? 1 : 0); });
+      // Libellés uniques (« FHD », « FHD (2) »…) ; sans qualité indiquée : « Standard »
+      var seen = {};
+      vs.forEach(function (v) {
+        var l = q(v).label || 'Standard';
+        seen[l] = (seen[l] || 0) + 1;
+        v._label = seen[l] > 1 ? l + ' (' + seen[l] + ')' : l;
+      });
+      var first = g.list[0], cats = [], epgIds = [];
+      g.list.forEach(function (v) {
+        if (cats.indexOf(v.categoryId) < 0) cats.push(v.categoryId);
+        if (v.epgId && epgIds.indexOf(v.epgId) < 0) epgIds.push(v.epgId);
+      });
+      return {
+        id: 'g:' + g.k, kind: 'live', grouped: true, sourceId: first.sourceId, name: q(first).display,
+        logo: (vs.filter(function (v) { return v.logo; })[0] || first).logo || '',
+        categoryId: first.categoryId, categoryIds: cats, num: first.num,
+        epgId: epgIds[0], epgIds: epgIds, variants: vs, url: vs[0].url
+      };
+    });
+  };
+
+  /** Version à lire : choix mémorisé pour ce groupe, sinon qualité par défaut (la plus proche en dessous, puis au-dessus) */
+  channels.pick = function (item) {
+    if (!item || !item.variants) return item;
+    var s = settings(), vs = item.variants;
+    var chosen = s.chanQuality && s.chanQuality[item.id];
+    if (chosen) for (var i = 0; i < vs.length; i++) if (vs[i]._label === chosen) return vs[i];
+    var want = s.liveQuality && RANK[s.liveQuality];
+    if (!want) return vs[0]; // « la meilleure »
+    var below = vs.filter(function (v) { return q(v).rank <= want; });
+    return below.length ? below[0] : vs[vs.length - 1];
+  };
+
+  /** Mémorise la version choisie pour une chaîne (null : revenir à la qualité par défaut) */
+  channels.choose = function (item, label) {
+    var s = settings();
+    s.chanQuality = s.chanQuality || {};
+    if (label) s.chanQuality[item.id] = label; else delete s.chanQuality[item.id];
+    IPTV.store.set('settings', s);
+  };
+
+  IPTV.channels = channels;
+})(window.IPTV);
+
+
 /* ---- data/catalog.js ---- */
 (function (IPTV) {
   'use strict';
@@ -1086,16 +1231,29 @@ IPTV.BETA = true;
   var byId = {};
   var seriesCache = {};
   var loading = null;
+  var liveView = []; // chaînes affichées : data.live regroupé par qualité (IPTV.channels), sinon data.live
 
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
+    liveView = IPTV.channels ? IPTV.channels.group(data.live) : data.live;
+    // Les ids des versions regroupées (favoris, dernière chaîne…) désignent le groupe
+    liveView.forEach(function (g) {
+      byId[g.id] = g;
+      if (g.variants) g.variants.forEach(function (v) { byId[v.id] = g; });
+    });
   }
+
+  function list(kind) { return kind === 'live' ? liveView : data[kind]; }
+  function cats(it) { return it.categoryIds || [it.categoryId]; }
 
   function settings() { return store.get('settings', {}) || {}; }
 
   var catalog = { idb: idb };
+
+  // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
+  catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
 
   catalog.sources = function () { return store.get('sources', []) || []; };
   catalog.saveSources = function (list) { store.set('sources', list); };
@@ -1169,7 +1327,8 @@ IPTV.BETA = true;
     return loading;
   };
 
-  catalog.live = function () { return data.live; };
+  catalog.live = function () { return liveView; };
+  catalog.liveRaw = function () { return data.live; }; // toutes les versions (EPG)
   catalog.movies = function () { return data.movie; };
   catalog.series = function () { return data.series; };
   catalog.byId = function (id) { return byId[id]; };
@@ -1187,7 +1346,7 @@ IPTV.BETA = true;
     var list = catalog.allCategories(kind).filter(function (c) { return hidden.indexOf(c.id) < 0; });
     if (IPTV.kids && IPTV.kids.active()) list = list.filter(function (c) { return IPTV.kids.allowed(c.id); });
     var counts = {};
-    data[kind].forEach(function (it) { counts[it.categoryId] = (counts[it.categoryId] || 0) + 1; });
+    data[kind].forEach(function (it) { counts[it.categoryId] = (counts[it.categoryId] || 0) + 1; }); // versions comprises
     list = list.filter(function (c) { return counts[c.id]; });
     return list.sort(function (a, b) {
       var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
@@ -1200,14 +1359,19 @@ IPTV.BETA = true;
   catalog.items = function (kind, categoryId) {
     var vis = {};
     catalog.categories(kind).forEach(function (c) { vis[c.id] = true; });
-    return data[kind].filter(function (it) { return vis[it.categoryId] && (!categoryId || it.categoryId === categoryId); });
+    // Chaîne regroupée : présente dans chaque catégorie où figure une de ses versions
+    return list(kind).filter(function (it) {
+      var cs = cats(it);
+      if (categoryId) return cs.indexOf(categoryId) >= 0 && vis[categoryId];
+      return cs.some(function (c) { return vis[c]; });
+    });
   };
 
   catalog.visible = function (item) {
     if (!item) return false;
     var kind = item.kind === 'episode' ? 'series' : item.kind;
-    var cid = item.kind === 'episode' ? (byId[item.seriesId] || {}).categoryId : item.categoryId;
-    return catalog.categories(kind).some(function (c) { return c.id === cid; });
+    var cs = item.kind === 'episode' ? [(byId[item.seriesId] || {}).categoryId] : cats(item);
+    return catalog.categories(kind).some(function (c) { return cs.indexOf(c.id) >= 0; });
   };
 
   function sourceOf(item) {
@@ -1292,7 +1456,12 @@ IPTV.BETA = true;
   var loadedAt = 0;
   var loading = null;
 
-  function key(ch) { return ch && (ch.epgId || ch.name); }
+  function key(ch) {
+    if (!ch) return null;
+    // Chaîne regroupée (plusieurs qualités) : premier identifiant EPG de ses versions qui a des programmes
+    if (ch.epgIds) for (var i = 0; i < ch.epgIds.length; i++) if (progs[ch.epgIds[i]] && progs[ch.epgIds[i]].length) return ch.epgIds[i];
+    return ch.epgId || ch.name;
+  }
 
   var epg = {};
 
@@ -1312,7 +1481,7 @@ IPTV.BETA = true;
     var urls = IPTV.catalog.epgUrls();
     if (!urls.length) return Promise.resolve();
     var ids = {};
-    IPTV.catalog.live().forEach(function (c) { if (c.epgId) ids[c.epgId] = true; });
+    (IPTV.catalog.liveRaw || IPTV.catalog.live)().forEach(function (c) { if (c.epgId) ids[c.epgId] = true; });
     var now = Date.now(), from = now - 6 * 3600000, to = now + 30 * 3600000;
     return Promise.all(urls.map(function (u) {
       return util.fetchText(u, 120000).then(function (t) {
@@ -5345,6 +5514,7 @@ IPTV.BETA = true;
     { id: 'tmdb', label: 'settings.tmdb' },
     { id: 'categories', label: 'settings.categories' },
     { id: 'likes', label: 'likes.title' },
+    { id: 'live', label: 'settings.liveChannels' },
     { id: 'kids', label: 'settings.kids' },
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
@@ -5536,6 +5706,39 @@ IPTV.BETA = true;
           b.addEventListener('click', function () { catAction(st.kind, c); });
           panel.appendChild(b);
         });
+      };
+
+      R.live = function () {
+        panel.appendChild(head(t('settings.liveChannels')));
+        var s = IPTV.store.get('settings') || {};
+        var on = s.groupQualities !== false;
+        panel.appendChild(btn(t(on ? 'settings.groupOn' : 'settings.groupOff'), on ? 'on' : '', function () {
+          var s2 = IPTV.store.get('settings') || {};
+          s2.groupQualities = !on;
+          IPTV.store.set('settings', s2);
+          IPTV.catalog.regroup();
+          rerender('grp');
+        }, 'grp'));
+        panel.appendChild(note(t('settings.groupNote')));
+        panel.appendChild(head(t('settings.defaultQuality')));
+        var cur = s.liveQuality || 'best';
+        [['best', t('settings.qBest')], ['4K', '4K'], ['FHD', 'FHD'], ['HD', 'HD'], ['SD', 'SD']].forEach(function (q) {
+          panel.appendChild(btn(q[1], cur === q[0] ? 'on' : '', function () {
+            var s3 = IPTV.store.get('settings') || {};
+            s3.liveQuality = q[0];
+            IPTV.store.set('settings', s3);
+            rerender('lq' + q[0]);
+          }, 'lq' + q[0]));
+        });
+        if (s.chanQuality && Object.keys(s.chanQuality).length) {
+          panel.appendChild(btn(t('settings.forgetQualities'), 'danger', function () {
+            var s4 = IPTV.store.get('settings') || {};
+            delete s4.chanQuality;
+            IPTV.store.set('settings', s4);
+            ui.toast(t('settings.qualitiesForgotten'));
+            rerender('lqbest');
+          }, 'cqrm'));
+        }
       };
 
       R.likes = function () {
@@ -5942,6 +6145,7 @@ IPTV.BETA = true;
         el('div.osd-num', { text: String(it.num || '') }),
         it.logo ? el('img.osd-logo', { src: it.logo, onerror: function () { this.style.display = 'none'; } }) : null,
         el('div.osd-title', { text: it.name }),
+        S.variant ? el('div.osd-quality', { text: S.variant._label }) : null,
         el('div.osd-clock', { text: util.fmtClock(Date.now()) })
       ]));
       if (now) {
@@ -5977,7 +6181,7 @@ IPTV.BETA = true;
       if (backend.paused()) rows.push(el('div.osd-paused', { text: '❚❚' }));
     }
     rows.push(el('div.osd-hints', {}, [
-      hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', t('player.aspect')),
+      hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', S.variant ? t('player.quality') : t('player.aspect')),
       hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen'))
     ]));
     return rows;
@@ -6007,6 +6211,17 @@ IPTV.BETA = true;
       title = t('player.subs');
       items = [{ label: t('player.subsOff'), active: !tr.text.some(function (x) { return x.active; }), run: function () { backend.setTrack('text', -1); q('.player-subs').textContent = ''; } }]
         .concat(tr.text.map(function (s) { return { label: s.label, active: s.active, run: function () { backend.setTrack('text', s.index); } }; }));
+    } else if (kind === 'quality') {
+      // Versions de la chaîne (la meilleure d'abord) ; le choix est mémorisé pour cette chaîne
+      title = t('player.quality');
+      var it0 = S.item;
+      items = it0.variants.map(function (v) {
+        return { label: v._label, active: v === S.variant, run: function () {
+          IPTV.channels.choose(it0, v._label);
+          if (v !== S.variant) { S.tried = {}; start(it0, 0, v); }
+        } };
+      });
+      items.push({ label: t('player.aspect') + '…', active: false, keep: true, run: function () { openPanel('aspect'); } });
     } else {
       title = t('player.aspect');
       var cur = settings().aspect || 'auto';
@@ -6021,7 +6236,10 @@ IPTV.BETA = true;
     p.appendChild(el('div.panel-title', { text: title }));
     var btns = items.map(function (it) {
       var b = el('div.panel-item' + (it.active ? '.active' : ''), { 'data-focus': true, text: it.label });
-      b.addEventListener('click', function () { it.run(); closePanel(); IPTV.ui.toast(title + ' : ' + it.label); });
+      b.addEventListener('click', function () {
+        if (it.keep) { closePanel(); it.run(); return; } // ouvre un autre panneau
+        it.run(); closePanel(); IPTV.ui.toast(title + ' : ' + it.label);
+      });
       p.appendChild(b);
       return b;
     });
@@ -6079,8 +6297,12 @@ IPTV.BETA = true;
     if (d > 30 && d - backend.time() < 2 && hasNext() && !S.countdown) startCountdown();
   }
 
-  function start(item, startSec) {
+  // Chaîne regroupée : version à lire (choix mémorisé / qualité par défaut), versions déjà essayées en échec
+  function start(item, startSec, variant) {
+    if (S.item !== item || !S.tried) S.tried = {};
     S.item = item;
+    S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
+    if (S.variant) S.tried[S.variant.id] = true;
     S.started = false;
     q('.player-error').classList.remove('show');
     q('.player-subs').textContent = '';
@@ -6091,9 +6313,10 @@ IPTV.BETA = true;
       IPTV.watch.setLastChannel(item.id);
     }
     if (item.kind === 'episode') IPTV.newcontent.onEpisodeStarted(item.seriesId, item.season, item.id);
-    backend.open(item.url, {
+    var playing = S.variant;
+    backend.open((playing || item).url, {
       onReady: function () {
-        if (!S || S.item !== item) return;
+        if (!S || S.item !== item || S.variant !== playing) return;
         S.started = true;
         q('.player-spinner').classList.remove('show');
         backend.aspect(settings().aspect || 'auto');
@@ -6106,7 +6329,16 @@ IPTV.BETA = true;
         if (hasNext()) startCountdown(); else if (!isLive()) close();
       },
       onError: function (msg) {
-        if (!S) return;
+        if (!S || S.item !== item || S.variant !== playing) return;
+        // Version en panne : on essaie automatiquement une autre qualité de la même chaîne
+        if (playing) {
+          var other = item.variants.filter(function (v) { return !S.tried[v.id]; })[0];
+          if (other) {
+            IPTV.ui.toast(t('player.qualityFallback', { from: playing._label, to: other._label }), 4000);
+            start(item, 0, other);
+            return;
+          }
+        }
         q('.player-spinner').classList.remove('show');
         var e = q('.player-error');
         e.textContent = t('player.error', { msg: msg });
@@ -6177,7 +6409,7 @@ IPTV.BETA = true;
     }
     if (code === K.RED) { openPanel('audio'); return true; }
     if (code === K.GREEN) { openPanel('text'); return true; }
-    if (code === K.YELLOW) { openPanel('aspect'); return true; }
+    if (code === K.YELLOW) { openPanel(S.variant ? 'quality' : 'aspect'); return true; }
     if (code === K.INFO) { osdVisible() ? hideOsd() : showOsd(); return true; }
     if (code === K.STOP) { close(); return true; }
     if (isLive()) {

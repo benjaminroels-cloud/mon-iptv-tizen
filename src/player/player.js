@@ -179,6 +179,7 @@
         el('div.osd-num', { text: String(it.num || '') }),
         it.logo ? el('img.osd-logo', { src: it.logo, onerror: function () { this.style.display = 'none'; } }) : null,
         el('div.osd-title', { text: it.name }),
+        S.variant ? el('div.osd-quality', { text: S.variant._label }) : null,
         el('div.osd-clock', { text: util.fmtClock(Date.now()) })
       ]));
       if (now) {
@@ -214,7 +215,7 @@
       if (backend.paused()) rows.push(el('div.osd-paused', { text: '❚❚' }));
     }
     rows.push(el('div.osd-hints', {}, [
-      hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', t('player.aspect')),
+      hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', S.variant ? t('player.quality') : t('player.aspect')),
       hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen'))
     ]));
     return rows;
@@ -244,6 +245,17 @@
       title = t('player.subs');
       items = [{ label: t('player.subsOff'), active: !tr.text.some(function (x) { return x.active; }), run: function () { backend.setTrack('text', -1); q('.player-subs').textContent = ''; } }]
         .concat(tr.text.map(function (s) { return { label: s.label, active: s.active, run: function () { backend.setTrack('text', s.index); } }; }));
+    } else if (kind === 'quality') {
+      // Versions de la chaîne (la meilleure d'abord) ; le choix est mémorisé pour cette chaîne
+      title = t('player.quality');
+      var it0 = S.item;
+      items = it0.variants.map(function (v) {
+        return { label: v._label, active: v === S.variant, run: function () {
+          IPTV.channels.choose(it0, v._label);
+          if (v !== S.variant) { S.tried = {}; start(it0, 0, v); }
+        } };
+      });
+      items.push({ label: t('player.aspect') + '…', active: false, keep: true, run: function () { openPanel('aspect'); } });
     } else {
       title = t('player.aspect');
       var cur = settings().aspect || 'auto';
@@ -258,7 +270,10 @@
     p.appendChild(el('div.panel-title', { text: title }));
     var btns = items.map(function (it) {
       var b = el('div.panel-item' + (it.active ? '.active' : ''), { 'data-focus': true, text: it.label });
-      b.addEventListener('click', function () { it.run(); closePanel(); IPTV.ui.toast(title + ' : ' + it.label); });
+      b.addEventListener('click', function () {
+        if (it.keep) { closePanel(); it.run(); return; } // ouvre un autre panneau
+        it.run(); closePanel(); IPTV.ui.toast(title + ' : ' + it.label);
+      });
       p.appendChild(b);
       return b;
     });
@@ -316,8 +331,12 @@
     if (d > 30 && d - backend.time() < 2 && hasNext() && !S.countdown) startCountdown();
   }
 
-  function start(item, startSec) {
+  // Chaîne regroupée : version à lire (choix mémorisé / qualité par défaut), versions déjà essayées en échec
+  function start(item, startSec, variant) {
+    if (S.item !== item || !S.tried) S.tried = {};
     S.item = item;
+    S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
+    if (S.variant) S.tried[S.variant.id] = true;
     S.started = false;
     q('.player-error').classList.remove('show');
     q('.player-subs').textContent = '';
@@ -328,9 +347,10 @@
       IPTV.watch.setLastChannel(item.id);
     }
     if (item.kind === 'episode') IPTV.newcontent.onEpisodeStarted(item.seriesId, item.season, item.id);
-    backend.open(item.url, {
+    var playing = S.variant;
+    backend.open((playing || item).url, {
       onReady: function () {
-        if (!S || S.item !== item) return;
+        if (!S || S.item !== item || S.variant !== playing) return;
         S.started = true;
         q('.player-spinner').classList.remove('show');
         backend.aspect(settings().aspect || 'auto');
@@ -343,7 +363,16 @@
         if (hasNext()) startCountdown(); else if (!isLive()) close();
       },
       onError: function (msg) {
-        if (!S) return;
+        if (!S || S.item !== item || S.variant !== playing) return;
+        // Version en panne : on essaie automatiquement une autre qualité de la même chaîne
+        if (playing) {
+          var other = item.variants.filter(function (v) { return !S.tried[v.id]; })[0];
+          if (other) {
+            IPTV.ui.toast(t('player.qualityFallback', { from: playing._label, to: other._label }), 4000);
+            start(item, 0, other);
+            return;
+          }
+        }
         q('.player-spinner').classList.remove('show');
         var e = q('.player-error');
         e.textContent = t('player.error', { msg: msg });
@@ -414,7 +443,7 @@
     }
     if (code === K.RED) { openPanel('audio'); return true; }
     if (code === K.GREEN) { openPanel('text'); return true; }
-    if (code === K.YELLOW) { openPanel('aspect'); return true; }
+    if (code === K.YELLOW) { openPanel(S.variant ? 'quality' : 'aspect'); return true; }
     if (code === K.INFO) { osdVisible() ? hideOsd() : showOsd(); return true; }
     if (code === K.STOP) { close(); return true; }
     if (isLive()) {

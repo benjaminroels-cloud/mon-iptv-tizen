@@ -6,7 +6,12 @@
   var loadedAt = 0;
   var loading = null;
 
-  function key(ch) { return ch && (ch.epgId || ch.name); }
+  function key(ch) {
+    if (!ch) return null;
+    // Chaîne regroupée (plusieurs qualités) : premier identifiant EPG de ses versions qui a des programmes
+    if (ch.epgIds) for (var i = 0; i < ch.epgIds.length; i++) if (progs[ch.epgIds[i]] && progs[ch.epgIds[i]].length) return ch.epgIds[i];
+    return ch.epgId || ch.name;
+  }
 
   var epg = {};
 
@@ -26,7 +31,7 @@
     var urls = IPTV.catalog.epgUrls();
     if (!urls.length) return Promise.resolve();
     var ids = {};
-    IPTV.catalog.live().forEach(function (c) { if (c.epgId) ids[c.epgId] = true; });
+    (IPTV.catalog.liveRaw || IPTV.catalog.live)().forEach(function (c) { if (c.epgId) ids[c.epgId] = true; });
     var now = Date.now(), from = now - 6 * 3600000, to = now + 30 * 3600000;
     return Promise.all(urls.map(function (u) {
       return util.fetchText(u, 120000).then(function (t) {

@@ -42,6 +42,8 @@ body.playing .toasts { visibility: visible; }
 .osd-num:empty { display: none; }
 .osd-logo { width: 84px; height: 84px; margin-right: 22px; object-fit: contain; background: #ECEFF8; border-radius: 12px; padding: 6px; }
 .osd-title { flex: 1 1 auto; min-width: 0; font-size: 46px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-quality { flex: 0 0 auto; margin-left: 18px; padding: 2px 12px; border: 2px solid #fff; border-radius: 10px; font-size: 24px; font-weight: 700; }
+.osd-quality:empty { display: none; }
 .osd-clock { margin-left: 24px; font-size: 40px; font-weight: 700; color: #D5DAF0; }
 .osd-prog { display: flex; align-items: baseline; font-size: 30px; margin-top: 6px; }
 .osd-label { margin-right: 18px; padding: 0 14px; border-radius: 8px; background: rgba(255, 255, 255, .18); font-size: 26px; font-weight: 700; }

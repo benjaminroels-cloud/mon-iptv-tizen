@@ -9,6 +9,7 @@
     "core/genres.js",
     "data/parsers.js",
     "data/xtream.js",
+    "data/channels.js",
     "data/catalog.js",
     "data/epg.js",
     "data/artwork.js",

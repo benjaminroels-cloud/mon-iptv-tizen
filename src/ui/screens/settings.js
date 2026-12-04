@@ -10,6 +10,7 @@
     { id: 'tmdb', label: 'settings.tmdb' },
     { id: 'categories', label: 'settings.categories' },
     { id: 'likes', label: 'likes.title' },
+    { id: 'live', label: 'settings.liveChannels' },
     { id: 'kids', label: 'settings.kids' },
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
@@ -201,6 +202,39 @@
           b.addEventListener('click', function () { catAction(st.kind, c); });
           panel.appendChild(b);
         });
+      };
+
+      R.live = function () {
+        panel.appendChild(head(t('settings.liveChannels')));
+        var s = IPTV.store.get('settings') || {};
+        var on = s.groupQualities !== false;
+        panel.appendChild(btn(t(on ? 'settings.groupOn' : 'settings.groupOff'), on ? 'on' : '', function () {
+          var s2 = IPTV.store.get('settings') || {};
+          s2.groupQualities = !on;
+          IPTV.store.set('settings', s2);
+          IPTV.catalog.regroup();
+          rerender('grp');
+        }, 'grp'));
+        panel.appendChild(note(t('settings.groupNote')));
+        panel.appendChild(head(t('settings.defaultQuality')));
+        var cur = s.liveQuality || 'best';
+        [['best', t('settings.qBest')], ['4K', '4K'], ['FHD', 'FHD'], ['HD', 'HD'], ['SD', 'SD']].forEach(function (q) {
+          panel.appendChild(btn(q[1], cur === q[0] ? 'on' : '', function () {
+            var s3 = IPTV.store.get('settings') || {};
+            s3.liveQuality = q[0];
+            IPTV.store.set('settings', s3);
+            rerender('lq' + q[0]);
+          }, 'lq' + q[0]));
+        });
+        if (s.chanQuality && Object.keys(s.chanQuality).length) {
+          panel.appendChild(btn(t('settings.forgetQualities'), 'danger', function () {
+            var s4 = IPTV.store.get('settings') || {};
+            delete s4.chanQuality;
+            IPTV.store.set('settings', s4);
+            ui.toast(t('settings.qualitiesForgotten'));
+            rerender('lqbest');
+          }, 'cqrm'));
+        }
       };
 
       R.likes = function () {

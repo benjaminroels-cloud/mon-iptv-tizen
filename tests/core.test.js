@@ -835,3 +835,72 @@ test('reco : filtrage Enfant respecté', () => {
   I.profiles.select(kid2.id);
   for (const x of I.reco.recommended(20)) assert.ok(allowed.has(x.id), 'fallback non autorisé : ' + x.name);
 });
+
+// ---------------------------------------------------------------- 9. regroupement des qualités
+test('channels._parse : qualité, codec, clé de regroupement', () => {
+  const I = H.fresh();
+  const p = I.channels._parse;
+  assert.equal(p('FR| TF1 HD').quality, 'HD');
+  assert.equal(p('FR| TF1 HD').key, p('FR| TF1 FHD').key);
+  const h = p('FR: TF1 4K HEVC');
+  assert.equal(h.codec, 'HEVC');
+  assert.equal(h.quality, '4K');
+  assert.equal(h.key, p('FR| TF1 HD').key);
+  assert.equal(p('TF1 ᴴᴰ').quality, 'HD');
+  assert.equal(p('TF1 ғʜᴅ').quality, 'FHD');
+  assert.notEqual(p('FR| TF1 HD').key, p('BE| TF1 HD').key);
+  assert.notEqual(p('FR| TF1 +1 HD').key, p('FR| TF1 HD').key);
+  assert.notEqual(p('FR| Canal+ FHD').key, p('FR| Canal FHD').key);
+  const m6 = p('FR| M6 H.265 1080p');
+  assert.equal(m6.codec, 'HEVC');
+  assert.equal(m6.quality, 'FHD');
+  assert.equal(m6.base, 'M6');
+});
+
+function liveSetup() {
+  const I = H.fresh();
+  const A = 'x:live:A', B = 'x:live:B';
+  const mk = (id, name, cat, num) => ({ id: 'x:live:' + id, kind: 'live', sourceId: 'x', name, categoryId: cat, num, url: 'http://u/' + id });
+  const live = [mk('1', 'FR| TF1 HD', A, 1), mk('2', 'FR| TF1 4K', B, 50), mk('3', 'FR| TF1 SD', A, 70),
+    mk('4', 'FR| M6 HD', A, 2), mk('5', 'FR| Arte', A, 3)];
+  I.catalog._setData({ live, movie: [], series: [],
+    categories: [{ id: A, kind: 'live', name: 'A', sourceId: 'x' }, { id: B, kind: 'live', name: 'B', sourceId: 'x' }],
+    epgUrls: [], loadedAt: Date.now() });
+  return { I, A, B };
+}
+const setS = (I, o) => I.store.set('settings', Object.assign({}, I.store.get('settings', {}), o));
+
+test('catalogue : chaînes regroupées par qualité', () => {
+  const { I, A, B } = liveSetup();
+  const live = I.catalog.live();
+  assert.equal(live.length, 3);
+  const g = live.find((c) => c.variants);
+  assert.ok(g);
+  assert.deepEqual(g.variants.map((v) => v.name.split(' ').pop()), ['4K', 'HD', 'SD']);
+  assert.deepEqual(g.categoryIds.slice().sort(), [A, B].sort());
+  assert.ok(I.catalog.items('live', B).some((c) => c.id === g.id));
+  assert.equal(I.catalog.byId('x:live:1').id, g.id);
+  assert.equal(I.catalog.liveRaw().length, 5);
+});
+
+test('channels.pick / choose', () => {
+  const { I } = liveSetup();
+  const g = I.catalog.live().find((c) => c.variants);
+  assert.equal(I.channels.pick(g).name, 'FR| TF1 4K');
+  setS(I, { liveQuality: 'FHD' });
+  assert.equal(I.channels.pick(g).name, 'FR| TF1 HD');
+  setS(I, { liveQuality: 'SD' });
+  assert.equal(I.channels.pick(g).name, 'FR| TF1 SD');
+  setS(I, { liveQuality: 'best' });
+  I.channels.choose(g, 'SD');
+  assert.equal(I.channels.pick(g).name, 'FR| TF1 SD');
+  I.channels.choose(g, null);
+  assert.equal(I.channels.pick(g).name, 'FR| TF1 4K');
+});
+
+test('groupQualities désactivé : liste non regroupée', () => {
+  const { I } = liveSetup();
+  setS(I, { groupQualities: false });
+  I.catalog.regroup();
+  assert.equal(I.catalog.live().length, 5);
+});

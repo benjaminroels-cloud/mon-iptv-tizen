@@ -46,16 +46,29 @@
   var byId = {};
   var seriesCache = {};
   var loading = null;
+  var liveView = []; // chaînes affichées : data.live regroupé par qualité (IPTV.channels), sinon data.live
 
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
+    liveView = IPTV.channels ? IPTV.channels.group(data.live) : data.live;
+    // Les ids des versions regroupées (favoris, dernière chaîne…) désignent le groupe
+    liveView.forEach(function (g) {
+      byId[g.id] = g;
+      if (g.variants) g.variants.forEach(function (v) { byId[v.id] = g; });
+    });
   }
+
+  function list(kind) { return kind === 'live' ? liveView : data[kind]; }
+  function cats(it) { return it.categoryIds || [it.categoryId]; }
 
   function settings() { return store.get('settings', {}) || {}; }
 
   var catalog = { idb: idb };
+
+  // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
+  catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
 
   catalog.sources = function () { return store.get('sources', []) || []; };
   catalog.saveSources = function (list) { store.set('sources', list); };
@@ -129,7 +142,8 @@
     return loading;
   };
 
-  catalog.live = function () { return data.live; };
+  catalog.live = function () { return liveView; };
+  catalog.liveRaw = function () { return data.live; }; // toutes les versions (EPG)
   catalog.movies = function () { return data.movie; };
   catalog.series = function () { return data.series; };
   catalog.byId = function (id) { return byId[id]; };
@@ -147,7 +161,7 @@
     var list = catalog.allCategories(kind).filter(function (c) { return hidden.indexOf(c.id) < 0; });
     if (IPTV.kids && IPTV.kids.active()) list = list.filter(function (c) { return IPTV.kids.allowed(c.id); });
     var counts = {};
-    data[kind].forEach(function (it) { counts[it.categoryId] = (counts[it.categoryId] || 0) + 1; });
+    data[kind].forEach(function (it) { counts[it.categoryId] = (counts[it.categoryId] || 0) + 1; }); // versions comprises
     list = list.filter(function (c) { return counts[c.id]; });
     return list.sort(function (a, b) {
       var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
@@ -160,14 +174,19 @@
   catalog.items = function (kind, categoryId) {
     var vis = {};
     catalog.categories(kind).forEach(function (c) { vis[c.id] = true; });
-    return data[kind].filter(function (it) { return vis[it.categoryId] && (!categoryId || it.categoryId === categoryId); });
+    // Chaîne regroupée : présente dans chaque catégorie où figure une de ses versions
+    return list(kind).filter(function (it) {
+      var cs = cats(it);
+      if (categoryId) return cs.indexOf(categoryId) >= 0 && vis[categoryId];
+      return cs.some(function (c) { return vis[c]; });
+    });
   };
 
   catalog.visible = function (item) {
     if (!item) return false;
     var kind = item.kind === 'episode' ? 'series' : item.kind;
-    var cid = item.kind === 'episode' ? (byId[item.seriesId] || {}).categoryId : item.categoryId;
-    return catalog.categories(kind).some(function (c) { return c.id === cid; });
+    var cs = item.kind === 'episode' ? [(byId[item.seriesId] || {}).categoryId] : cats(item);
+    return catalog.categories(kind).some(function (c) { return cs.indexOf(c.id) >= 0; });
   };
 
   function sourceOf(item) {
