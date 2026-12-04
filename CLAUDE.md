@@ -12,6 +12,7 @@
 2. **Ne jamais casser le stockage des profils sans migration** : clés hors `iptv.cache.*` = données utilisateur. Changement de format → `SCHEMA_VERSION + 1` et `MIGRATIONS[n]` dans `src/core/store.js` + test dans `tests/core.test.js`.
 3. **Chaque mise à jour** : `node --test tests/core.test.js` → `node build.js` (refuse `?.`, `??` et les erreurs de syntaxe) → test dans `dev/` → **incrémenter `docs/version.json`** (sinon la TV ne télécharge pas) → `node build.js` → `git push`.
 4. JavaScript ES2017 max, IIFE `(function (IPTV) { ... })(window.IPTV);`, pas de bibliothèque externe.
+4b. **Version de test** (fonction à valider sur la TV avant publication) : `node build.js --beta` → `docs/beta/` seulement (ne pas toucher version.json ni lancer `node build.js` sans argument), push. Sur la TV : Paramètres → Version de test : activée. Une fois validé : build normal + version.json. Attention : `src/` peut alors contenir du code pas encore publié.
 5. Modifier `shell/` (config.xml, privilèges, icône, loader.js) impose une **réinstallation** sur la TV (`shell\package.ps1 -Install`). Tout le reste se met à jour par `git push`.
 6. Outils Tizen : lancer avec `$env:__COMPAT_LAYER='RunAsInvoker'` et le JDK `~\tizen-studio\jdk\bin` dans le PATH (ils demandent l'élévation sans en avoir besoin).
 
