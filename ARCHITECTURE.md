@@ -93,17 +93,28 @@ watch.setProgress(itemId, posSec, durSec, meta)   // meta: {kind, seriesId, seas
 watch.get(itemId) -> {pos, dur, updated, done}|null
 watch.status(itemId) -> 'done'|'progress'|'none'           // done: pos>=90% ou dur-pos<300
 watch.seriesStatus(seriesId, episodeIds[]) -> 'done'|'progress'|'none'
-watch.mark(itemId, done:boolean)
-watch.continueList() -> [{itemId, ...}] trié par updated desc (statut progress)
-watch.history() -> [{itemId, updated, done}]
-watch.lastChannel() / watch.setLastChannel(id)
+                                       // sans liste : épisodes connus via newcontent.knownEpisodes
+watch.mark(itemId, done:boolean, meta)   watch.markMany(episodes[], done)
+watch.resumePos(itemId) -> sec
+watch.continueList() -> [{itemId, ...}] trié par updated desc (statut progress, 1 par série)
+watch.history() -> [{itemId, updated, done}]   watch.watchedSeries() -> {seriesId: updated}
+watch.lastChannel() / setLastChannel(id) / prevChannel() / setPrevChannel(id)
 ```
 **newcontent**
 ```
-newcontent.scan() -> Promise<Alert[]>   // pour les séries regardées du profil
-newcontent.alerts() -> Alert[]          // {seriesId, title, type:'season'|'episode', season, episodeId}
+newcontent.scan() -> Promise<Alert[]>   // séries regardées du profil (max 40, 3 requêtes en parallèle)
+newcontent.alerts() -> Alert[]          // {key, seriesId, title, type:'season'|'episode', season, episodeId, newIds[]}
+newcontent.pending() / markShown(alerts)  // alertes pas encore montrées en pop-up
 newcontent.ribbon(seriesId) -> 'season'|'episode'|null
-newcontent.onEpisodeStarted(seriesId, season, episodeId)
+newcontent.seasonRibbon(seriesId, season)  newcontent.isNewEpisode(episodeId)
+newcontent.knownEpisodes(seriesId) -> id[]|null
+newcontent.onEpisodeStarted(seriesId, season, episodeId)  // lève l'alerte dont newIds contient l'épisode
+newcontent.ensureBaseline(seriesId)     // mémorise la référence à la 1re lecture/marquage
+```
+**app**
+```
+app.enterProfile(id)  app.leaveProfile()  app.afterSetup()  app.demoUrl()
+app.checkNewContent()  app.exportToFile()  app.importFromFile()
 ```
 **reco**
 ```
@@ -162,15 +173,23 @@ Profile  {id, name, avatar, type:'adult'|'kid', pin|null, created}
 | `iptv.p.<pid>.watch` | {itemId: {pos, dur, updated, done, kind, seriesId, season, episode, title}} |
 | `iptv.p.<pid>.favs` | itemId[] |
 | `iptv.p.<pid>.lastChannel` | itemId |
-| `iptv.p.<pid>.seriesState` | {seriesId: {seasons, episodes:{[season]:count}, lastIds:[...], checked}} |
+| `iptv.p.<pid>.prevChannel` | itemId (touche BLEU / PRE-CH) |
+| `iptv.p.<pid>.seriesState` | {seriesId: {seasons:[n], counts:{n:nb}, ids:[episodeId], checked}} |
 | `iptv.p.<pid>.alerts` | Alert[] (ruban actif tant que non résolu) |
 | `iptv.p.<pid>.alertsShown` | [alertKey] déjà montrées en pop-up |
-| `iptv.cache.catalog` | catalogue (non migré, reconstructible) |
-| `iptv.cache.epg` | EPG compact 24 h (reconstructible) |
-| `iptv.cache.series.<id>` | SeriesInfo (reconstructible) |
+
+Cache reconstructible (**IndexedDB** `iptv-cache`, magasin `kv`, hors localStorage pour ne pas saturer son quota de ~5 Mo) :
+
+| Clé | Contenu |
+|---|---|
+| `catalog` | catalogue de toutes les sources + date de rafraîchissement |
+| `epg` | EPG compact fenêtre -6 h / +30 h |
+| `series.<id>` | SeriesInfo |
+
+Dans localStorage, seul `shell.code.*` (code de l'app, géré par la coquille) n'est pas une donnée utilisateur.
 
 Règles :
-- `iptv.cache.*` peut être effacé à tout moment ; tout le reste est **donnée utilisateur** et ne doit jamais être supprimé sans migration.
+- Le cache IndexedDB (et d'anciennes clés `iptv.cache.*`) peut être effacé à tout moment ; tout le reste est **donnée utilisateur** et ne doit jamais être supprimé sans migration.
 - Toute modification de format : incrémenter `SCHEMA_VERSION` et ajouter `MIGRATIONS[n]` (fonction `n-1 → n`) dans store.js. Une sauvegarde `iptv.backup.v<n-1>` est écrite avant migration.
 
 ## 5. Flux de démarrage
