@@ -21,6 +21,7 @@
 /* ---------- Profils ---------- */
 .prof-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .prof-title { font-size: 72px; font-weight: 800; margin-bottom: 64px; }
+.prof-logo { position: absolute; top: 40px; left: 60px; width: 150px; height: 150px; border-radius: 28px; }
 .prof-grid { display: flex; flex-wrap: wrap; justify-content: center; max-width: 1700px; }
 .prof-tile { position: relative; width: 260px; margin: 0 22px 36px; text-align: center; border-radius: 28px; padding: 0 0 10px; }
 .prof-avatar { width: 220px; height: 220px; margin: 0 auto; border-radius: 32px; overflow: hidden; background: var(--card2); display: flex; align-items: center; justify-content: center; }

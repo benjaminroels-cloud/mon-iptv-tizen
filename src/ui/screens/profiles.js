@@ -19,7 +19,10 @@
       var list = IPTV.profiles.list();
       var last = IPTV.store.get('lastProfile');
       var tiles = el('div.prof-grid');
+      var logo = el('img.prof-logo', { src: IPTV.app.remoteBase() + 'logo.png', alt: '' });
+      logo.addEventListener('error', function () { logo.style.display = 'none'; });
       var root = el('div.prof-screen', {}, [
+        logo,
         el('h1.prof-title', { text: t('profiles.who') }),
         tiles
       ]);

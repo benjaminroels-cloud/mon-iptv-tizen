@@ -9,6 +9,13 @@ if (Test-Path $big) { Remove-Item $big }
   --window-size=1024,1024 --virtual-time-budget=4000 "--screenshot=$big" ("file:///" + ($src -replace '\\', '/')) 2>$null
 for ($i = 0; $i -lt 20 -and -not (Test-Path $big); $i++) { Start-Sleep -Milliseconds 500 }
 if (-not (Test-Path $big)) { throw "rendu Chrome absent" }
+# Téléviseur seul, fond transparent (menu de l'appli)
+$mark = "$env:TEMP\moniptv-mark.png"
+if (Test-Path $mark) { Remove-Item $mark }
+& "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 `
+  --default-background-color=00000000 --window-size=1024,1024 --virtual-time-budget=4000 "--screenshot=$mark" ("file:///" + ($src -replace '\\', '/') + "#mark") 2>$null
+for ($i = 0; $i -lt 20 -and -not (Test-Path $mark); $i++) { Start-Sleep -Milliseconds 500 }
+if (-not (Test-Path $mark)) { throw "rendu Chrome (mark) absent" }
 python -c @"
 from PIL import Image
 big = Image.open(r'$big').convert('RGB')
@@ -22,5 +29,6 @@ for y in range(360):
     for x in range(640): b.putpixel((x, y), c)
 b.paste(t, (140, 0))
 b.save(r'$root\shell\banner.png', optimize=True)
+Image.open(r'$mark').convert('RGBA').resize((192, 192), Image.LANCZOS).save(r'$root\docs\logo-mark.png', optimize=True)
 "@
-Write-Host "Logo régénéré : icon.png, logo.png, banner.png, docs\logo.png"
+Write-Host "Logo régénéré : icon.png, logo.png, banner.png, docs\logo.png, docs\logo-mark.png"

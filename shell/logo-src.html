@@ -60,6 +60,16 @@
   <path d="M 560 432 Q 596 384 632 432" fill="none" stroke="#F7C948" stroke-width="24" stroke-linecap="round"/>
   <path d="M 420 488 Q 512 572 604 488" fill="none" stroke="url(#smile)" stroke-width="26" stroke-linecap="round"/>
 
-  <text x="512" y="872" text-anchor="middle" font-size="128" fill="#FFFFFF" letter-spacing="2">MON IPTV</text>
+  <text id="name" x="512" y="872" text-anchor="middle" font-size="128" fill="#FFFFFF" letter-spacing="2">MON IPTV</text>
 </svg>
+<script>
+  // #mark : seulement le téléviseur, fond transparent (logo-mark.png pour le menu de l'appli)
+  if (location.hash === '#mark') {
+    document.documentElement.style.background = document.body.style.background = 'transparent';
+    document.querySelector('#logo > rect').remove();
+    document.getElementById('name').remove();
+    var s = document.getElementById('logo');
+    s.setAttribute('viewBox', '196 96 632 632');
+  }
+</script>
 </body></html>

@@ -705,7 +705,11 @@
       if (it.id === active) b.setAttribute('data-autofocus-menu', '');
       list.appendChild(b);
     });
-    var menu = el('nav.menu', {}, [el('div.menu-bg'), head, list]);
+    // Logo en haut du menu, sur chaque page (docs/logo-mark.png ; absent hors ligne : masqué)
+    var logoImg = el('img.menu-logo-img', { src: IPTV.app.remoteBase() + 'logo-mark.png', alt: '' });
+    var logo = el('div.menu-logo', {}, [logoImg, el('span.menu-label.menu-logo-txt', { text: t('app.name') })]);
+    logoImg.addEventListener('error', function () { logo.style.display = 'none'; });
+    var menu = el('nav.menu', {}, [el('div.menu-bg'), logo, head, list]);
 
     var seen = false;
     function onFocus(f) {

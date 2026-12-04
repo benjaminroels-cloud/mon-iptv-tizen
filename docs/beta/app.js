@@ -1,6 +1,6 @@
-/* IPTV 1.2.11-test.12042137 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.12-test.12042147 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.11-test.12042137";
+IPTV.VERSION = "1.2.12-test.12042147";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -3482,7 +3482,11 @@ IPTV.BETA = true;
       if (it.id === active) b.setAttribute('data-autofocus-menu', '');
       list.appendChild(b);
     });
-    var menu = el('nav.menu', {}, [el('div.menu-bg'), head, list]);
+    // Logo en haut du menu, sur chaque page (docs/logo-mark.png ; absent hors ligne : masqué)
+    var logoImg = el('img.menu-logo-img', { src: IPTV.app.remoteBase() + 'logo-mark.png', alt: '' });
+    var logo = el('div.menu-logo', {}, [logoImg, el('span.menu-label.menu-logo-txt', { text: t('app.name') })]);
+    logoImg.addEventListener('error', function () { logo.style.display = 'none'; });
+    var menu = el('nav.menu', {}, [el('div.menu-bg'), logo, head, list]);
 
     var seen = false;
     function onFocus(f) {
@@ -3796,7 +3800,10 @@ IPTV.BETA = true;
       var list = IPTV.profiles.list();
       var last = IPTV.store.get('lastProfile');
       var tiles = el('div.prof-grid');
+      var logo = el('img.prof-logo', { src: IPTV.app.remoteBase() + 'logo.png', alt: '' });
+      logo.addEventListener('error', function () { logo.style.display = 'none'; });
       var root = el('div.prof-screen', {}, [
+        logo,
         el('h1.prof-title', { text: t('profiles.who') }),
         tiles
       ]);
