@@ -1,6 +1,6 @@
-/* IPTV 1.2.6 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.7 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.6";
+IPTV.VERSION = "1.2.7";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -5363,7 +5363,8 @@ IPTV.VERSION = "1.2.6";
 
     render: function () {
       var st = { sec: 'version', kind: 'live', kidSel: null };
-      var secBox = el('div.st-secs');
+      // Colonne : depuis le panneau, haut/bas restent dans le panneau ; on revient aux rubriques par Gauche
+      var secBox = el('div.st-secs', { 'data-nav-column': '' });
       var panel = el('div.st-panel', { 'data-scroll-y': '' });
       var root = el('div.settings', {}, [
         el('h1.st-title', { text: t('settings.title') }),

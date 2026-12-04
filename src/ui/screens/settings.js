@@ -30,7 +30,8 @@
 
     render: function () {
       var st = { sec: 'version', kind: 'live', kidSel: null };
-      var secBox = el('div.st-secs');
+      // Colonne : depuis le panneau, haut/bas restent dans le panneau ; on revient aux rubriques par Gauche
+      var secBox = el('div.st-secs', { 'data-nav-column': '' });
       var panel = el('div.st-panel', { 'data-scroll-y': '' });
       var root = el('div.settings', {}, [
         el('h1.st-title', { text: t('settings.title') }),
