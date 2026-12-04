@@ -277,6 +277,8 @@
     'settings.checkAll': 'Tout cocher',
     'settings.uncheckAll': 'Tout décocher',
     'settings.checkWord': 'Cocher par mot…',
+    'settings.clearFilter': '✕ « {w} » : tout revoir',
+    'settings.filterNone': 'Aucune catégorie ne contient « {w} ».',
     'settings.hideSel': 'Masquer la sélection',
     'settings.showSel': 'Afficher la sélection',
     'settings.multiDone': 'Terminer',

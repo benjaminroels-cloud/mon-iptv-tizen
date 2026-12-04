@@ -1,6 +1,6 @@
-/* IPTV 1.2.9-test.12042126 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.9-test.12042130 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.9-test.12042126";
+IPTV.VERSION = "1.2.9-test.12042130";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -524,6 +524,8 @@ IPTV.BETA = true;
     'settings.checkAll': 'Tout cocher',
     'settings.uncheckAll': 'Tout décocher',
     'settings.checkWord': 'Cocher par mot…',
+    'settings.clearFilter': '✕ « {w} » : tout revoir',
+    'settings.filterNone': 'Aucune catégorie ne contient « {w} ».',
     'settings.hideSel': 'Masquer la sélection',
     'settings.showSel': 'Afficher la sélection',
     'settings.multiDone': 'Terminer',
@@ -5747,13 +5749,16 @@ IPTV.BETA = true;
         panel.appendChild(head(t('settings.categories')));
         var tabs = el('div.st-tabs');
         ['live', 'movie', 'series'].forEach(function (k) {
-          var b = btn(t(KIND_LABEL[k]), st.kind === k ? 'on' : '', function () { st.kind = k; st.checked = {}; rerender('kt' + k); }, 'kt' + k);
+          var b = btn(t(KIND_LABEL[k]), st.kind === k ? 'on' : '', function () { st.kind = k; st.checked = {}; st.filter = ''; rerender('kt' + k); }, 'kt' + k);
           tabs.appendChild(b);
         });
         panel.appendChild(tabs);
         var hid = ui.catHidden(st.kind);
-        var cats = ui.catOrdered(st.kind);
+        var all = ui.catOrdered(st.kind);
         if (!st.checked) st.checked = {};
+        // « Cocher par mot » filtre aussi la liste : seules les catégories trouvées restent affichées
+        var fw = st.multi && st.filter ? util.norm(st.filter) : '';
+        var cats = fw ? all.filter(function (c) { return util.norm(c.name).indexOf(fw) >= 0; }) : all;
         function checkedIds() {
           return cats.filter(function (c) { return st.checked[c.id]; }).map(function (c) { return c.id; });
         }
@@ -5775,21 +5780,25 @@ IPTV.BETA = true;
           }, 'bk-all'));
           bulk.appendChild(btn(t('settings.uncheckAll'), '', function () { st.checked = {}; rerender('bk-none'); }, 'bk-none'));
           bulk.appendChild(btn(t('settings.checkWord'), '', function () {
-            ui.keyboard('', { title: t('settings.checkWord') }).then(function (v) {
+            ui.keyboard(st.filter || '', { title: t('settings.checkWord') }).then(function (v) {
               var w = util.norm(v);
               if (v !== null && v !== undefined && w) {
-                cats.forEach(function (c) { if (util.norm(c.name).indexOf(w) >= 0) st.checked[c.id] = true; });
+                st.filter = String(v).trim();
+                all.forEach(function (c) { if (util.norm(c.name).indexOf(w) >= 0) st.checked[c.id] = true; });
               }
               rerender('bk-word');
             });
           }, 'bk-word'));
+          if (st.filter) {
+            bulk.appendChild(btn(t('settings.clearFilter', { w: st.filter }), 'on', function () { st.filter = ''; rerender('bk-word'); }, 'bk-filter'));
+          }
           bulk.appendChild(btn(t('settings.hideSel'), '', function () { bulkApply(true); }, 'bk-hide'));
           bulk.appendChild(btn(t('settings.showSel'), '', function () { bulkApply(false); }, 'bk-show'));
-          bulk.appendChild(btn(t('settings.multiDone'), 'primary', function () { st.multi = false; st.checked = {}; rerender('bk-multi'); }, 'bk-done'));
+          bulk.appendChild(btn(t('settings.multiDone'), 'primary', function () { st.multi = false; st.checked = {}; st.filter = ''; rerender('bk-multi'); }, 'bk-done'));
           bulk.appendChild(el('span.st-count', { text: t('settings.checkedCount', { n: checkedIds().length }) }));
         }
         panel.appendChild(bulk);
-        if (!cats.length) panel.appendChild(note(t('browse.empty')));
+        if (!cats.length) panel.appendChild(note(fw ? t('settings.filterNone', { w: st.filter }) : t('browse.empty')));
         cats.forEach(function (c) {
           var h = hid.indexOf(c.id) >= 0;
           var on = !!(st.multi && st.checked[c.id]);
