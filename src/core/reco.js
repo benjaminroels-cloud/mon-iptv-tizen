@@ -10,9 +10,19 @@
    */
   var DAY = 86400000;
 
+  // Traits mémorisés par objet du catalogue (vidés quand la playlist est rechargée) : util.norm est coûteux sur TV
+  var traitCache = null, traitSrc = null;
   function traits(it) {
+    if (!it) return [];
+    var src = IPTV.catalog.movies();
+    if (!traitCache || traitSrc !== src) { traitCache = new WeakMap(); traitSrc = src; }
+    var t = traitCache.get(it);
+    if (!t) { t = computeTraits(it); traitCache.set(it, t); }
+    return t;
+  }
+
+  function computeTraits(it) {
     var t = [];
-    if (!it) return t;
     (it.genres || []).forEach(function (g) { t.push('g:' + util.norm(g)); });
     if (it.categoryId) t.push('c:' + it.categoryId);
     (it.cast || []).slice(0, 5).forEach(function (a) { t.push('a:' + util.norm(a)); });
@@ -78,8 +88,8 @@
     return s;
   }
 
-  function score(it, t) {
-    var s = affinity(it, t);
+  function score(it, t, a) {
+    var s = a === undefined ? affinity(it, t) : a;
     if (it.rating) s += it.rating / 20;         // note /10 → +0..0.5
     if (it.added) s += Math.max(0, 0.3 - (Date.now() - it.added) / (90 * DAY) * 0.3);
     return s;
@@ -122,7 +132,7 @@
       .map(function (it) { return { it: it, a: affinity(it, t) }; });
     var maxA = cands.reduce(function (m, x) { return Math.max(m, x.a); }, 0);
     var scored = cands.filter(function (x) { return x.a > 0 && x.a >= maxA * 0.2; })
-      .map(function (x) { x.s = x.a * (1 + (score(x.it, t) - x.a)); return x; })
+      .map(function (x) { x.s = x.a * (1 + (score(x.it, t, x.a) - x.a)); return x; })
       .sort(function (a, b) { return b.s - a.s; })
       .map(function (x) { return x.it; });
     var out = diversify(scored, n);
@@ -150,8 +160,9 @@
       var src = recent[i], t = {};
       traits(src).forEach(function (k) { t[k] = 1; });
       var items = candidates.filter(function (it) { return !used[it.id] && it.id !== src.id; })
-        .map(function (it) { return { it: it, a: affinity(it, t), s: score(it, t) }; })
+        .map(function (it) { return { it: it, a: affinity(it, t) }; })
         .filter(function (x) { return x.a > 0.35; }) // au moins un trait en commun significatif
+        .map(function (x) { x.s = score(x.it, t, x.a); return x; })
         .sort(function (a, b) { return b.s - a.s; })
         .slice(0, 20).map(function (x) { return x.it; });
       if (items.length >= 3) {
@@ -161,6 +172,28 @@
     }
     return rows;
   };
+
+  // Résultats mémorisés tant que rien ne change (profil, historique, favoris, goûts, catégories, playlist) :
+  // l'accueil recalcule ses rangées à chaque retour, le calcul complet prend plusieurs secondes sur TV.
+  var memo = {};
+  function stateKey() {
+    var P = IPTV.profiles, s = IPTV.store.get('settings', {}) || {};
+    return [P.currentId(), IPTV.kids && IPTV.kids.active() ? 'k' : '',
+      IPTV.watch.history().map(function (e) { return e.itemId + ':' + (e.updated || 0) + (e.done ? 'd' : ''); }).join(','),
+      P.favs().join(','), P.likes ? P.likes().join(',') : '',
+      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null)].join('|');
+  }
+  function memoize(name, fn) {
+    return function (n) {
+      var key = stateKey() + '|' + n, m = memo[name];
+      if (m && m.key === key && m.movies === IPTV.catalog.movies() && m.series === IPTV.catalog.series()) return m.val.slice();
+      var val = fn(n);
+      memo[name] = { key: key, movies: IPTV.catalog.movies(), series: IPTV.catalog.series(), val: val };
+      return val.slice();
+    };
+  }
+  reco.recommended = memoize('recommended', reco.recommended);
+  reco.becauseYouWatched = memoize('because', reco.becauseYouWatched);
 
   reco.recentlyAdded = function (n) {
     return pool().filter(function (it) { return it.added; })
