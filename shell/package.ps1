@@ -24,6 +24,20 @@ Copy-Item "$root\shell\config.xml", "$root\shell\index.html", "$root\shell\icon.
 (Get-Content "$root\shell\loader.js" -Raw -Encoding UTF8).Replace("__REMOTE_BASE__", $RemoteBase) |
   Set-Content "$out\loader.js" -Encoding UTF8
 
+# Avatars personnels (shell\avatars-local\*.jpg|png, ignorés par git) : copiés dans le paquet + liste JS
+$local = "$root\shell\avatars-local"
+$entries = @()
+if (Test-Path $local) {
+  New-Item -ItemType Directory -Force "$out\avatars-local" | Out-Null
+  Get-ChildItem $local -File | Where-Object { $_.Extension -match '^\.(jpe?g|png|webp)$' } | Sort-Object Name | ForEach-Object {
+    $safe = ($_.BaseName -replace '[^A-Za-z0-9_-]', '-') + $_.Extension.ToLower()
+    Copy-Item $_.FullName "$out\avatars-local\$safe"
+    $entries += "{id:'l-" + ($_.BaseName -replace '[^A-Za-z0-9_-]', '-') + "',src:'avatars-local/$safe'}"
+  }
+}
+Set-Content "$out\avatars-local.js" -Encoding UTF8 -Value ("window.LOCAL_AVATARS=[" + ($entries -join ',') + "];")
+Write-Host ("Avatars personnels : " + $entries.Count)
+
 # 2. Package signé (pas de « tizen build-web » : il ne fait que recopier, et il plante sans le kit Eclipse complet)
 & $tizen package -t wgt -s $Profile -- $out
 if ($LASTEXITCODE) { throw "package a echoue (profil de certificat '$Profile' absent ?)" }

@@ -37,9 +37,13 @@
     var b = base();
     if (all && allBase === b) return all;
     allBase = b;
-    all = PHOTOS.map(function (id) {
+    // Avatars personnels empaquetés dans la coquille (chemins relatifs à l'index.html local de la TV)
+    var local = (window.LOCAL_AVATARS || []).map(function (a) {
+      return { id: a.id, svg: '<img class="avatar-img" src="' + a.src + '" alt="">' };
+    });
+    all = local.concat(PHOTOS.map(function (id) {
       return { id: id, svg: '<img class="avatar-img" src="' + b + 'avatars/' + id + '.jpg" alt="">' };
-    }).concat(AVATARS);
+    })).concat(AVATARS);
     return all;
   }
 

@@ -7,3 +7,4 @@ distributor.p12
 .buildResult/
 .sign/
 node_modules/
+shell/avatars-local/
