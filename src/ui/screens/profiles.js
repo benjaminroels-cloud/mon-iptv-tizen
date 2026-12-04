@@ -17,6 +17,7 @@
     render: function () {
       var manage = false;
       var list = IPTV.profiles.list();
+      var last = IPTV.store.get('lastProfile');
       var tiles = el('div.prof-grid');
       var root = el('div.prof-screen', {}, [
         el('h1.prof-title', { text: t('profiles.who') }),
@@ -46,7 +47,7 @@
           el('div.prof-name', { text: p.name }),
           p.type === 'kid' ? el('div.prof-kid', { text: t('profile.kid') }) : null
         ]);
-        if (tiles.children.length === 0) b.setAttribute('data-autofocus', ''); // premier profil, en haut à gauche
+        if (p.id === last) b.setAttribute('data-autofocus', '');
         b.addEventListener('click', function () {
           if (manage) {
             ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', { id: p.id }); });

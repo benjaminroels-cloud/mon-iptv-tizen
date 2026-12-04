@@ -1,6 +1,6 @@
-/* IPTV 1.2.10 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.11 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.10";
+IPTV.VERSION = "1.2.11";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3793,6 +3793,7 @@ IPTV.VERSION = "1.2.10";
     render: function () {
       var manage = false;
       var list = IPTV.profiles.list();
+      var last = IPTV.store.get('lastProfile');
       var tiles = el('div.prof-grid');
       var root = el('div.prof-screen', {}, [
         el('h1.prof-title', { text: t('profiles.who') }),
@@ -3822,7 +3823,7 @@ IPTV.VERSION = "1.2.10";
           el('div.prof-name', { text: p.name }),
           p.type === 'kid' ? el('div.prof-kid', { text: t('profile.kid') }) : null
         ]);
-        if (tiles.children.length === 0) b.setAttribute('data-autofocus', ''); // premier profil, en haut à gauche
+        if (p.id === last) b.setAttribute('data-autofocus', '');
         b.addEventListener('click', function () {
           if (manage) {
             ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', { id: p.id }); });
@@ -4282,6 +4283,9 @@ IPTV.VERSION = "1.2.10";
           rowsBox.appendChild(re);
         });
         empty.style.display = rows.length ? 'none' : '';
+        // À l'arrivée sur l'accueil : première affiche de la première rangée (pas le bouton en haut à droite)
+        var first = rowsBox.querySelector('[data-item-id]');
+        if (first) first.setAttribute('data-autofocus', '');
         root._sig = rowsSig(rows);
         return rows;
       }

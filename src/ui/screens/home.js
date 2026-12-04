@@ -148,6 +148,9 @@
           rowsBox.appendChild(re);
         });
         empty.style.display = rows.length ? 'none' : '';
+        // À l'arrivée sur l'accueil : première affiche de la première rangée (pas le bouton en haut à droite)
+        var first = rowsBox.querySelector('[data-item-id]');
+        if (first) first.setAttribute('data-autofocus', '');
         root._sig = rowsSig(rows);
         return rows;
       }
