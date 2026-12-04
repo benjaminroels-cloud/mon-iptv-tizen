@@ -1,4 +1,4 @@
-﻿# Mon IPTV — application Samsung (Tizen 7)
+# Mon IPTV — application Samsung (Tizen 7)
 
 Application IPTV pour la TV Samsung **QE75Q60C** (Tizen 7).
 
@@ -154,7 +154,7 @@ Pour fabriquer le paquet sans l'installer, retirer `-Install -Tv <IP_TV>`.
 
 ### Données des profils
 
-Les profils, favoris et progressions sont conservés tant que l'application n'est **pas désinstallée** : même identifiant d'application (`MonIPTV01.MonIPTV`) et même certificat. Si l'un des deux change, la TV peut effacer les données.
+Les profils, favoris et progressions sont conservés tant que l'application n'est **pas désinstallée** : même identifiant d'application (`MonIPTV001.MonIPTV`) et même certificat. Si l'un des deux change, la TV peut effacer les données.
 Dans ce cas, **faire une sauvegarde avant** (voir section 6).
 
 ### Préparer la TV (une seule fois)

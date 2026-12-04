@@ -24,12 +24,10 @@ Copy-Item "$root\shell\config.xml", "$root\shell\index.html", "$root\shell\icon.
 (Get-Content "$root\shell\loader.js" -Raw -Encoding UTF8).Replace("__REMOTE_BASE__", $RemoteBase) |
   Set-Content "$out\loader.js" -Encoding UTF8
 
-# 2. Build + package signé
-& $tizen build-web -- $out -out .buildResult
-if ($LASTEXITCODE) { throw "build-web a échoué" }
-& $tizen package -t wgt -s $Profile -- "$out\.buildResult"
-if ($LASTEXITCODE) { throw "package a échoué (profil de certificat '$Profile' absent ?)" }
-$wgt = Get-ChildItem "$out\.buildResult\*.wgt" | Select-Object -First 1
+# 2. Package signé (pas de « tizen build-web » : il ne fait que recopier, et il plante sans le kit Eclipse complet)
+& $tizen package -t wgt -s $Profile -- $out
+if ($LASTEXITCODE) { throw "package a echoue (profil de certificat '$Profile' absent ?)" }
+$wgt = Get-ChildItem "$out\*.wgt" | Select-Object -First 1
 Copy-Item $wgt.FullName "$root\build\MonIPTV.wgt" -Force
 Write-Host "Paquet : $root\build\MonIPTV.wgt"
 
@@ -40,5 +38,5 @@ if ($Install) {
   if (-not $serial) { throw "Aucune TV connectée (sdb devices)" }
   & $tizen install -s $serial -n "$root\build\MonIPTV.wgt"
   if ($LASTEXITCODE) { throw "install a échoué" }
-  & $tizen run -s $serial -p MonIPTV01.MonIPTV
+  & $tizen run -s $serial -p MonIPTV001.MonIPTV
 }
