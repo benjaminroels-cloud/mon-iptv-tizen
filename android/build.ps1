@@ -5,7 +5,7 @@ param(
   [switch]$Install,
   [switch]$Public,   # APK publié (docs/tv.apk, téléchargeable par l'appli Downloader) : sans les avatars personnels
 
-  [string]$Tv = "",
+  [string]$Tv = "192.168.86.32",   # Chromecast (réseau Google Wifi)
   [string]$Tools = "$env:USERPROFILE\android-tools"
 )
 $ErrorActionPreference = "Stop"
@@ -76,9 +76,18 @@ if ($Public) {
 }
 
 # 5. Installation sur le Chromecast (débogage USB activé ; accepter l'autorisation affichée sur la TV)
+# Le Chromecast est sur le Wi-Fi « Google Wifi », la Samsung sur « Orange-FEArP » : bascule le temps de l'installation
 if ($Install) {
-  if ($Tv) { & $adb connect "${Tv}:5555" }
-  & $adb install -r "$root\build\MonIPTV.apk"
-  if ($LASTEXITCODE) { throw "adb install a échoué (autorisation refusée sur la TV ?)" }
-  & $adb shell am start -n com.moniptv.tv/.MainActivity
+  netsh wlan connect name="Google Wifi" | Out-Null
+  try {
+    for ($i = 0; $i -lt 30 -and -not (Test-Connection $Tv -Count 1 -Quiet -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+    & $adb connect "${Tv}:5555"
+    & $adb -s "${Tv}:5555" wait-for-device
+    & $adb -s "${Tv}:5555" install -r "$root\build\MonIPTV.apk"
+    if ($LASTEXITCODE) { throw "adb install a échoué (autorisation refusée sur la TV ?)" }
+    & $adb -s "${Tv}:5555" shell am start -n com.moniptv.tv/.MainActivity
+    & $adb disconnect "${Tv}:5555" | Out-Null
+  } finally {
+    netsh wlan connect name="Orange-FEArP" | Out-Null
+  }
 }

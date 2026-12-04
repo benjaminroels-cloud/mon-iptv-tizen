@@ -560,6 +560,12 @@ body.playing .toasts { visibility: visible; }
 .osd-num:empty { display: none; }
 .osd-logo { width: 84px; height: 84px; margin-right: 22px; object-fit: contain; background: #ECEFF8; border-radius: 12px; padding: 6px; }
 .osd-title { flex: 1 1 auto; min-width: 0; font-size: 46px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-qualities { display: flex; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
+.osd-qualities .osd-label { margin-right: 18px; }
+.osd-q { flex: 0 0 auto; margin: 4px 14px 4px 0; padding: 6px 22px; border: 3px solid rgba(255, 255, 255, .35); border-radius: 12px; font-size: 26px; font-weight: 700; color: #C9CEDF; }
+.osd-q.cur { border-color: #fff; color: #fff; }
+.osd-q.sel { background: var(--grad); border-color: #fff; color: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .6); }
+.osd-qhint { margin-left: 8px; font-size: 22px; color: var(--text2); }
 .osd-clock { margin-left: 24px; font-size: 40px; font-weight: 700; color: #D5DAF0; }
 .osd-prog { display: flex; align-items: baseline; font-size: 30px; margin-top: 6px; }
 .osd-label { margin-right: 18px; padding: 0 14px; border-radius: 8px; background: rgba(255, 255, 255, .18); font-size: 26px; font-weight: 700; }
