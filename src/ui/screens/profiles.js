@@ -127,7 +127,7 @@
       var pinClear = ui.button(t('profile.pinRemove'), { class: 'btn pe-small' }, function () { st.pin = null; paint(); nav.focus(pinRow); });
       var nav = IPTV.nav;
 
-      var grid = el('div.pe-avatars');
+      var grid = el('div.pe-avatars', { 'data-scroll-y': '' });
       IPTV.avatars.list().forEach(function (a) {
         var b = el('button.pe-av', { 'data-focus': '', type: 'button', html: a.svg });
         b._id = a.id;

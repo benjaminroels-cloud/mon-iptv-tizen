@@ -1,6 +1,6 @@
-/* IPTV 1.2.0 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.1 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.0";
+IPTV.VERSION = "1.2.1";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3611,7 +3611,7 @@ IPTV.VERSION = "1.2.0";
       var pinClear = ui.button(t('profile.pinRemove'), { class: 'btn pe-small' }, function () { st.pin = null; paint(); nav.focus(pinRow); });
       var nav = IPTV.nav;
 
-      var grid = el('div.pe-avatars');
+      var grid = el('div.pe-avatars', { 'data-scroll-y': '' });
       IPTV.avatars.list().forEach(function (a) {
         var b = el('button.pe-av', { 'data-focus': '', type: 'button', html: a.svg });
         b._id = a.id;
