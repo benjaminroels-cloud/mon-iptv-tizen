@@ -1,6 +1,6 @@
-/* IPTV 1.1.2 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.0 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.1.2";
+IPTV.VERSION = "1.2.0";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -412,6 +412,18 @@ IPTV.VERSION = "1.1.2";
     'likes.save': 'Enregistrer',
     'likes.none': 'Aucun style choisi',
     'home.refresh': 'Mettre à jour la playlist',
+    'settings.tmdb': 'Affiches manquantes (TMDB)',
+    'settings.tmdbHint': 'Facultatif : collez une clé API gratuite de themoviedb.org (Compte → Paramètres → API) pour compléter les affiches manquantes.',
+    'settings.tmdbKey': 'Clé API TMDB',
+    'settings.tmdbSet': 'Clé enregistrée',
+    'settings.tmdbNone': 'Aucune clé',
+    'settings.tmdbSaved': 'Clé TMDB enregistrée : les affiches manquantes vont être recherchées',
+    'settings.tmdbRemove': 'Supprimer la clé',
+    'btn.trailer': 'Bande-annonce',
+    'trailer.none': 'Aucune bande-annonce disponible pour ce titre',
+    'trailer.loading': 'Chargement de la bande-annonce…',
+    'trailer.close': 'Retour : fermer la bande-annonce',
+    'detail.noPlot': 'Résumé non disponible',
     'hint.fav': 'Favori',
     'hint.seen': 'Vu / non vu',
     'hint.cats': 'Catégories',
@@ -962,6 +974,16 @@ IPTV.VERSION = "1.1.2";
     });
   };
 
+  // youtube_trailer : identifiant seul ou URL complète selon les serveurs → identifiant YouTube
+  function ytId(v) {
+    var s = String(v || '').trim();
+    if (!s) return undefined;
+    var m = s.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+    if (m) return m[1];
+    return /^[\w-]{11}$/.test(s) ? s : undefined;
+  }
+  xtream._ytId = ytId;
+
   xtream.vodInfo = function (src, item) {
     return api(src, 'get_vod_info', { vod_id: item.streamId }).then(function (r) {
       var i = (r && r.info) || {};
@@ -969,7 +991,9 @@ IPTV.VERSION = "1.1.2";
         plot: i.plot || i.description, genres: splitList(i.genre), cast: splitList(i.cast || i.actors).slice(0, 8),
         director: i.director || undefined, rating: rating(i.rating), year: parseInt(String(i.releasedate || i.release_date || '').slice(0, 4), 10) || undefined,
         duration: parseInt(i.duration_secs, 10) || undefined, backdrop: (i.backdrop_path && i.backdrop_path[0]) || undefined,
-        logo: item.logo || i.movie_image
+        logo: item.logo || i.movie_image || i.cover_big,
+        poster: i.movie_image || i.cover_big || undefined, // affiche de la fiche (secours si la liste n'en a pas)
+        trailer: ytId(i.youtube_trailer)
       };
     });
   };
@@ -993,7 +1017,8 @@ IPTV.VERSION = "1.1.2";
       return {
         seriesId: series.id, seasons: seasons,
         meta: { plot: info.plot, genres: splitList(info.genre), cast: splitList(info.cast).slice(0, 8), director: info.director || undefined,
-          rating: rating(info.rating), backdrop: (info.backdrop_path && info.backdrop_path[0]) || undefined }
+          rating: rating(info.rating), backdrop: (info.backdrop_path && info.backdrop_path[0]) || undefined,
+          poster: info.cover || info.cover_big || undefined, trailer: ytId(info.youtube_trailer) }
       };
     });
   };
@@ -1331,6 +1356,213 @@ IPTV.VERSION = "1.1.2";
   epg._set = function (p) { progs = p; };
 
   IPTV.epg = epg;
+})(window.IPTV);
+
+
+/* ---- data/artwork.js ---- */
+(function (IPTV) {
+  'use strict';
+  var util = IPTV.util;
+
+  /*
+   * Affiches de secours pour les films/séries sans image (ou avec une image cassée).
+   * 1. Xtream : affiche de la fiche détaillée (get_vod_info / get_series_info).
+   * 2. TMDB (si une clé est saisie dans Paramètres, settings.tmdbKey) : recherche titre + année.
+   * Résultats mémorisés dans IndexedDB (clé « artwork ») : {itemId: {u: url|'', t: date}}.
+   * Un échec est retenté après 7 jours.
+   */
+  var RETRY_MS = 7 * 86400000;
+  var TMDB_IMG = 'https://image.tmdb.org/t/p/w342';
+  var map = null, loading = null, queue = [], active = 0, pending = {};
+
+  function settings() { return IPTV.store.get('settings', {}) || {}; }
+
+  function load() {
+    if (map) return Promise.resolve(map);
+    if (!loading) {
+      loading = IPTV.catalog.idb.get('artwork').then(function (m) { map = m || {}; return map; }, function () { map = {}; return map; });
+    }
+    return loading;
+  }
+  var save = util.debounce(function () { if (map) IPTV.catalog.idb.set('artwork', map); }, 2000);
+
+  // « FR | Le Titre (2019) 4K MULTI » → {title: 'Le Titre', year: 2019}
+  function clean(name) {
+    var s = String(name || ''), year;
+    var ym = s.match(/[([]\s*((?:19|20)\d{2})\s*[)\]]/) || s.match(/\s-\s*((?:19|20)\d{2})\s*$/);
+    if (ym) year = +ym[1];
+    s = s.replace(/^\s*[|[(]?\s*[A-Z]{2,3}\s*[|\])]\s*[-:]?\s*/, '')      // FR | , [FR] , |FR|
+      .replace(/^\s*[A-Z]{2,3}\s*[-:]\s+/, '')                            // FR - , VF :
+      .replace(/[([]\s*(?:19|20)\d{2}\s*[)\]]/g, '')
+      .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H265|MULTI|VOSTFR|VF|VFF|VO|FRENCH|TRUEFRENCH|1080p|720p|2160p)\b/gi, '')
+      .replace(/\s-\s*(?:19|20)\d{2}\s*$/, '')
+      .replace(/[|_]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    return { title: s, year: year };
+  }
+
+  function getJSON(url, bearer) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.timeout = 15000;
+      if (bearer) x.setRequestHeader('Authorization', 'Bearer ' + bearer);
+      x.onload = function () {
+        if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(e); } } else reject(new Error('HTTP ' + x.status));
+      };
+      x.onerror = x.ontimeout = function () { reject(new Error('Réseau')); };
+      x.send();
+    });
+  }
+
+  // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
+  function tmdbGet(path, query) {
+    var key = (settings().tmdbKey || '').trim();
+    if (!key) return Promise.reject(new Error('pas de clé'));
+    var v4 = key.length > 40;
+    return getJSON('https://api.themoviedb.org/3/' + path + '?' + query + (v4 ? '' : '&api_key=' + encodeURIComponent(key)), v4 ? key : null);
+  }
+
+  // Recherche titre (+ année) → meilleur résultat TMDB (avec affiche de préférence)
+  function tmdbSearch(item) {
+    if (!(settings().tmdbKey || '').trim()) return Promise.resolve(null);
+    var c = clean(item.name);
+    if (!c.title) return Promise.resolve(null);
+    var tv = item.kind === 'series', year = item.year || c.year;
+    var q = 'query=' + encodeURIComponent(c.title) + '&language=fr-FR&include_adult=false' +
+      (year ? (tv ? '&first_air_date_year=' : '&year=') + year : '');
+    return tmdbGet('search/' + (tv ? 'tv' : 'movie'), q).then(function (r) {
+      var res = r.results || [];
+      return res.filter(function (x) { return x.poster_path; })[0] || res[0] || null;
+    });
+  }
+
+  function tmdb(item) {
+    return tmdbSearch(item).then(function (hit) { return hit && hit.poster_path ? TMDB_IMG + hit.poster_path : null; });
+  }
+
+  // Résumé français + bande-annonce YouTube (fr, sinon en) depuis TMDB
+  function tmdbDetails(item) {
+    return tmdbSearch(item).then(function (hit) {
+      if (!hit) return null;
+      var tv = item.kind === 'series';
+      return tmdbGet((tv ? 'tv/' : 'movie/') + hit.id, 'language=fr-FR&append_to_response=videos&include_video_language=fr,en,null')
+        .then(function (d) {
+          var vids = ((d.videos && d.videos.results) || []).filter(function (v) { return v.site === 'YouTube' && /Trailer|Teaser/.test(v.type); });
+          vids.sort(function (a, b) {
+            return (b.iso_639_1 === 'fr') - (a.iso_639_1 === 'fr') || (b.type === 'Trailer') - (a.type === 'Trailer');
+          });
+          return { plot: d.overview || hit.overview || '', trailer: vids.length ? vids[0].key : '' };
+        });
+    });
+  }
+
+  function xtream(item, bad) {
+    var C = IPTV.catalog, src = C.sources().filter(function (s) { return s.id === item.sourceId; })[0];
+    if (!src || src.type !== 'xtream' || !item.streamId) return Promise.resolve(null);
+    var p = item.kind === 'series' ? C.seriesInfo(item.id).then(function () { return C.byId(item.id); }) : C.vodInfo(item.id);
+    return p.then(function (it) {
+      var u = it && it.poster;
+      return u && u !== bad ? u : null;
+    }, function () { return null; });
+  }
+
+  function find(item, bad) {
+    return xtream(item, bad).then(function (u) { return u || tmdb(item); }).catch(function () { return null; });
+  }
+
+  function pump() {
+    while (active < 2 && queue.length) {
+      var job = queue.shift();
+      active++;
+      (function (job) {
+        find(job.item, job.bad).then(function (u) {
+          var e = map[job.item.id] || (map[job.item.id] = {});
+          e.u = u || ''; e.t = Date.now();
+          save();
+          job.done.forEach(function (fn) { fn(u || null); });
+        }).then(function () {
+          delete pending[job.item.id];
+          active--;
+          pump();
+        });
+      })(job);
+    }
+  }
+
+  var artwork = { _clean: clean };
+
+  // URL déjà trouvée (synchrone) ; null si rien de connu
+  artwork.cached = function (item) {
+    var e = map && item && map[item.id];
+    return e && e.u ? e.u : null;
+  };
+
+  /**
+   * Cherche une affiche pour item (films/séries). bad = URL qui a échoué (à ne pas reproposer).
+   * cb(url|null) est appelé une fois.
+   */
+  artwork.request = function (item, cb, bad) {
+    cb = cb || function () {};
+    if (!item || (item.kind !== 'movie' && item.kind !== 'series')) { cb(null); return; }
+    load().then(function () {
+      var e = map[item.id];
+      if (e && e.u && e.u !== bad) { cb(e.u); return; }
+      if (e && e.u === '' && Date.now() - e.t < RETRY_MS) { cb(null); return; }
+      if (pending[item.id]) { pending[item.id].done.push(cb); return; }
+      var job = { item: item, bad: bad, done: [cb] };
+      pending[item.id] = job;
+      queue.push(job);
+      pump();
+    });
+  };
+
+  /**
+   * Résumé et bande-annonce d'un film/série : serveur Xtream d'abord, TMDB en complément (si clé).
+   * Résout {plot, trailer} (trailer = identifiant YouTube, '' si aucun). Complète aussi item.plot / item.trailer.
+   */
+  artwork.details = function (item) {
+    if (!item || (item.kind !== 'movie' && item.kind !== 'series')) return Promise.resolve({ plot: '', trailer: '' });
+    var C = IPTV.catalog;
+    var base = item.kind === 'series'
+      ? C.seriesInfo(item.id).then(function () { return C.byId(item.id) || item; }, function () { return item; })
+      : C.vodInfo(item.id).catch(function () { return item; });
+    return Promise.all([base, load()]).then(function (r) {
+      var it = r[0] || item;
+      var res = { plot: it.plot || '', trailer: it.trailer || '' };
+      if (res.plot && res.trailer) return res;
+      var e = map[item.id] || {};
+      if (e.d && Date.now() - e.d.t < RETRY_MS) {
+        return { plot: res.plot || e.d.p || '', trailer: res.trailer || e.d.v || '' };
+      }
+      return tmdbDetails(it).then(function (d) {
+        d = d || { plot: '', trailer: '' };
+        map[item.id] = e;
+        e.d = { p: d.plot, v: d.trailer, t: Date.now() };
+        save();
+        return { plot: res.plot || d.plot, trailer: res.trailer || d.trailer };
+      }, function () { return res; });
+    }).then(function (res) {
+      if (res.plot && !item.plot) item.plot = res.plot;
+      if (res.trailer && !item.trailer) item.trailer = res.trailer;
+      return res;
+    });
+  };
+
+  // Après saisie d'une clé TMDB : on retente les échecs (affiches et fiches)
+  artwork.forgetFailures = function () {
+    return load().then(function () {
+      Object.keys(map).forEach(function (k) {
+        var e = map[k];
+        if (e.d && !e.d.p && !e.d.v) delete e.d;
+        if (e.u === '') { delete e.u; delete e.t; }
+        if (!e.u && !e.d) delete map[k];
+      });
+      save();
+    });
+  };
+
+  artwork.init = load;
+  IPTV.artwork = artwork;
 })(window.IPTV);
 
 
@@ -1910,18 +2142,24 @@ IPTV.VERSION = "1.1.2";
     n = n || 20;
     var seen = seenSet(), t = taste();
     if (!Object.keys(t).length) return fallback(n, seen);
-    var scored = pool().filter(function (it) { return !seen[it.id]; })
-      .map(function (it) { return { it: it, s: score(it, t) }; })
-      .filter(function (x) { return x.s > 0; })
+    // Seuls les titres nettement liés aux goûts sont « recommandés » : un lien faible (même décennie…) ne suffit pas.
+    // Note et nouveauté multiplient l'affinité : elles départagent sans pouvoir faire passer un titre hors goûts.
+    var cands = pool().filter(function (it) { return !seen[it.id]; })
+      .map(function (it) { return { it: it, a: affinity(it, t) }; });
+    var maxA = cands.reduce(function (m, x) { return Math.max(m, x.a); }, 0);
+    var scored = cands.filter(function (x) { return x.a > 0 && x.a >= maxA * 0.2; })
+      .map(function (x) { x.s = x.a * (1 + (score(x.it, t) - x.a)); return x; })
       .sort(function (a, b) { return b.s - a.s; })
       .map(function (x) { return x.it; });
-    // Complément (mieux notés / récents) ajouté AVANT la diversification pour respecter la règle au raccord
+    var out = diversify(scored, n);
+    if (out.length >= n) return out;
+    // Complément (mieux notés / récents) seulement s'il manque des titres
     var have = {};
-    scored.forEach(function (it) { have[it.id] = true; });
+    out.forEach(function (it) { have[it.id] = true; });
     Object.keys(seen).forEach(function (k) { have[k] = true; });
     var extra = pool().filter(function (it) { return !have[it.id]; })
       .sort(function (a, b) { return (b.rating || 0) - (a.rating || 0) || (b.added || 0) - (a.added || 0); });
-    return diversify(scored.concat(extra), n);
+    return diversify(out.concat(extra), n);
   };
 
   // 2 ou 3 rangées « Parce que vous avez regardé X » basées sur les derniers contenus
@@ -2767,20 +3005,48 @@ IPTV.VERSION = "1.1.2";
     }
   }
 
+  // Demande une affiche de secours ; remplace la carte `fb` si elle est encore dans le DOM.
+  function requestArt(box, item, fb, badUrl) {
+    IPTV.artwork.request(item, function (u) {
+      if (u && fb.parentNode === box) setPosterImage(box, item, u, true, fb);
+    }, badUrl || undefined);
+  }
+
+  // Affiche une image dans `box`. isRetry = l'URL vient d'artwork : en cas d'échec, simple carte de secours.
+  // `old` = élément à remplacer (sinon ajout).
+  function setPosterImage(box, item, url, isRetry, old) {
+    var img = el('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' });
+    if (old) {
+      img.style.opacity = '0';
+      img.style.transition = 'opacity .3s';
+      img.addEventListener('load', function () { img.style.opacity = '1'; });
+    }
+    img.addEventListener('error', function () {
+      if (img.parentNode !== box) return;
+      var fb = fallbackCard(item);
+      box.replaceChild(fb, img);
+      if (!isRetry && (item.kind === 'movie' || item.kind === 'series') && IPTV.artwork) requestArt(box, item, fb, url);
+    });
+    if (old && old.parentNode === box) box.replaceChild(img, old); else box.appendChild(img);
+  }
+
   ui.poster = function (item, opts) {
     opts = opts || {};
     var size = opts.size || 'poster';
     var name = item.name || item.title || '';
     var card = el('div.poster.poster-' + size, { 'data-focus': '', 'data-item-id': item.id });
     var box = el('div.poster-img');
+    var canArt = (item.kind === 'movie' || item.kind === 'series') && IPTV.artwork;
     if (item.logo) {
-      var img = el('img', { src: item.logo, alt: '', loading: 'lazy', decoding: 'async' });
-      img.addEventListener('error', function () {
-        if (img.parentNode) box.replaceChild(fallbackCard(item), img);
-      });
-      box.appendChild(img);
+      setPosterImage(box, item, item.logo, false);
     } else {
-      box.appendChild(fallbackCard(item));
+      var cu = canArt ? IPTV.artwork.cached(item) : null;
+      if (cu) setPosterImage(box, item, cu, true);
+      else {
+        var fb = fallbackCard(item);
+        box.appendChild(fb);
+        if (canArt) requestArt(box, item, fb, null);
+      }
     }
     card.appendChild(box);
     card.appendChild(el('div.poster-title', { text: name }));
@@ -2954,6 +3220,69 @@ IPTV.VERSION = "1.1.2";
       onKey: function () { return true; },
       onBack: function () { return true; }
     });
+  };
+
+  // =====================================================================
+  // Bande-annonce YouTube plein écran
+  // =====================================================================
+  ui.playTrailer = function (id) {
+    id = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!id) { ui.toast(IPTV.i18n.t('trailer.none')); return null; }
+    var wait = el('div.trailer-wait', { text: IPTV.i18n.t('trailer.loading') });
+    var hint = el('div.trailer-hint', { text: IPTV.i18n.t('trailer.close') });
+    var frame = el('iframe', {
+      src: 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=1',
+      width: '1920', height: '1080', frameborder: '0', tabindex: '-1', allowfullscreen: '', allow: 'autoplay; encrypted-media; fullscreen'
+    });
+    var layerEl = el('div.trailer-layer', { tabindex: '-1' }, [wait, frame, hint]);
+    host().appendChild(layerEl);
+    var closed = false, loadTimer = null, hintTimer = null, guardTimer = null;
+    function grab() {
+      if (closed) return;
+      try {
+        var a = document.activeElement;
+        if (a && a !== layerEl && (a === frame || !layerEl.contains(a) || a.tagName === 'IFRAME')) {
+          if (a.blur) a.blur();
+          layerEl.focus({ preventScroll: true });
+        } else if (!a || a === document.body) layerEl.focus({ preventScroll: true });
+      } catch (e) { /* ignore */ }
+    }
+    function onWinBlur() {
+      setTimeout(function () {
+        if (closed) return;
+        try { window.focus(); layerEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      }, 0);
+    }
+    window.addEventListener('blur', onWinBlur);
+    guardTimer = setInterval(grab, 500);
+    var layer = { root: layerEl, focusFirst: false, onKey: null };
+    function close() {
+      if (closed) return;
+      closed = true;
+      clearTimeout(loadTimer);
+      clearTimeout(hintTimer);
+      clearInterval(guardTimer);
+      window.removeEventListener('blur', onWinBlur);
+      try { frame.src = 'about:blank'; } catch (e) { /* ignore */ }
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+      nav.remove(layer);
+      if (layerEl.parentNode) layerEl.parentNode.removeChild(layerEl);
+    }
+    layer.onKey = function (code) {
+      if (code === nav.KEYS.BACK) close();
+      return true;
+    };
+    layer.onBack = function () { close(); return true; };
+    frame.addEventListener('load', function () { clearTimeout(loadTimer); wait.style.display = 'none'; });
+    loadTimer = setTimeout(function () {
+      if (closed) return;
+      ui.toast(IPTV.i18n.t('trailer.none'));
+      close();
+    }, 15000);
+    hintTimer = setTimeout(function () { hint.style.opacity = '0'; }, 4000);
+    nav.push(layer);
+    try { layerEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    return { close: close };
   };
 
   // Le lecteur (AVPlay) est un plan sous la page : html/body/#app doivent être transparents pendant la lecture.
@@ -4107,11 +4436,62 @@ IPTV.VERSION = "1.1.2";
         isSeries ? eps : null
       ]);
 
+      var artUrl = null, artAsked = false, logoProbed = false, logoBad = false;
+      function askArt(bad) {
+        if (artAsked || !IPTV.artwork || (item.kind !== 'movie' && item.kind !== 'series')) return;
+        artAsked = true;
+        IPTV.artwork.request(item, function (u) {
+          if (!u) return;
+          artUrl = u;
+          poster.style.backgroundImage = urlCss(u);
+          poster.textContent = '';
+        }, bad || undefined);
+      }
+
+      var plotNone = false, btnTrailer = null;
+      function paintPlot() {
+        plot.textContent = item.plot || (plotNone ? t('detail.noPlot') : '');
+        plot.classList.toggle('empty', !item.plot && plotNone);
+      }
+
+      function loadDetails() {
+        if (!IPTV.artwork || !IPTV.artwork.details) return;
+        IPTV.artwork.details(item).then(function (res) {
+          if (!root.isConnected) return;
+          res = res || {};
+          if (res.plot && !item.plot) item.plot = res.plot;
+          plotNone = true;
+          paintPlot();
+          if (res.trailer && !btnTrailer) {
+            btnTrailer = ui.button('▶ ' + t('btn.trailer'), { class: 'btn' }, function () { ui.playTrailer(res.trailer); });
+            actions.insertBefore(btnTrailer, btnFav);
+          }
+        }, function () {
+          if (!root.isConnected) return;
+          plotNone = true;
+          paintPlot();
+        });
+      }
+
       function fillInfo() {
         var img = item.backdrop || item.cover || item.logo;
         bg.style.backgroundImage = img ? urlCss(img) : 'none';
-        poster.style.backgroundImage = item.logo ? urlCss(item.logo) : 'none';
-        poster.textContent = item.logo ? '' : item.name;
+        var pu = (logoBad ? null : item.logo) || artUrl;
+        if (!pu && !artAsked && IPTV.artwork) pu = artUrl = IPTV.artwork.cached(item);
+        poster.style.backgroundImage = pu ? urlCss(pu) : 'none';
+        poster.textContent = pu ? '' : item.name;
+        if (!pu) askArt(null);
+        else if (item.logo && !logoProbed) {
+          logoProbed = true;
+          var probe = new Image();
+          probe.onerror = function () {
+            logoBad = true;
+            poster.style.backgroundImage = 'none';
+            poster.textContent = item.name;
+            askArt(item.logo);
+          };
+          probe.src = item.logo;
+        }
         title.textContent = item.name || '';
         var m = [];
         if (item.year) m.push(item.year);
@@ -4119,7 +4499,7 @@ IPTV.VERSION = "1.1.2";
         if (item.dur) m.push(Math.round(item.dur / 60) + ' min');
         if (item.genres && item.genres.length) m.push(item.genres.slice(0, 4).join(', '));
         meta.textContent = m.join('  ·  ');
-        plot.textContent = item.plot || '';
+        paintPlot();
         credits.textContent = '';
         if (item.director) credits.appendChild(el('div', { text: t('detail.director') + ' : ' + item.director }));
         if (item.cast && item.cast.length) credits.appendChild(el('div', { text: t('detail.cast') + ' : ' + item.cast.slice(0, 6).join(', ') }));
@@ -4268,6 +4648,7 @@ IPTV.VERSION = "1.1.2";
       // ---------- chargement ----------
       fillInfo();
       paintButtons();
+      loadDetails();
       if (isSeries) {
         ui.seriesInfo(item.id).then(function (inf) {
           if (!root.isConnected) return;
@@ -4846,6 +5227,7 @@ IPTV.VERSION = "1.1.2";
   var SECTIONS = [
     { id: 'version', label: 'settings.update' },
     { id: 'sources', label: 'settings.sources' },
+    { id: 'tmdb', label: 'settings.tmdb' },
     { id: 'categories', label: 'settings.categories' },
     { id: 'likes', label: 'likes.title' },
     { id: 'kids', label: 'settings.kids' },
@@ -4962,6 +5344,33 @@ IPTV.VERSION = "1.1.2";
         panel.appendChild(btn(t('source.add'), 'primary', function () {
           ui.show('sourceEdit', { onDone: function () { ui.back(); } });
         }, 'add'));
+      };
+
+      R.tmdb = function () {
+        panel.appendChild(head(t('settings.tmdb')));
+        panel.appendChild(note(t('settings.tmdbHint')));
+        var s = IPTV.store.get('settings') || {};
+        var key = String(s.tmdbKey || '');
+        panel.appendChild(el('p.st-big', { text: key ? t('settings.tmdbSet') + ' ••••' + key.slice(-4) : t('settings.tmdbNone') }));
+        panel.appendChild(btn(t('settings.tmdbKey'), 'primary', function () {
+          ui.keyboard(key, { title: t('settings.tmdbKey') }).then(function (v) {
+            if (v === null || v === undefined || !String(v).trim()) return;
+            var s2 = IPTV.store.get('settings') || {};
+            s2.tmdbKey = String(v).trim();
+            IPTV.store.set('settings', s2);
+            if (IPTV.artwork && IPTV.artwork.forgetFailures) IPTV.artwork.forgetFailures();
+            ui.toast(t('settings.tmdbSaved'));
+            rerender('tmdbkey');
+          });
+        }, 'tmdbkey'));
+        if (key) {
+          panel.appendChild(btn(t('settings.tmdbRemove'), 'danger', function () {
+            var s3 = IPTV.store.get('settings') || {};
+            delete s3.tmdbKey;
+            IPTV.store.set('settings', s3);
+            rerender('tmdbkey');
+          }, 'tmdbrm'));
+        }
       };
 
       function catAction(kind, c) {
@@ -5781,6 +6190,7 @@ IPTV.VERSION = "1.1.2";
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
+    IPTV.artwork.init(); // affiches de secours mémorisées (IndexedDB)
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);

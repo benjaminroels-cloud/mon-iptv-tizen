@@ -44,6 +44,7 @@
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
+    IPTV.artwork.init(); // affiches de secours mémorisées (IndexedDB)
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);

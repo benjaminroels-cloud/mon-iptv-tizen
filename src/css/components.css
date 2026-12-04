@@ -179,3 +179,8 @@ body.kid .poster-img { border: 4px solid rgba(255, 214, 0, .55); }
 
 /* ---------- Avatars illustrés ---------- */
 .avatar-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; border-radius: inherit; }
+
+.trailer-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 250; background: #000; }
+.trailer-layer iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; background: #000; }
+.trailer-wait { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 32px; color: #9AA3C7; }
+.trailer-hint { position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font-size: 28px; color: #fff; text-shadow: 0 2px 8px #000; transition: opacity .6s; pointer-events: none; z-index: 2; }

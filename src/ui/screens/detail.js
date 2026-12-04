@@ -39,11 +39,62 @@
         isSeries ? eps : null
       ]);
 
+      var artUrl = null, artAsked = false, logoProbed = false, logoBad = false;
+      function askArt(bad) {
+        if (artAsked || !IPTV.artwork || (item.kind !== 'movie' && item.kind !== 'series')) return;
+        artAsked = true;
+        IPTV.artwork.request(item, function (u) {
+          if (!u) return;
+          artUrl = u;
+          poster.style.backgroundImage = urlCss(u);
+          poster.textContent = '';
+        }, bad || undefined);
+      }
+
+      var plotNone = false, btnTrailer = null;
+      function paintPlot() {
+        plot.textContent = item.plot || (plotNone ? t('detail.noPlot') : '');
+        plot.classList.toggle('empty', !item.plot && plotNone);
+      }
+
+      function loadDetails() {
+        if (!IPTV.artwork || !IPTV.artwork.details) return;
+        IPTV.artwork.details(item).then(function (res) {
+          if (!root.isConnected) return;
+          res = res || {};
+          if (res.plot && !item.plot) item.plot = res.plot;
+          plotNone = true;
+          paintPlot();
+          if (res.trailer && !btnTrailer) {
+            btnTrailer = ui.button('▶ ' + t('btn.trailer'), { class: 'btn' }, function () { ui.playTrailer(res.trailer); });
+            actions.insertBefore(btnTrailer, btnFav);
+          }
+        }, function () {
+          if (!root.isConnected) return;
+          plotNone = true;
+          paintPlot();
+        });
+      }
+
       function fillInfo() {
         var img = item.backdrop || item.cover || item.logo;
         bg.style.backgroundImage = img ? urlCss(img) : 'none';
-        poster.style.backgroundImage = item.logo ? urlCss(item.logo) : 'none';
-        poster.textContent = item.logo ? '' : item.name;
+        var pu = (logoBad ? null : item.logo) || artUrl;
+        if (!pu && !artAsked && IPTV.artwork) pu = artUrl = IPTV.artwork.cached(item);
+        poster.style.backgroundImage = pu ? urlCss(pu) : 'none';
+        poster.textContent = pu ? '' : item.name;
+        if (!pu) askArt(null);
+        else if (item.logo && !logoProbed) {
+          logoProbed = true;
+          var probe = new Image();
+          probe.onerror = function () {
+            logoBad = true;
+            poster.style.backgroundImage = 'none';
+            poster.textContent = item.name;
+            askArt(item.logo);
+          };
+          probe.src = item.logo;
+        }
         title.textContent = item.name || '';
         var m = [];
         if (item.year) m.push(item.year);
@@ -51,7 +102,7 @@
         if (item.dur) m.push(Math.round(item.dur / 60) + ' min');
         if (item.genres && item.genres.length) m.push(item.genres.slice(0, 4).join(', '));
         meta.textContent = m.join('  ·  ');
-        plot.textContent = item.plot || '';
+        paintPlot();
         credits.textContent = '';
         if (item.director) credits.appendChild(el('div', { text: t('detail.director') + ' : ' + item.director }));
         if (item.cast && item.cast.length) credits.appendChild(el('div', { text: t('detail.cast') + ' : ' + item.cast.slice(0, 6).join(', ') }));
@@ -200,6 +251,7 @@
       // ---------- chargement ----------
       fillInfo();
       paintButtons();
+      loadDetails();
       if (isSeries) {
         ui.seriesInfo(item.id).then(function (inf) {
           if (!root.isConnected) return;

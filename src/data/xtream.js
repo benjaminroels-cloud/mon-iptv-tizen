@@ -73,6 +73,16 @@
     });
   };
 
+  // youtube_trailer : identifiant seul ou URL complète selon les serveurs → identifiant YouTube
+  function ytId(v) {
+    var s = String(v || '').trim();
+    if (!s) return undefined;
+    var m = s.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+    if (m) return m[1];
+    return /^[\w-]{11}$/.test(s) ? s : undefined;
+  }
+  xtream._ytId = ytId;
+
   xtream.vodInfo = function (src, item) {
     return api(src, 'get_vod_info', { vod_id: item.streamId }).then(function (r) {
       var i = (r && r.info) || {};
@@ -80,7 +90,9 @@
         plot: i.plot || i.description, genres: splitList(i.genre), cast: splitList(i.cast || i.actors).slice(0, 8),
         director: i.director || undefined, rating: rating(i.rating), year: parseInt(String(i.releasedate || i.release_date || '').slice(0, 4), 10) || undefined,
         duration: parseInt(i.duration_secs, 10) || undefined, backdrop: (i.backdrop_path && i.backdrop_path[0]) || undefined,
-        logo: item.logo || i.movie_image
+        logo: item.logo || i.movie_image || i.cover_big,
+        poster: i.movie_image || i.cover_big || undefined, // affiche de la fiche (secours si la liste n'en a pas)
+        trailer: ytId(i.youtube_trailer)
       };
     });
   };
@@ -104,7 +116,8 @@
       return {
         seriesId: series.id, seasons: seasons,
         meta: { plot: info.plot, genres: splitList(info.genre), cast: splitList(info.cast).slice(0, 8), director: info.director || undefined,
-          rating: rating(info.rating), backdrop: (info.backdrop_path && info.backdrop_path[0]) || undefined }
+          rating: rating(info.rating), backdrop: (info.backdrop_path && info.backdrop_path[0]) || undefined,
+          poster: info.cover || info.cover_big || undefined, trailer: ytId(info.youtube_trailer) }
       };
     });
   };

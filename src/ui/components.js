@@ -491,20 +491,48 @@
     }
   }
 
+  // Demande une affiche de secours ; remplace la carte `fb` si elle est encore dans le DOM.
+  function requestArt(box, item, fb, badUrl) {
+    IPTV.artwork.request(item, function (u) {
+      if (u && fb.parentNode === box) setPosterImage(box, item, u, true, fb);
+    }, badUrl || undefined);
+  }
+
+  // Affiche une image dans `box`. isRetry = l'URL vient d'artwork : en cas d'échec, simple carte de secours.
+  // `old` = élément à remplacer (sinon ajout).
+  function setPosterImage(box, item, url, isRetry, old) {
+    var img = el('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' });
+    if (old) {
+      img.style.opacity = '0';
+      img.style.transition = 'opacity .3s';
+      img.addEventListener('load', function () { img.style.opacity = '1'; });
+    }
+    img.addEventListener('error', function () {
+      if (img.parentNode !== box) return;
+      var fb = fallbackCard(item);
+      box.replaceChild(fb, img);
+      if (!isRetry && (item.kind === 'movie' || item.kind === 'series') && IPTV.artwork) requestArt(box, item, fb, url);
+    });
+    if (old && old.parentNode === box) box.replaceChild(img, old); else box.appendChild(img);
+  }
+
   ui.poster = function (item, opts) {
     opts = opts || {};
     var size = opts.size || 'poster';
     var name = item.name || item.title || '';
     var card = el('div.poster.poster-' + size, { 'data-focus': '', 'data-item-id': item.id });
     var box = el('div.poster-img');
+    var canArt = (item.kind === 'movie' || item.kind === 'series') && IPTV.artwork;
     if (item.logo) {
-      var img = el('img', { src: item.logo, alt: '', loading: 'lazy', decoding: 'async' });
-      img.addEventListener('error', function () {
-        if (img.parentNode) box.replaceChild(fallbackCard(item), img);
-      });
-      box.appendChild(img);
+      setPosterImage(box, item, item.logo, false);
     } else {
-      box.appendChild(fallbackCard(item));
+      var cu = canArt ? IPTV.artwork.cached(item) : null;
+      if (cu) setPosterImage(box, item, cu, true);
+      else {
+        var fb = fallbackCard(item);
+        box.appendChild(fb);
+        if (canArt) requestArt(box, item, fb, null);
+      }
     }
     card.appendChild(box);
     card.appendChild(el('div.poster-title', { text: name }));
@@ -678,6 +706,69 @@
       onKey: function () { return true; },
       onBack: function () { return true; }
     });
+  };
+
+  // =====================================================================
+  // Bande-annonce YouTube plein écran
+  // =====================================================================
+  ui.playTrailer = function (id) {
+    id = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!id) { ui.toast(IPTV.i18n.t('trailer.none')); return null; }
+    var wait = el('div.trailer-wait', { text: IPTV.i18n.t('trailer.loading') });
+    var hint = el('div.trailer-hint', { text: IPTV.i18n.t('trailer.close') });
+    var frame = el('iframe', {
+      src: 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=1',
+      width: '1920', height: '1080', frameborder: '0', tabindex: '-1', allowfullscreen: '', allow: 'autoplay; encrypted-media; fullscreen'
+    });
+    var layerEl = el('div.trailer-layer', { tabindex: '-1' }, [wait, frame, hint]);
+    host().appendChild(layerEl);
+    var closed = false, loadTimer = null, hintTimer = null, guardTimer = null;
+    function grab() {
+      if (closed) return;
+      try {
+        var a = document.activeElement;
+        if (a && a !== layerEl && (a === frame || !layerEl.contains(a) || a.tagName === 'IFRAME')) {
+          if (a.blur) a.blur();
+          layerEl.focus({ preventScroll: true });
+        } else if (!a || a === document.body) layerEl.focus({ preventScroll: true });
+      } catch (e) { /* ignore */ }
+    }
+    function onWinBlur() {
+      setTimeout(function () {
+        if (closed) return;
+        try { window.focus(); layerEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      }, 0);
+    }
+    window.addEventListener('blur', onWinBlur);
+    guardTimer = setInterval(grab, 500);
+    var layer = { root: layerEl, focusFirst: false, onKey: null };
+    function close() {
+      if (closed) return;
+      closed = true;
+      clearTimeout(loadTimer);
+      clearTimeout(hintTimer);
+      clearInterval(guardTimer);
+      window.removeEventListener('blur', onWinBlur);
+      try { frame.src = 'about:blank'; } catch (e) { /* ignore */ }
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+      nav.remove(layer);
+      if (layerEl.parentNode) layerEl.parentNode.removeChild(layerEl);
+    }
+    layer.onKey = function (code) {
+      if (code === nav.KEYS.BACK) close();
+      return true;
+    };
+    layer.onBack = function () { close(); return true; };
+    frame.addEventListener('load', function () { clearTimeout(loadTimer); wait.style.display = 'none'; });
+    loadTimer = setTimeout(function () {
+      if (closed) return;
+      ui.toast(IPTV.i18n.t('trailer.none'));
+      close();
+    }, 15000);
+    hintTimer = setTimeout(function () { hint.style.opacity = '0'; }, 4000);
+    nav.push(layer);
+    try { layerEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    return { close: close };
   };
 
   // Le lecteur (AVPlay) est un plan sous la page : html/body/#app doivent être transparents pendant la lecture.

@@ -259,6 +259,34 @@ test("store : migration v1 -> v2 (goûts, rafraîchissement 24 h) conserve l'his
   assert.deepEqual(I.store.get('p.q.watch'), { x: { pos: 50 } });
 });
 
+test('artwork : nettoyage des titres IPTV pour la recherche TMDB', () => {
+  const I = H.fresh();
+  const c = I.artwork._clean;
+  assert.deepEqual(c('FR | Le Dernier Convoi (2022) 4K'), { title: 'Le Dernier Convoi', year: 2022 });
+  assert.deepEqual(c('[FR] Dune MULTI'), { title: 'Dune', year: undefined });
+  assert.deepEqual(c('VF - Inception - 2010'), { title: 'Inception', year: 2010 });
+  assert.equal(c('Les Aventures de Pixel').title, 'Les Aventures de Pixel');
+  assert.equal(c('|FR| La Casa de Papel HD').title, 'La Casa de Papel');
+});
+
+test('xtream : identifiant YouTube de la bande-annonce', () => {
+  const I = H.fresh();
+  const y = I.xtream._ytId;
+  assert.equal(y('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(y('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3'), 'dQw4w9WgXcQ');
+  assert.equal(y('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(y(''), undefined);
+  assert.equal(y('n/a'), undefined);
+});
+
+test('artwork.details : sans clé TMDB, résumé/bande-annonce M3U vides sans erreur', async () => {
+  const I = H.fresh(); I.store.migrate();
+  H.loadDemo();
+  const film = I.catalog.items('movie')[0];
+  const d = await I.artwork.details(film);
+  assert.deepEqual(d, { plot: '', trailer: '' });
+});
+
 test('reco : les styles choisis orientent « Recommandé » sans historique', () => {
   const I = H.fresh(); I.store.migrate();
   const p = I.profiles.create({ name: 'G', likes: ['scifi'] });
@@ -267,7 +295,11 @@ test('reco : les styles choisis orientent « Recommandé » sans historique', ()
   const cosmos = I.catalog.items('movie').find((m) => /Cosmos/.test(m.name));
   assert.ok(I.genres.match(cosmos).indexOf('scifi') >= 0, 'Cosmos Express reconnu science-fiction');
   const rec = I.reco.recommended(5).map((x) => x.name);
-  assert.ok(/Cosmos|Robots/.test(rec[0]), 'un film de SF en tête : ' + rec.join(', '));
+  assert.ok(/Cosmos|Robots/.test(rec[0]) && /Cosmos|Robots/.test(rec[1]), 'les 2 films de SF en tête : ' + rec.join(', '));
+  // Un film très bien noté hors goûts ne passe pas devant
+  I.catalog.items('movie').find((m) => /Mini Dragons/.test(m.name)).rating = 9.9;
+  const rec2 = I.reco.recommended(5).map((x) => x.name);
+  assert.ok(rec2.slice(0, 2).every((n) => /Cosmos|Robots/.test(n)), 'note élevée hors goûts reléguée : ' + rec2.join(', '));
   I.profiles.setLikes(p.id, ['action']);
   assert.deepEqual(I.profiles.likes(), ['action']);
   assert.ok(/Poursuite|Convoi/.test(I.reco.recommended(5)[0].name));

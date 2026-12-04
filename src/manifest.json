@@ -11,6 +11,7 @@
     "data/xtream.js",
     "data/catalog.js",
     "data/epg.js",
+    "data/artwork.js",
     "core/profiles.js",
     "core/kids.js",
     "core/watch.js",

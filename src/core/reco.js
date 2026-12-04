@@ -116,18 +116,24 @@
     n = n || 20;
     var seen = seenSet(), t = taste();
     if (!Object.keys(t).length) return fallback(n, seen);
-    var scored = pool().filter(function (it) { return !seen[it.id]; })
-      .map(function (it) { return { it: it, s: score(it, t) }; })
-      .filter(function (x) { return x.s > 0; })
+    // Seuls les titres nettement liés aux goûts sont « recommandés » : un lien faible (même décennie…) ne suffit pas.
+    // Note et nouveauté multiplient l'affinité : elles départagent sans pouvoir faire passer un titre hors goûts.
+    var cands = pool().filter(function (it) { return !seen[it.id]; })
+      .map(function (it) { return { it: it, a: affinity(it, t) }; });
+    var maxA = cands.reduce(function (m, x) { return Math.max(m, x.a); }, 0);
+    var scored = cands.filter(function (x) { return x.a > 0 && x.a >= maxA * 0.2; })
+      .map(function (x) { x.s = x.a * (1 + (score(x.it, t) - x.a)); return x; })
       .sort(function (a, b) { return b.s - a.s; })
       .map(function (x) { return x.it; });
-    // Complément (mieux notés / récents) ajouté AVANT la diversification pour respecter la règle au raccord
+    var out = diversify(scored, n);
+    if (out.length >= n) return out;
+    // Complément (mieux notés / récents) seulement s'il manque des titres
     var have = {};
-    scored.forEach(function (it) { have[it.id] = true; });
+    out.forEach(function (it) { have[it.id] = true; });
     Object.keys(seen).forEach(function (k) { have[k] = true; });
     var extra = pool().filter(function (it) { return !have[it.id]; })
       .sort(function (a, b) { return (b.rating || 0) - (a.rating || 0) || (b.added || 0) - (a.added || 0); });
-    return diversify(scored.concat(extra), n);
+    return diversify(out.concat(extra), n);
   };
 
   // 2 ou 3 rangées « Parce que vous avez regardé X » basées sur les derniers contenus

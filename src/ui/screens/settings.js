@@ -7,6 +7,7 @@
   var SECTIONS = [
     { id: 'version', label: 'settings.update' },
     { id: 'sources', label: 'settings.sources' },
+    { id: 'tmdb', label: 'settings.tmdb' },
     { id: 'categories', label: 'settings.categories' },
     { id: 'likes', label: 'likes.title' },
     { id: 'kids', label: 'settings.kids' },
@@ -123,6 +124,33 @@
         panel.appendChild(btn(t('source.add'), 'primary', function () {
           ui.show('sourceEdit', { onDone: function () { ui.back(); } });
         }, 'add'));
+      };
+
+      R.tmdb = function () {
+        panel.appendChild(head(t('settings.tmdb')));
+        panel.appendChild(note(t('settings.tmdbHint')));
+        var s = IPTV.store.get('settings') || {};
+        var key = String(s.tmdbKey || '');
+        panel.appendChild(el('p.st-big', { text: key ? t('settings.tmdbSet') + ' ••••' + key.slice(-4) : t('settings.tmdbNone') }));
+        panel.appendChild(btn(t('settings.tmdbKey'), 'primary', function () {
+          ui.keyboard(key, { title: t('settings.tmdbKey') }).then(function (v) {
+            if (v === null || v === undefined || !String(v).trim()) return;
+            var s2 = IPTV.store.get('settings') || {};
+            s2.tmdbKey = String(v).trim();
+            IPTV.store.set('settings', s2);
+            if (IPTV.artwork && IPTV.artwork.forgetFailures) IPTV.artwork.forgetFailures();
+            ui.toast(t('settings.tmdbSaved'));
+            rerender('tmdbkey');
+          });
+        }, 'tmdbkey'));
+        if (key) {
+          panel.appendChild(btn(t('settings.tmdbRemove'), 'danger', function () {
+            var s3 = IPTV.store.get('settings') || {};
+            delete s3.tmdbKey;
+            IPTV.store.set('settings', s3);
+            rerender('tmdbkey');
+          }, 'tmdbrm'));
+        }
       };
 
       function catAction(kind, c) {
