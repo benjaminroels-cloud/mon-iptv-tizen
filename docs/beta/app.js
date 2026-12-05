@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052005 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052013 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052005";
+IPTV.VERSION = "1.2.13-test.12052013";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -299,6 +299,7 @@ IPTV.BETA = true;
     'menu.guide': 'Guide TV',
     'menu.search': 'Recherche',
     'menu.favs': 'Favoris',
+    'menu.playlist': 'Playlists',
     'menu.settings': 'Paramètres',
     'menu.profiles': 'Changer de profil',
 
@@ -498,6 +499,11 @@ IPTV.BETA = true;
     'source.missing': 'Renseignez les champs obligatoires',
     'source.on': 'Activée',
     'source.off': 'Désactivée',
+    'source.use': 'Utiliser',
+    'source.inUse': '✓ Utilisée',
+    'source.oneAtATime': 'Une seule playlist est affichée à la fois. Les autres restent enregistrées : « Utiliser » bascule dessus (aussi depuis le menu → Playlists).',
+    'source.choose': 'Choisir la playlist',
+    'source.switched': 'Playlist : {name}',
     'source.deleteConfirm': 'Supprimer la playlist {name} ?',
     'source.empty': 'Aucune playlist',
 
@@ -1330,6 +1336,28 @@ IPTV.BETA = true;
   catalog.sources = function () { return store.get('sources', []) || []; };
   catalog.saveSources = function (list) { store.set('sources', list); };
 
+  /*
+   * Une seule playlist affichée à la fois (les autres restent enregistrées, on bascule) : `enabled` vaut true
+   * pour la playlist utilisée seulement. Anciennes données avec plusieurs playlists actives : la première gagne.
+   */
+  catalog.activeId = function () {
+    var list = catalog.sources(), on = list.filter(function (s) { return s.enabled !== false; });
+    return on.length ? on[0].id : (list[0] ? list[0].id : null);
+  };
+  catalog.active = function () {
+    var id = catalog.activeId();
+    return catalog.sources().filter(function (s) { return s.id === id; })[0] || null;
+  };
+  catalog.setActive = function (id) {
+    var list = catalog.sources();
+    if (!list.some(function (s) { return s.id === id; })) id = list[0] ? list[0].id : null;
+    catalog.saveSources(list.map(function (s) { s.enabled = s.id === id; return s; }));
+  };
+  function normalizeActive() {
+    var list = catalog.sources(), n = list.filter(function (s) { return s.enabled !== false; }).length;
+    if (list.length && n !== 1) catalog.setActive(catalog.activeId());
+  }
+
   function fetchSource(src) {
     if (src.type === 'xtream') return IPTV.xtream.load(src);
     return util.fetchText(src.url, 90000).then(function (t) { return IPTV.parsers.m3u(t, src.id); });
@@ -1380,8 +1408,10 @@ IPTV.BETA = true;
   catalog.load = function (opts) {
     opts = opts || {};
     if (loading && !opts.force) return loading;
+    normalizeActive();
     loading = idb.get('catalog').then(function (cached) {
-      var sids = catalog.sources().map(function (s) { return s.id; });
+      // Seulement la playlist utilisée (le cache peut contenir celle d'avant une bascule)
+      var sids = catalog.sources().filter(function (s) { return s.enabled !== false; }).map(function (s) { return s.id; });
       if (cached && cached.live) {
         // Ne garder que les sources encore configurées
         ['live', 'movie', 'series', 'categories'].forEach(function (k) {
@@ -3693,6 +3723,7 @@ IPTV.BETA = true;
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
     favs: '<path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>',
     settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    playlist: '<path d="M3 6h13M3 12h13M3 18h8"/><path d="M17 15l4 3-4 3z"/>',
     profiles: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'
   };
   function icon(name) {
@@ -3707,6 +3738,7 @@ IPTV.BETA = true;
     { id: 'guide', key: 'menu.guide', icon: 'guide', screen: 'guide' },
     { id: 'search', key: 'menu.search', icon: 'search', screen: 'search' },
     { id: 'favs', key: 'menu.favs', icon: 'favs', screen: 'favs' },
+    { id: 'playlist', key: 'menu.playlist', icon: 'playlist', action: function () { ui.chooseSource(); } },
     { id: 'settings', key: 'menu.settings', icon: 'settings', screen: 'settings' },
     { id: 'profiles', key: 'menu.profiles', icon: 'profiles', screen: 'profiles' }
   ];
@@ -3717,6 +3749,36 @@ IPTV.BETA = true;
     for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].svg;
     return l.length ? l[0].svg : '';
   }
+
+  /* ---------- Playlists : une seule affichée, bascule entre les playlists enregistrées ---------- */
+  ui.switchSource = function (id) {
+    var C = IPTV.catalog, prev = C.activeId();
+    if (!id || id === prev) return Promise.resolve(false);
+    C.setActive(id);
+    var ld = ui.loading(t('source.loading'));
+    return C.load({ force: true }).then(function () {
+      ld.close();
+      try { IPTV.epg.load({ force: true }); } catch (e) { /* EPG facultatif */ }
+      ui.toast(t('source.switched', { name: (C.active() || {}).name || '' }), 4000);
+      return true;
+    }, function (e) {
+      // Playlist injoignable : on revient à la précédente (toujours affichée)
+      ld.close();
+      C.setActive(prev);
+      ui.toast(t('source.error', { msg: (e && e.message) || String(e) }), 7000);
+      return false;
+    });
+  };
+
+  ui.chooseSource = function () {
+    var C = IPTV.catalog, cur = C.activeId();
+    var list = C.sources().map(function (s) {
+      return { label: (s.id === cur ? '✓ ' : '') + s.name, sub: t(s.type === 'xtream' ? 'source.xtream' : 'source.m3u'), value: s.id };
+    });
+    return ui.popup({ title: t('source.choose'), list: list }).then(function (id) {
+      if (id && id !== cur) return ui.switchSource(id).then(function (ok) { if (ok) ui.show('home', null, { replace: true }); });
+    });
+  };
 
   ui.menu = function (items, active) {
     var prof = IPTV.profiles && IPTV.profiles.current ? IPTV.profiles.current() : null;
@@ -3748,6 +3810,8 @@ IPTV.BETA = true;
     var list = el('div.menu-list', { 'data-nav-column': '' });
     items.forEach(function (it) {
       if (kid && it.id === 'guide') return;
+      // Bascule de playlist : seulement s'il y en a plusieurs, jamais pour un profil Enfant
+      if (it.id === 'playlist' && (kid || !IPTV.catalog || IPTV.catalog.sources().length < 2)) return;
       var b = el('button.menu-item' + (it.id === active ? '.active' : ''), { 'data-focus': '', 'data-menu-id': it.id, type: 'button' }, [
         el('span.menu-icon', { html: icon(it.icon || it.id) }),
         el('span.menu-label', { text: it.label || t(it.key) })
@@ -4374,6 +4438,9 @@ IPTV.BETA = true;
         // conserve l'ordre si modification
         if (existing) list = IPTV.catalog.sources().map(function (s) { return s.id === src.id ? src : s; });
         IPTV.catalog.saveSources(list);
+        // Nouvelle playlist : c'est elle qu'on veut voir (les autres restent enregistrées)
+        var prevActive = IPTV.catalog.activeId();
+        if (!existing) IPTV.catalog.setActive(src.id);
         savedId = src.id;
         var ld = ui.loading(t('source.loading'));
         IPTV.catalog.load({ force: true }).then(function () {
@@ -4386,7 +4453,12 @@ IPTV.BETA = true;
             title: t('error.generic'),
             body: t('source.error', { msg: (e && e.message) || String(e) }),
             buttons: [{ label: t('btn.fix'), value: 'fix', primary: true }, { label: t('btn.ignore'), value: 'ignore' }]
-          }).then(function (v) { if (v === 'ignore') done(); });
+          }).then(function (v) {
+            if (v !== 'ignore') return;
+            // Playlist injoignable gardée en réserve : on reste sur celle d'avant
+            if (!existing && prevActive && prevActive !== src.id) IPTV.catalog.setActive(prevActive);
+            done();
+          });
         });
       }
 
@@ -5964,17 +6036,18 @@ IPTV.BETA = true;
         panel.appendChild(head(t('settings.sources')));
         var list = IPTV.catalog.sources();
         if (!list.length) panel.appendChild(note(t('source.empty')));
+        if (list.length > 1) panel.appendChild(note(t('source.oneAtATime')));
+        var activeId = IPTV.catalog.activeId();
         list.forEach(function (s) {
-          var on = s.enabled !== false;
+          var on = s.id === activeId;
           var desc = (s.type === 'xtream' ? t('source.xtream') + ' · ' + hostOf(s.server) + ' · ' + (s.username || '') + ' · •••' : t('source.m3u') + ' · ' + hostOf(s.url));
           var line = el('div.st-src' + (on ? '' : '.off'), {}, [
             el('div.st-src-info', {}, [el('div.st-src-name', { text: s.name }), el('div.st-src-desc', { text: desc })]),
             el('div.st-src-btns', {}, [
-              btn(t(on ? 'source.on' : 'source.off'), on ? 'on' : '', function () {
-                var all = IPTV.catalog.sources().map(function (x) { if (x.id === s.id) x.enabled = !on; return x; });
-                IPTV.catalog.saveSources(all);
-                rerender();
-                reloadCatalog();
+              // Une seule playlist utilisée : « Utiliser » bascule dessus
+              btn(t(on ? 'source.inUse' : 'source.use'), on ? 'on' : '', function () {
+                if (on) return;
+                ui.switchSource(s.id).then(function () { if (panel.isConnected) rerender('tg' + s.id); });
               }, 'tg' + s.id),
               btn(t('btn.edit'), '', function () {
                 ui.show('sourceEdit', { id: s.id, onDone: function () { ui.back(); } });

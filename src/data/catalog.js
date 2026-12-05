@@ -89,6 +89,28 @@
   catalog.sources = function () { return store.get('sources', []) || []; };
   catalog.saveSources = function (list) { store.set('sources', list); };
 
+  /*
+   * Une seule playlist affichée à la fois (les autres restent enregistrées, on bascule) : `enabled` vaut true
+   * pour la playlist utilisée seulement. Anciennes données avec plusieurs playlists actives : la première gagne.
+   */
+  catalog.activeId = function () {
+    var list = catalog.sources(), on = list.filter(function (s) { return s.enabled !== false; });
+    return on.length ? on[0].id : (list[0] ? list[0].id : null);
+  };
+  catalog.active = function () {
+    var id = catalog.activeId();
+    return catalog.sources().filter(function (s) { return s.id === id; })[0] || null;
+  };
+  catalog.setActive = function (id) {
+    var list = catalog.sources();
+    if (!list.some(function (s) { return s.id === id; })) id = list[0] ? list[0].id : null;
+    catalog.saveSources(list.map(function (s) { s.enabled = s.id === id; return s; }));
+  };
+  function normalizeActive() {
+    var list = catalog.sources(), n = list.filter(function (s) { return s.enabled !== false; }).length;
+    if (list.length && n !== 1) catalog.setActive(catalog.activeId());
+  }
+
   function fetchSource(src) {
     if (src.type === 'xtream') return IPTV.xtream.load(src);
     return util.fetchText(src.url, 90000).then(function (t) { return IPTV.parsers.m3u(t, src.id); });
@@ -139,8 +161,10 @@
   catalog.load = function (opts) {
     opts = opts || {};
     if (loading && !opts.force) return loading;
+    normalizeActive();
     loading = idb.get('catalog').then(function (cached) {
-      var sids = catalog.sources().map(function (s) { return s.id; });
+      // Seulement la playlist utilisée (le cache peut contenir celle d'avant une bascule)
+      var sids = catalog.sources().filter(function (s) { return s.enabled !== false; }).map(function (s) { return s.id; });
       if (cached && cached.live) {
         // Ne garder que les sources encore configurées
         ['live', 'movie', 'series', 'categories'].forEach(function (k) {

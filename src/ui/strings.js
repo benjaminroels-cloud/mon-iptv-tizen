@@ -52,6 +52,7 @@
     'menu.guide': 'Guide TV',
     'menu.search': 'Recherche',
     'menu.favs': 'Favoris',
+    'menu.playlist': 'Playlists',
     'menu.settings': 'Paramètres',
     'menu.profiles': 'Changer de profil',
 
@@ -251,6 +252,11 @@
     'source.missing': 'Renseignez les champs obligatoires',
     'source.on': 'Activée',
     'source.off': 'Désactivée',
+    'source.use': 'Utiliser',
+    'source.inUse': '✓ Utilisée',
+    'source.oneAtATime': 'Une seule playlist est affichée à la fois. Les autres restent enregistrées : « Utiliser » bascule dessus (aussi depuis le menu → Playlists).',
+    'source.choose': 'Choisir la playlist',
+    'source.switched': 'Playlist : {name}',
     'source.deleteConfirm': 'Supprimer la playlist {name} ?',
     'source.empty': 'Aucune playlist',
 

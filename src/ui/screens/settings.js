@@ -104,17 +104,18 @@
         panel.appendChild(head(t('settings.sources')));
         var list = IPTV.catalog.sources();
         if (!list.length) panel.appendChild(note(t('source.empty')));
+        if (list.length > 1) panel.appendChild(note(t('source.oneAtATime')));
+        var activeId = IPTV.catalog.activeId();
         list.forEach(function (s) {
-          var on = s.enabled !== false;
+          var on = s.id === activeId;
           var desc = (s.type === 'xtream' ? t('source.xtream') + ' · ' + hostOf(s.server) + ' · ' + (s.username || '') + ' · •••' : t('source.m3u') + ' · ' + hostOf(s.url));
           var line = el('div.st-src' + (on ? '' : '.off'), {}, [
             el('div.st-src-info', {}, [el('div.st-src-name', { text: s.name }), el('div.st-src-desc', { text: desc })]),
             el('div.st-src-btns', {}, [
-              btn(t(on ? 'source.on' : 'source.off'), on ? 'on' : '', function () {
-                var all = IPTV.catalog.sources().map(function (x) { if (x.id === s.id) x.enabled = !on; return x; });
-                IPTV.catalog.saveSources(all);
-                rerender();
-                reloadCatalog();
+              // Une seule playlist utilisée : « Utiliser » bascule dessus
+              btn(t(on ? 'source.inUse' : 'source.use'), on ? 'on' : '', function () {
+                if (on) return;
+                ui.switchSource(s.id).then(function () { if (panel.isConnected) rerender('tg' + s.id); });
               }, 'tg' + s.id),
               btn(t('btn.edit'), '', function () {
                 ui.show('sourceEdit', { id: s.id, onDone: function () { ui.back(); } });

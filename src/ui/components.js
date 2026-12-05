@@ -643,6 +643,7 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
     favs: '<path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>',
     settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    playlist: '<path d="M3 6h13M3 12h13M3 18h8"/><path d="M17 15l4 3-4 3z"/>',
     profiles: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'
   };
   function icon(name) {
@@ -657,6 +658,7 @@
     { id: 'guide', key: 'menu.guide', icon: 'guide', screen: 'guide' },
     { id: 'search', key: 'menu.search', icon: 'search', screen: 'search' },
     { id: 'favs', key: 'menu.favs', icon: 'favs', screen: 'favs' },
+    { id: 'playlist', key: 'menu.playlist', icon: 'playlist', action: function () { ui.chooseSource(); } },
     { id: 'settings', key: 'menu.settings', icon: 'settings', screen: 'settings' },
     { id: 'profiles', key: 'menu.profiles', icon: 'profiles', screen: 'profiles' }
   ];
@@ -667,6 +669,36 @@
     for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].svg;
     return l.length ? l[0].svg : '';
   }
+
+  /* ---------- Playlists : une seule affichée, bascule entre les playlists enregistrées ---------- */
+  ui.switchSource = function (id) {
+    var C = IPTV.catalog, prev = C.activeId();
+    if (!id || id === prev) return Promise.resolve(false);
+    C.setActive(id);
+    var ld = ui.loading(t('source.loading'));
+    return C.load({ force: true }).then(function () {
+      ld.close();
+      try { IPTV.epg.load({ force: true }); } catch (e) { /* EPG facultatif */ }
+      ui.toast(t('source.switched', { name: (C.active() || {}).name || '' }), 4000);
+      return true;
+    }, function (e) {
+      // Playlist injoignable : on revient à la précédente (toujours affichée)
+      ld.close();
+      C.setActive(prev);
+      ui.toast(t('source.error', { msg: (e && e.message) || String(e) }), 7000);
+      return false;
+    });
+  };
+
+  ui.chooseSource = function () {
+    var C = IPTV.catalog, cur = C.activeId();
+    var list = C.sources().map(function (s) {
+      return { label: (s.id === cur ? '✓ ' : '') + s.name, sub: t(s.type === 'xtream' ? 'source.xtream' : 'source.m3u'), value: s.id };
+    });
+    return ui.popup({ title: t('source.choose'), list: list }).then(function (id) {
+      if (id && id !== cur) return ui.switchSource(id).then(function (ok) { if (ok) ui.show('home', null, { replace: true }); });
+    });
+  };
 
   ui.menu = function (items, active) {
     var prof = IPTV.profiles && IPTV.profiles.current ? IPTV.profiles.current() : null;
@@ -698,6 +730,8 @@
     var list = el('div.menu-list', { 'data-nav-column': '' });
     items.forEach(function (it) {
       if (kid && it.id === 'guide') return;
+      // Bascule de playlist : seulement s'il y en a plusieurs, jamais pour un profil Enfant
+      if (it.id === 'playlist' && (kid || !IPTV.catalog || IPTV.catalog.sources().length < 2)) return;
       var b = el('button.menu-item' + (it.id === active ? '.active' : ''), { 'data-focus': '', 'data-menu-id': it.id, type: 'button' }, [
         el('span.menu-icon', { html: icon(it.icon || it.id) }),
         el('span.menu-label', { text: it.label || t(it.key) })

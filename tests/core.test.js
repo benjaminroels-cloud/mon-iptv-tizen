@@ -986,3 +986,17 @@ test('sync : localDoc / applyDoc entre deux TV (sans PIN ni identifiants)', () =
   const back = I.sync.mergeDocs(doc1, doc2);
   assert.deepEqual(Object.keys(back.profiles), []);
 });
+
+test('playlists : une seule active, bascule, nouvelle données à plusieurs actives', () => {
+  const I = H.fresh(); I.store.migrate();
+  const C = I.catalog;
+  C.saveSources([{ id: 'a', name: 'A', enabled: true }, { id: 'b', name: 'B', enabled: true }, { id: 'c', name: 'C', enabled: false }]);
+  assert.equal(C.activeId(), 'a', 'anciennes données : la première active gagne');
+  C.setActive('c');
+  assert.deepEqual(C.sources().map((s) => s.enabled), [false, false, true]);
+  assert.equal(C.active().name, 'C');
+  C.setActive('zzz'); // supprimée entre-temps : repli sur la première
+  assert.equal(C.activeId(), 'a');
+  C.saveSources([{ id: 'x', name: 'X', enabled: false }]);
+  assert.equal(C.activeId(), 'x', 'aucune active : la première');
+});

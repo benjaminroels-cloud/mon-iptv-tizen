@@ -123,6 +123,9 @@
         // conserve l'ordre si modification
         if (existing) list = IPTV.catalog.sources().map(function (s) { return s.id === src.id ? src : s; });
         IPTV.catalog.saveSources(list);
+        // Nouvelle playlist : c'est elle qu'on veut voir (les autres restent enregistrées)
+        var prevActive = IPTV.catalog.activeId();
+        if (!existing) IPTV.catalog.setActive(src.id);
         savedId = src.id;
         var ld = ui.loading(t('source.loading'));
         IPTV.catalog.load({ force: true }).then(function () {
@@ -135,7 +138,12 @@
             title: t('error.generic'),
             body: t('source.error', { msg: (e && e.message) || String(e) }),
             buttons: [{ label: t('btn.fix'), value: 'fix', primary: true }, { label: t('btn.ignore'), value: 'ignore' }]
-          }).then(function (v) { if (v === 'ignore') done(); });
+          }).then(function (v) {
+            if (v !== 'ignore') return;
+            // Playlist injoignable gardée en réserve : on reste sur celle d'avant
+            if (!existing && prevActive && prevActive !== src.id) IPTV.catalog.setActive(prevActive);
+            done();
+          });
         });
       }
 
