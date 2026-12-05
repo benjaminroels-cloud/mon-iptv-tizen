@@ -79,21 +79,58 @@
   profiles.setData = function (name, val) { if (currentId) store.set(profiles.key(name), val); };
 
   profiles.favs = function () { return profiles.data('favs', []) || []; };
-  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe)
-  function sameItem(favId, itemId) {
+  /*
+   * Favoris liés entre playlists : favKeys {id: clé de contenu} (IPTV.catalog.contentKey) mémorise l'œuvre
+   * de chaque favori, pour la retrouver dans une autre playlist (autre id).
+   */
+  function favKeys() { return profiles.data('favKeys', {}) || {}; }
+  function ck(id) { var C = IPTV.catalog; return C && C.contentKey ? C.contentKey(id) : ''; }
+  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe, autre playlist)
+  function sameItem(favId, itemId, keys) {
     if (favId === itemId) return true;
     var C = IPTV.catalog, it = C && C.byId(itemId);
-    return !!it && C.byId(favId) === it;
+    if (it && C.byId(favId) === it) return true;
+    var k = keys && keys[favId];
+    return !!k && k === ck(itemId);
   }
-  profiles.isFav = function (itemId) { return profiles.favs().some(function (f) { return sameItem(f, itemId); }); };
+  /** Élément de la playlist affichée pour ce favori (même id, sinon même œuvre) */
+  profiles.favItem = function (favId) {
+    var C = IPTV.catalog;
+    if (!C) return null;
+    var it = C.byId(favId), k = !it && favKeys()[favId];
+    return it || (k ? C.byContentKey(k) : null) || null;
+  };
+  profiles.isFav = function (itemId) {
+    var keys = favKeys();
+    return profiles.favs().some(function (f) { return sameItem(f, itemId, keys); });
+  };
   profiles.toggleFav = function (itemId) {
-    var f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId); });
-    if (had) f = f.filter(function (x) { return !sameItem(x, itemId); }); else f.unshift(itemId);
+    var keys = favKeys(), f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId, keys); });
+    if (had) {
+      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { delete keys[x]; return false; } return true; });
+    } else {
+      f.unshift(itemId);
+      var k = ck(itemId);
+      if (k) keys[itemId] = k;
+    }
     profiles.setData('favs', f);
+    profiles.setData('favKeys', keys);
     profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;
   };
+  // Anciens favoris sans clé : complétés quand leur playlist est affichée (tous les profils)
+  profiles.backfillFavKeys = function () {
+    var n = 0;
+    all().forEach(function (p) {
+      var f = store.get(profiles.key('favs', p.id), []) || [], kk = profiles.key('favKeys', p.id);
+      var keys = store.get(kk, {}) || {}, changed = false;
+      f.forEach(function (id) { if (!keys[id]) { var k = ck(id); if (k) { keys[id] = k; changed = true; n++; } } });
+      if (changed) store.set(kk, keys);
+    });
+    return n;
+  };
+  IPTV.bus.on('catalog:updated', function () { profiles.backfillFavKeys(); });
 
   IPTV.profiles = profiles;
 })(window.IPTV);

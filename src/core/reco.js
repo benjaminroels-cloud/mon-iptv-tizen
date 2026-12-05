@@ -70,7 +70,7 @@
       perItem[it.id] = Math.max(perItem[it.id] || 0, w); // une série ne compte pas N fois
     });
     Object.keys(perItem).forEach(function (id) { add(IPTV.catalog.byId(id), perItem[id]); });
-    P.favs().forEach(function (id) { add(IPTV.catalog.byId(id), 1.5); });
+    P.favs().forEach(function (id) { add(P.favItem(id), 1.5); });
     // Styles choisis par le profil : comptent comme un favori dans ce style
     if (P.likes) P.likes().forEach(function (id) { t['p:' + id] = (t['p:' + id] || 0) + 1.5; });
     return t;

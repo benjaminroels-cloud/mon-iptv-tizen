@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052027 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052041 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052027";
+IPTV.VERSION = "1.2.13-test.12052041";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -1327,6 +1327,7 @@ IPTV.BETA = true;
     if (C && !on) {
       C.group(data.live, true).forEach(function (g) { if (g.variants && !byId[g.id]) byId[g.id] = C.pick(g); });
     }
+    liveView.forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
   }
 
   /*
@@ -1351,6 +1352,8 @@ IPTV.BETA = true;
     var t;
     if (it.kind === 'movie') return (t = titleKey(it.name)) ? 'm:' + t : '';
     if (it.kind === 'series') return (t = titleKey(it.name)) ? 's:' + t : '';
+    // Chaîne : nom sans pays ni qualité (« FR| TF1 FHD » = « TF1 HD ») ; une version regroupée = son groupe
+    if (it.kind === 'live') return IPTV.channels && (t = IPTV.channels._parse(it.name).key) ? 'l:' + t : '';
     if (it.seriesId && it.season !== undefined && it.episode !== undefined) {
       var s = byId[it.seriesId];
       return s && (t = titleKey(s.name)) ? 'e:' + t + ':' + (+it.season || 0) + ':' + (+it.episode || 0) : '';
@@ -1977,21 +1980,58 @@ IPTV.BETA = true;
   profiles.setData = function (name, val) { if (currentId) store.set(profiles.key(name), val); };
 
   profiles.favs = function () { return profiles.data('favs', []) || []; };
-  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe)
-  function sameItem(favId, itemId) {
+  /*
+   * Favoris liés entre playlists : favKeys {id: clé de contenu} (IPTV.catalog.contentKey) mémorise l'œuvre
+   * de chaque favori, pour la retrouver dans une autre playlist (autre id).
+   */
+  function favKeys() { return profiles.data('favKeys', {}) || {}; }
+  function ck(id) { var C = IPTV.catalog; return C && C.contentKey ? C.contentKey(id) : ''; }
+  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe, autre playlist)
+  function sameItem(favId, itemId, keys) {
     if (favId === itemId) return true;
     var C = IPTV.catalog, it = C && C.byId(itemId);
-    return !!it && C.byId(favId) === it;
+    if (it && C.byId(favId) === it) return true;
+    var k = keys && keys[favId];
+    return !!k && k === ck(itemId);
   }
-  profiles.isFav = function (itemId) { return profiles.favs().some(function (f) { return sameItem(f, itemId); }); };
+  /** Élément de la playlist affichée pour ce favori (même id, sinon même œuvre) */
+  profiles.favItem = function (favId) {
+    var C = IPTV.catalog;
+    if (!C) return null;
+    var it = C.byId(favId), k = !it && favKeys()[favId];
+    return it || (k ? C.byContentKey(k) : null) || null;
+  };
+  profiles.isFav = function (itemId) {
+    var keys = favKeys();
+    return profiles.favs().some(function (f) { return sameItem(f, itemId, keys); });
+  };
   profiles.toggleFav = function (itemId) {
-    var f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId); });
-    if (had) f = f.filter(function (x) { return !sameItem(x, itemId); }); else f.unshift(itemId);
+    var keys = favKeys(), f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId, keys); });
+    if (had) {
+      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { delete keys[x]; return false; } return true; });
+    } else {
+      f.unshift(itemId);
+      var k = ck(itemId);
+      if (k) keys[itemId] = k;
+    }
     profiles.setData('favs', f);
+    profiles.setData('favKeys', keys);
     profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;
   };
+  // Anciens favoris sans clé : complétés quand leur playlist est affichée (tous les profils)
+  profiles.backfillFavKeys = function () {
+    var n = 0;
+    all().forEach(function (p) {
+      var f = store.get(profiles.key('favs', p.id), []) || [], kk = profiles.key('favKeys', p.id);
+      var keys = store.get(kk, {}) || {}, changed = false;
+      f.forEach(function (id) { if (!keys[id]) { var k = ck(id); if (k) { keys[id] = k; changed = true; n++; } } });
+      if (changed) store.set(kk, keys);
+    });
+    return n;
+  };
+  IPTV.bus.on('catalog:updated', function () { profiles.backfillFavKeys(); });
 
   IPTV.profiles = profiles;
 })(window.IPTV);
@@ -2559,7 +2599,7 @@ IPTV.BETA = true;
       perItem[it.id] = Math.max(perItem[it.id] || 0, w); // une série ne compte pas N fois
     });
     Object.keys(perItem).forEach(function (id) { add(IPTV.catalog.byId(id), perItem[id]); });
-    P.favs().forEach(function (id) { add(IPTV.catalog.byId(id), 1.5); });
+    P.favs().forEach(function (id) { add(P.favItem(id), 1.5); });
     // Styles choisis par le profil : comptent comme un favori dans ce style
     if (P.likes) P.likes().forEach(function (id) { t['p:' + id] = (t['p:' + id] || 0) + 1.5; });
     return t;
@@ -2740,6 +2780,7 @@ IPTV.BETA = true;
         meta: ts(my.updated || my.created) > ts(mx.updated || mx.created) ? my : mx,
         watch: mergeWatch(obj(x.watch), obj(y.watch)),
         favs: fy > fx ? (y.favs || []) : (x.favs || []),
+        favKeys: Object.assign({}, obj(x.favKeys), obj(y.favKeys)), // œuvre de chaque favori (lien entre playlists)
         favsAt: Math.max(fx, fy)
       };
     });
@@ -2758,6 +2799,7 @@ IPTV.BETA = true;
         meta: meta,
         watch: obj(store.get(pkey(p.id, 'watch'), {})),
         favs: store.get(pkey(p.id, 'favs'), []) || [],
+        favKeys: obj(store.get(pkey(p.id, 'favKeys'), {})),
         favsAt: ts(store.get(pkey(p.id, 'favsAt'), 0))
       };
     });
@@ -2798,6 +2840,8 @@ IPTV.BETA = true;
         store.set(pkey(id, 'favsAt'), ts(r.favsAt));
         changed.favs = true;
       }
+      var fk = obj(r.favKeys);
+      if (JSON.stringify(fk) !== JSON.stringify(obj(store.get(pkey(id, 'favKeys'), {})))) store.set(pkey(id, 'favKeys'), fk);
     });
     if (changed.profiles) store.set('profiles', list);
     return changed;
@@ -4659,7 +4703,7 @@ IPTV.BETA = true;
 
     list = [];
     // Un même favori peut être mémorisé sous l'id d'une version et sous l'id du groupe : affiché une fois
-    IPTV.profiles.favs().forEach(function (id) { var it = C.byId(id); if (it && C.visible(it) && list.indexOf(it) < 0) list.push(it); });
+    IPTV.profiles.favs().forEach(function (id) { var it = IPTV.profiles.favItem(id); if (it && C.visible(it) && list.indexOf(it) < 0) list.push(it); });
     rows.push({ key: 'favs', title: t('home.favs'), items: list, favRow: true });
 
     return rows.filter(function (r) { return r.items && r.items.length; });
@@ -4756,7 +4800,7 @@ IPTV.BETA = true;
       }
 
       function favChannels() {
-        return IPTV.profiles.favs().map(function (id) { return IPTV.catalog.byId(id); })
+        return IPTV.profiles.favs().map(function (id) { return IPTV.profiles.favItem(id); })
           .filter(function (it, i, a) { return it && it.kind === 'live' && a.indexOf(it) === i; });
       }
 
@@ -4898,7 +4942,7 @@ IPTV.BETA = true;
   function favItems(filter) {
     var out = [];
     IPTV.profiles.favs().forEach(function (id) {
-      var it = IPTV.catalog.byId(id);
+      var it = IPTV.profiles.favItem(id); // aussi un favori ajouté dans une autre playlist
       if (!it || !IPTV.catalog.visible(it)) return;
       if (filter && it.kind !== filter) return;
       if (out.indexOf(it) < 0) out.push(it); // version et groupe d'une même chaîne : une seule fois

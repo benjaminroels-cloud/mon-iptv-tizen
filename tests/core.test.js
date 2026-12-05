@@ -1038,3 +1038,22 @@ test('suivi lié entre playlists : vu, reprise, « Reprendre », séries', () =>
   W.mark(ep1B.id, false);
   assert.equal(W.status(ep1B.id), 'none');
 });
+
+test('favoris liés entre playlists (films, chaînes)', () => {
+  const I = withProfile(), P = I.profiles;
+  let r = H.loadDemo('demo.m3u', 'A');
+  // (démo : deux films partagent une URL, donc un id → on prend un film sans doublon)
+  const film = r.movies.find((m) => I.catalog.byId(m.id) === m);
+  const chan = I.catalog.live()[0];
+  P.toggleFav(film.id); P.toggleFav(chan.id);
+  r = H.loadDemo('demo_s2.m3u', 'B');
+  const filmB = r.movies.find((m) => I.catalog.byId(m.id) === m && I.catalog.titleKey(m.name) === I.catalog.titleKey(film.name));
+  const chanB = I.catalog.live().find((c) => I.catalog.contentKey(c) === I.catalog.contentKey(chan) || c.name === chan.name);
+  assert.ok(P.isFav(filmB.id), 'film favori dans la playlist B');
+  const shown = P.favItem(film.id);
+  assert.ok(shown && shown.sourceId === 'B' && I.catalog.contentKey(shown) === I.catalog.contentKey(filmB), 'favori A affiché comme élément B');
+  if (chanB) assert.ok(P.isFav(chanB.id), 'chaîne favorite dans la playlist B');
+  P.toggleFav(filmB.id); // retrait depuis B : retire aussi le favori de A
+  assert.ok(!P.isFav(filmB.id));
+  assert.ok(!P.favs().includes(film.id));
+});

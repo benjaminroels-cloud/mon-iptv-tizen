@@ -80,6 +80,7 @@
     if (C && !on) {
       C.group(data.live, true).forEach(function (g) { if (g.variants && !byId[g.id]) byId[g.id] = C.pick(g); });
     }
+    liveView.forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
   }
 
   /*
@@ -104,6 +105,8 @@
     var t;
     if (it.kind === 'movie') return (t = titleKey(it.name)) ? 'm:' + t : '';
     if (it.kind === 'series') return (t = titleKey(it.name)) ? 's:' + t : '';
+    // Chaîne : nom sans pays ni qualité (« FR| TF1 FHD » = « TF1 HD ») ; une version regroupée = son groupe
+    if (it.kind === 'live') return IPTV.channels && (t = IPTV.channels._parse(it.name).key) ? 'l:' + t : '';
     if (it.seriesId && it.season !== undefined && it.episode !== undefined) {
       var s = byId[it.seriesId];
       return s && (t = titleKey(s.name)) ? 'e:' + t + ':' + (+it.season || 0) + ':' + (+it.episode || 0) : '';

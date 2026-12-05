@@ -44,6 +44,7 @@
         meta: ts(my.updated || my.created) > ts(mx.updated || mx.created) ? my : mx,
         watch: mergeWatch(obj(x.watch), obj(y.watch)),
         favs: fy > fx ? (y.favs || []) : (x.favs || []),
+        favKeys: Object.assign({}, obj(x.favKeys), obj(y.favKeys)), // œuvre de chaque favori (lien entre playlists)
         favsAt: Math.max(fx, fy)
       };
     });
@@ -62,6 +63,7 @@
         meta: meta,
         watch: obj(store.get(pkey(p.id, 'watch'), {})),
         favs: store.get(pkey(p.id, 'favs'), []) || [],
+        favKeys: obj(store.get(pkey(p.id, 'favKeys'), {})),
         favsAt: ts(store.get(pkey(p.id, 'favsAt'), 0))
       };
     });
@@ -102,6 +104,8 @@
         store.set(pkey(id, 'favsAt'), ts(r.favsAt));
         changed.favs = true;
       }
+      var fk = obj(r.favKeys);
+      if (JSON.stringify(fk) !== JSON.stringify(obj(store.get(pkey(id, 'favKeys'), {})))) store.set(pkey(id, 'favKeys'), fk);
     });
     if (changed.profiles) store.set('profiles', list);
     return changed;

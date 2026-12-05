@@ -17,7 +17,7 @@
   function favItems(filter) {
     var out = [];
     IPTV.profiles.favs().forEach(function (id) {
-      var it = IPTV.catalog.byId(id);
+      var it = IPTV.profiles.favItem(id); // aussi un favori ajouté dans une autre playlist
       if (!it || !IPTV.catalog.visible(it)) return;
       if (filter && it.kind !== filter) return;
       if (out.indexOf(it) < 0) out.push(it); // version et groupe d'une même chaîne : une seule fois
