@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052000 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052005 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052000";
+IPTV.VERSION = "1.2.13-test.12052005";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -1255,6 +1255,8 @@ IPTV.BETA = true;
           rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
           rq.onsuccess = function () { idb.db = rq.result; resolve(idb.db); };
           rq.onerror = function () { resolve(null); };
+          rq.onblocked = function () { resolve(null); };
+          setTimeout(function () { resolve(null); }, 15000); // base qui ne répond pas : sans cache
         } catch (e) { resolve(null); }
       });
     },
@@ -1262,9 +1264,12 @@ IPTV.BETA = true;
       return idb.open().then(function (db) {
         if (!db) return undefined;
         return new Promise(function (resolve) {
-          var rq = db.transaction('kv', 'readonly').objectStore('kv').get(k);
-          rq.onsuccess = function () { resolve(rq.result); };
-          rq.onerror = function () { resolve(undefined); };
+          setTimeout(function () { resolve(undefined); }, 30000);
+          try {
+            var rq = db.transaction('kv', 'readonly').objectStore('kv').get(k);
+            rq.onsuccess = function () { resolve(rq.result); };
+            rq.onerror = function () { resolve(undefined); };
+          } catch (e) { resolve(undefined); }
         });
       });
     },
@@ -1272,12 +1277,18 @@ IPTV.BETA = true;
       return idb.open().then(function (db) {
         if (!db) return false;
         return new Promise(function (resolve) {
+          // Catalogue trop gros pour le quota de la TV : la transaction est annulée (abort, pas error).
+          // Sans réponse, on n'attend pas plus de 30 s : le cache est facultatif, le catalogue est déjà en mémoire.
+          var done = false;
+          function end(ok) { if (!done) { done = true; clearTimeout(tm); resolve(ok); } }
+          var tm = setTimeout(function () { console.warn('[catalog] cache IndexedDB : délai dépassé'); end(false); }, 30000);
           try {
             var tx = db.transaction('kv', 'readwrite');
             tx.objectStore('kv').put(v, k);
-            tx.oncomplete = function () { resolve(true); };
-            tx.onerror = function () { resolve(false); };
-          } catch (e) { resolve(false); }
+            tx.oncomplete = function () { end(true); };
+            tx.onerror = function () { end(false); };
+            tx.onabort = function () { console.warn('[catalog] cache IndexedDB annulé', tx.error); end(false); };
+          } catch (e) { end(false); }
         });
       });
     }
