@@ -1000,3 +1000,41 @@ test('playlists : une seule active, bascule, nouvelle données à plusieurs acti
   C.saveSources([{ id: 'x', name: 'X', enabled: false }]);
   assert.equal(C.activeId(), 'x', 'aucune active : la première');
 });
+
+test('clé de contenu : même œuvre dans deux playlists', () => {
+  const I = H.fresh();
+  const k = I.catalog.titleKey;
+  assert.equal(k('FR - Le Lapin (2008) VOSTFR 4K'), k('Le Lapin'));
+  assert.equal(k('|FR| Le Lapin [FHD] 2008'), k('le lapin'));
+  assert.notEqual(k('Le Lapin'), k('Le Lapin 2'));
+});
+
+test('suivi lié entre playlists : vu, reprise, « Reprendre », séries', () => {
+  const I = withProfile(), C = I.catalog, W = I.watch;
+  // Playlist A
+  let r = H.loadDemo('demo.m3u', 'A');
+  const film = r.movies.find((m) => m.name.startsWith('Le Lapin'));
+  W.setProgress(film.id, 1200, 7200, { kind: 'movie', name: film.name });
+  const pixel = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  const ep2 = pixel._episodes.find((e) => e.episode === 2);
+  W.setProgress(ep2.id, 600, 1500, { kind: 'episode', seriesId: pixel.id, season: 1, episode: 2, name: ep2.name });
+  const ep1 = pixel._episodes.find((e) => e.episode === 1);
+  W.mark(ep1.id, true, { kind: 'episode', seriesId: pixel.id, season: 1, episode: 1, name: ep1.name });
+  // Bascule sur la playlist B (mêmes œuvres, autres ids)
+  r = H.loadDemo('demo_s2.m3u', 'B');
+  const filmB = r.movies.find((m) => m.name.startsWith('Le Lapin'));
+  const pixelB = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  assert.notEqual(filmB.id, film.id);
+  assert.equal(W.resumePos(filmB.id), 1200, 'reprise du film');
+  const ep1B = pixelB._episodes.find((e) => e.season === 1 && e.episode === 1);
+  const ep2B = pixelB._episodes.find((e) => e.season === 1 && e.episode === 2);
+  assert.equal(W.status(ep1B.id), 'done', 'épisode vu');
+  assert.equal(W.resumePos(ep2B.id), 600, 'reprise épisode');
+  const cont = W.continueList();
+  assert.ok(cont.some((e) => e.itemId === filmB.id), '« Reprendre » : film de la playlist B');
+  assert.ok(cont.some((e) => e.seriesId === pixelB.id), '« Reprendre » : série de la playlist B');
+  assert.ok(W.watchedSeries()[pixelB.id]);
+  // Retrait du « vu » dans B : l'emporte (plus récent)
+  W.mark(ep1B.id, false);
+  assert.equal(W.status(ep1B.id), 'none');
+});

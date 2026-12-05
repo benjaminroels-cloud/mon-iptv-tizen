@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052013 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052027 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052013";
+IPTV.VERSION = "1.2.13-test.12052027";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -1309,6 +1309,12 @@ IPTV.BETA = true;
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
+    ckIndex = {}; ckMemo = {};
+    data.movie.concat(data.series).forEach(function (it) {
+      var k = contentKey(it);
+      if (k && !ckIndex[k]) ckIndex[k] = it;
+      if (it._episodes) regEpisodes(it._episodes);
+    });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
     var C = IPTV.channels, on = !!(C && C.enabled());
     liveView = on ? C.group(data.live) : data.live;
@@ -1323,12 +1329,53 @@ IPTV.BETA = true;
     }
   }
 
+  /*
+   * Clé de contenu : le même film / la même série / le même épisode dans deux playlists différentes
+   * (ids différents) a la même clé → « vu », reprise et recommandations suivent d'une playlist à l'autre.
+   * Titre sans préfixe pays, qualité, année ni langue : « FR - Le Lapin (2008) VOSTFR 4K » → « lelapin ».
+   */
+  var LANG = /\b(VOSTFR|VOST|VF|VFF|VFQ|VO|TRUEFRENCH|FRENCH|MULTI|SUBFRENCH|DUAL)\b/gi;
+  function titleKey(name) {
+    var s = String(name || '');
+    var noYear = s.replace(/[([]\s*(19|20)\d{2}\s*[)\]]|\s[-–]\s*(19|20)\d{2}\s*$|\s(19|20)\d{2}\s*$/g, ' ').replace(LANG, ' ');
+    var C = IPTV.channels, k = C ? C._parse(noYear).key : '';
+    return k || util.norm(s).replace(/[^a-z0-9]/g, '');
+  }
+  var ckIndex = {}, epReg = {};
+  function regEpisodes(eps) {
+    (eps || []).forEach(function (e) { if (e && e.id) epReg[e.id] = { seriesId: e.seriesId, season: e.season, episode: e.episode }; });
+  }
+  // it : élément du catalogue, épisode, ou méta de suivi {kind, seriesId, season, episode, name}
+  function contentKey(it) {
+    if (!it) return '';
+    var t;
+    if (it.kind === 'movie') return (t = titleKey(it.name)) ? 'm:' + t : '';
+    if (it.kind === 'series') return (t = titleKey(it.name)) ? 's:' + t : '';
+    if (it.seriesId && it.season !== undefined && it.episode !== undefined) {
+      var s = byId[it.seriesId];
+      return s && (t = titleKey(s.name)) ? 'e:' + t + ':' + (+it.season || 0) + ':' + (+it.episode || 0) : '';
+    }
+    return '';
+  }
   function list(kind) { return kind === 'live' ? liveView : data[kind]; }
   function cats(it) { return it.categoryIds || [it.categoryId]; }
 
   function settings() { return store.get('settings', {}) || {}; }
 
   var catalog = { idb: idb };
+
+  catalog.titleKey = titleKey;
+  /** Clé de contenu d'un id (film, série, épisode connu) ou d'un objet */
+  var ckMemo = {}; // id -> clé (vidé à chaque réindexation)
+  catalog.contentKey = function (x) {
+    if (typeof x !== 'string') return contentKey(x);
+    if (ckMemo[x] !== undefined) return ckMemo[x];
+    var k = contentKey(byId[x] || (epReg[x] ? { seriesId: epReg[x].seriesId, season: epReg[x].season, episode: epReg[x].episode } : null));
+    if (k || byId[x]) ckMemo[x] = k; // épisode pas encore connu : on réessaiera
+    return k;
+  };
+  /** Film / série de la playlist affichée ayant cette clé */
+  catalog.byContentKey = function (ck) { return ckIndex[ck]; };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
   catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
@@ -1490,13 +1537,14 @@ IPTV.BETA = true;
     if (seriesCache[id] && !(opts && opts.force)) return Promise.resolve(seriesCache[id]);
     var src = sourceOf(s);
     if (!src) return Promise.reject(new Error('Source absente'));
-    return IPTV.xtream.seriesInfo(src, s).then(function (info) {
+    function reg(info) { (info.seasons || []).forEach(function (se) { regEpisodes(se.episodes); }); return info; }
+    return IPTV.xtream.seriesInfo(src, s).then(reg).then(function (info) {
       seriesCache[id] = info;
       if (info.meta) Object.keys(info.meta).forEach(function (k) { if (info.meta[k] !== undefined && info.meta[k] !== '') s[k] = info.meta[k]; });
       idb.set('series.' + id, info);
       return info;
     }, function (e) {
-      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = c; return c; } throw e; });
+      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = reg(c); return c; } throw e; });
     });
   };
 
@@ -2020,10 +2068,57 @@ IPTV.BETA = true;
   'use strict';
   var P = IPTV.profiles;
 
+  /*
+   * Suivi par profil : {itemId: {pos, dur, done, updated, kind, seriesId, season, episode, name, ck}}.
+   * ck = clé de contenu (IPTV.catalog.contentKey) : le même film / épisode dans une autre playlist
+   * (autre id) retrouve son « vu » et sa reprise ; l'entrée la plus récente des deux l'emporte.
+   */
+  var ver = 0; // change à chaque écriture (index des clés à reconstruire)
   function all() { return P.data('watch', {}) || {}; }
-  function save(w) { P.setData('watch', w); }
+  function save(w) { P.setData('watch', w); ver++; }
+  function ts(x) { return Number(x) || 0; }
 
-  // Vu en entier : au-delà de 90 % ou s'il reste moins de 5 minutes
+  function ckFor(itemId, meta) {
+    var C = IPTV.catalog;
+    if (!C || !C.contentKey) return '';
+    return C.contentKey(itemId) || (meta ? C.contentKey(meta) : '');
+  }
+
+  // clé de contenu -> id de l'entrée la plus récente
+  var ckCache = { key: null, map: null };
+  function ckMap(w) {
+    var key = P.currentId() + '#' + ver;
+    if (ckCache.key === key) return ckCache.map;
+    var m = {};
+    Object.keys(w).forEach(function (id) {
+      var k = w[id].ck;
+      if (k && (!m[k] || ts(w[id].updated) > ts(w[m[k]].updated))) m[k] = id;
+    });
+    ckCache = { key: key, map: m };
+    return m;
+  }
+
+  // Entrée de cet id, ou de la même œuvre dans une autre playlist si elle est plus récente
+  function entryOf(w, itemId) {
+    var own = w[itemId], k = ckFor(itemId), altId = k ? ckMap(w)[k] : null, alt = altId ? w[altId] : null;
+    if (alt && (!own || ts(alt.updated) > ts(own.updated))) return alt;
+    return own || null;
+  }
+
+  // Entrée d'une autre playlist : ids de la playlist affichée (film / série de même clé)
+  function translate(e) {
+    var C = IPTV.catalog;
+    if (!C || !e.ck || C.byId(e.itemId)) return e;
+    if (e.ck.indexOf('m:') === 0) {
+      var m = C.byContentKey(e.ck);
+      if (m) e.itemId = m.id;
+    } else if (e.ck.indexOf('e:') === 0) {
+      var parts = e.ck.split(':'), s = C.byContentKey('s:' + parts[1]);
+      if (s) e.seriesId = s.id;
+    }
+    return e;
+  }
+
   function isDone(pos, dur) {
     if (!dur || dur <= 0) return false;
     return pos >= dur * 0.9 || dur - pos < 300;
@@ -2031,52 +2126,60 @@ IPTV.BETA = true;
 
   var watch = { isDone: isDone };
 
+  function setMeta(e, itemId, meta) {
+    if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
+    var k = ckFor(itemId, e.kind ? e : meta);
+    if (k) e.ck = k;
+  }
+
   watch.setProgress = function (itemId, pos, dur, meta) {
     if (!itemId) return;
-    var w = all(), e = w[itemId] || {};
+    var w = all(), prev = entryOf(w, itemId), e = w[itemId] || {};
+    // Première lecture ici d'une œuvre déjà vue dans une autre playlist : le « vu » suit
+    if (!w[itemId] && prev && prev.done) e.done = true;
     e.pos = Math.max(0, Math.floor(pos || 0));
     if (dur > 0) e.dur = Math.floor(dur);
     e.updated = Date.now();
-    // Une fois vu, reste vu (sauf marquage manuel) ; mais on note quand même la position
     e.done = e.done || isDone(e.pos, e.dur);
-    if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
+    setMeta(e, itemId, meta);
     w[itemId] = e;
     save(w);
     IPTV.bus.emit('watch:changed', itemId);
   };
 
-  watch.get = function (itemId) { return all()[itemId] || null; };
+  watch.get = function (itemId) { return entryOf(all(), itemId); };
 
   watch.status = function (itemId) {
-    var e = all()[itemId];
+    var e = entryOf(all(), itemId);
     if (!e) return 'none';
     if (e.done) return 'done';
     return e.pos > 10 ? 'progress' : 'none';
   };
 
-  // Position de reprise (0 si vu ou quasi pas commencé)
   watch.resumePos = function (itemId) {
-    var e = all()[itemId];
+    var e = entryOf(all(), itemId);
     if (!e || e.done || e.pos < 30) return 0;
     return e.pos;
   };
 
-  // Série : V si tous les épisodes disponibles vus, triangle si au moins un commencé
   watch.seriesStatus = function (seriesId, episodeIds) {
     var w = all();
     if (episodeIds && episodeIds.length) {
       var done = 0, started = false;
       episodeIds.forEach(function (id) {
-        var e = w[id];
+        var e = entryOf(w, id);
         if (e && e.done) { done++; started = true; } else if (e && e.pos > 10) started = true;
       });
       if (done === episodeIds.length) return 'done';
       return started ? 'progress' : 'none';
     }
-    // Sans liste fournie : on utilise les épisodes connus mémorisés par newcontent
     var known = IPTV.newcontent && IPTV.newcontent.knownEpisodes(seriesId);
     if (known && known.length) return watch.seriesStatus(seriesId, known);
-    var any = Object.keys(w).some(function (k) { return w[k].seriesId === seriesId && (w[k].done || w[k].pos > 10); });
+    var sk = ckFor(seriesId), pre = sk ? 'e:' + sk.slice(2) + ':' : null;
+    var any = Object.keys(w).some(function (k) {
+      var e = w[k];
+      return (e.seriesId === seriesId || (pre && e.ck && e.ck.indexOf(pre) === 0)) && (e.done || e.pos > 10);
+    });
     return any ? 'progress' : 'none';
   };
 
@@ -2086,24 +2189,23 @@ IPTV.BETA = true;
     if (!done) e.pos = 0;
     else if (e.dur) e.pos = e.dur;
     e.updated = Date.now();
-    if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
+    setMeta(e, itemId, meta);
     w[itemId] = e; // gardée même « non vue » (pos 0) : la synchronisation propage ainsi le retrait
     save(w);
     if (done && IPTV.newcontent) IPTV.newcontent.onEpisodesMarked([itemId]);
     IPTV.bus.emit('watch:changed', itemId);
   };
 
-  // Marquer toute une série (liste d'épisodes)
   watch.markMany = function (episodes, done) {
     var w = all(), now = Date.now();
     episodes.forEach(function (ep) {
       var e = w[ep.id] || { pos: 0 };
       e.done = !!done; e.pos = done ? (e.dur || 0) : 0; e.updated = now;
       e.kind = 'episode'; e.seriesId = ep.seriesId; e.season = ep.season; e.episode = ep.episode; e.name = ep.name;
+      setMeta(e, ep.id, null);
       w[ep.id] = e;
     });
     save(w);
-    // Référence des épisodes connus (badge V de la série sans recharger ses infos)
     var sids = {};
     episodes.forEach(function (ep) { if (ep.seriesId) sids[ep.seriesId] = true; });
     if (IPTV.newcontent) {
@@ -2113,15 +2215,25 @@ IPTV.BETA = true;
     IPTV.bus.emit('watch:changed', null);
   };
 
-  /**
-   * « Reprendre la lecture » : films/épisodes en cours, plus récent d'abord.
-   * Une série n'apparaît qu'une fois (son dernier épisode en cours).
-   */
+  // Entrées de la plus récente à la plus ancienne ; une seule par œuvre (toutes playlists confondues)
+  function entries(w) {
+    var seenCk = {};
+    return Object.keys(w).map(function (id) { var e = w[id]; e.itemId = id; return e; })
+      .sort(function (a, b) { return ts(b.updated) - ts(a.updated); })
+      .filter(function (e) {
+        if (!e.ck) return true;
+        if (seenCk[e.ck]) return false;
+        seenCk[e.ck] = true;
+        return true;
+      })
+      .map(translate);
+  }
+
+  /** « Reprendre la lecture » : films/épisodes en cours, plus récent d'abord ; une série une seule fois */
   watch.continueList = function () {
-    var w = all(), seen = {}, out = [];
-    Object.keys(w).map(function (id) { var e = w[id]; e.itemId = id; return e; })
+    var seen = {}, out = [];
+    entries(all())
       .filter(function (e) { return !e.done && e.pos > 10 && e.kind !== 'live'; })
-      .sort(function (a, b) { return b.updated - a.updated; })
       .forEach(function (e) {
         if (e.seriesId) { if (seen[e.seriesId]) return; seen[e.seriesId] = true; }
         out.push(e);
@@ -2130,21 +2242,42 @@ IPTV.BETA = true;
   };
 
   watch.history = function () {
-    var w = all();
-    return Object.keys(w).map(function (id) { var e = w[id]; e.itemId = id; return e; })
-      .filter(function (e) { return e.done || e.pos > 10; })
-      .sort(function (a, b) { return b.updated - a.updated; });
+    return entries(all()).filter(function (e) { return e.done || e.pos > 10; });
   };
 
   // Séries regardées (au moins un épisode commencé) : {seriesId: lastUpdated}
   watch.watchedSeries = function () {
-    var w = all(), out = {};
-    Object.keys(w).forEach(function (id) {
-      var e = w[id];
+    var out = {};
+    entries(all()).forEach(function (e) {
       if (e.seriesId && (e.done || e.pos > 10)) out[e.seriesId] = Math.max(out[e.seriesId] || 0, e.updated || 0);
     });
     return out;
   };
+
+  /*
+   * Anciennes entrées sans clé de contenu : complétées quand leur playlist est affichée
+   * (tous les profils ; sans événement, rien ne change à l'écran).
+   */
+  watch.backfillKeys = function () {
+    var C = IPTV.catalog, store = IPTV.store;
+    if (!C || !C.contentKey) return 0;
+    var n = 0;
+    (P.list() || []).forEach(function (p) {
+      var key = P.key('watch', p.id), w = store.get(key, null), changed = false;
+      if (!w) return;
+      Object.keys(w).forEach(function (id) {
+        var e = w[id];
+        if (e.ck || e.kind === 'live') return;
+        var k = C.contentKey(id) || (e.kind ? C.contentKey(e) : '');
+        if (k) { e.ck = k; changed = true; n++; }
+      });
+      if (changed) store.set(key, w);
+    });
+    if (n) ver++;
+    return n;
+  };
+  IPTV.bus.on('catalog:updated', function () { watch.backfillKeys(); });
+  IPTV.bus.on('watch:changed', function () { ver++; }); // écritures externes (synchronisation)
 
   watch.lastChannel = function () { return P.data('lastChannel', null); };
   watch.setLastChannel = function (id) { P.setData('lastChannel', id); };

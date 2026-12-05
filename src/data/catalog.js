@@ -62,6 +62,12 @@
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
+    ckIndex = {}; ckMemo = {};
+    data.movie.concat(data.series).forEach(function (it) {
+      var k = contentKey(it);
+      if (k && !ckIndex[k]) ckIndex[k] = it;
+      if (it._episodes) regEpisodes(it._episodes);
+    });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
     var C = IPTV.channels, on = !!(C && C.enabled());
     liveView = on ? C.group(data.live) : data.live;
@@ -76,12 +82,53 @@
     }
   }
 
+  /*
+   * Clé de contenu : le même film / la même série / le même épisode dans deux playlists différentes
+   * (ids différents) a la même clé → « vu », reprise et recommandations suivent d'une playlist à l'autre.
+   * Titre sans préfixe pays, qualité, année ni langue : « FR - Le Lapin (2008) VOSTFR 4K » → « lelapin ».
+   */
+  var LANG = /\b(VOSTFR|VOST|VF|VFF|VFQ|VO|TRUEFRENCH|FRENCH|MULTI|SUBFRENCH|DUAL)\b/gi;
+  function titleKey(name) {
+    var s = String(name || '');
+    var noYear = s.replace(/[([]\s*(19|20)\d{2}\s*[)\]]|\s[-–]\s*(19|20)\d{2}\s*$|\s(19|20)\d{2}\s*$/g, ' ').replace(LANG, ' ');
+    var C = IPTV.channels, k = C ? C._parse(noYear).key : '';
+    return k || util.norm(s).replace(/[^a-z0-9]/g, '');
+  }
+  var ckIndex = {}, epReg = {};
+  function regEpisodes(eps) {
+    (eps || []).forEach(function (e) { if (e && e.id) epReg[e.id] = { seriesId: e.seriesId, season: e.season, episode: e.episode }; });
+  }
+  // it : élément du catalogue, épisode, ou méta de suivi {kind, seriesId, season, episode, name}
+  function contentKey(it) {
+    if (!it) return '';
+    var t;
+    if (it.kind === 'movie') return (t = titleKey(it.name)) ? 'm:' + t : '';
+    if (it.kind === 'series') return (t = titleKey(it.name)) ? 's:' + t : '';
+    if (it.seriesId && it.season !== undefined && it.episode !== undefined) {
+      var s = byId[it.seriesId];
+      return s && (t = titleKey(s.name)) ? 'e:' + t + ':' + (+it.season || 0) + ':' + (+it.episode || 0) : '';
+    }
+    return '';
+  }
   function list(kind) { return kind === 'live' ? liveView : data[kind]; }
   function cats(it) { return it.categoryIds || [it.categoryId]; }
 
   function settings() { return store.get('settings', {}) || {}; }
 
   var catalog = { idb: idb };
+
+  catalog.titleKey = titleKey;
+  /** Clé de contenu d'un id (film, série, épisode connu) ou d'un objet */
+  var ckMemo = {}; // id -> clé (vidé à chaque réindexation)
+  catalog.contentKey = function (x) {
+    if (typeof x !== 'string') return contentKey(x);
+    if (ckMemo[x] !== undefined) return ckMemo[x];
+    var k = contentKey(byId[x] || (epReg[x] ? { seriesId: epReg[x].seriesId, season: epReg[x].season, episode: epReg[x].episode } : null));
+    if (k || byId[x]) ckMemo[x] = k; // épisode pas encore connu : on réessaiera
+    return k;
+  };
+  /** Film / série de la playlist affichée ayant cette clé */
+  catalog.byContentKey = function (ck) { return ckIndex[ck]; };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
   catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
@@ -243,13 +290,14 @@
     if (seriesCache[id] && !(opts && opts.force)) return Promise.resolve(seriesCache[id]);
     var src = sourceOf(s);
     if (!src) return Promise.reject(new Error('Source absente'));
-    return IPTV.xtream.seriesInfo(src, s).then(function (info) {
+    function reg(info) { (info.seasons || []).forEach(function (se) { regEpisodes(se.episodes); }); return info; }
+    return IPTV.xtream.seriesInfo(src, s).then(reg).then(function (info) {
       seriesCache[id] = info;
       if (info.meta) Object.keys(info.meta).forEach(function (k) { if (info.meta[k] !== undefined && info.meta[k] !== '') s[k] = info.meta[k]; });
       idb.set('series.' + id, info);
       return info;
     }, function (e) {
-      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = c; return c; } throw e; });
+      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = reg(c); return c; } throw e; });
     });
   };
 
