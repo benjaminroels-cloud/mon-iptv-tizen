@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052159 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052205 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052159";
+IPTV.VERSION = "1.2.13-test.12052205";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -348,6 +348,9 @@ IPTV.BETA = true;
     'player.noChannel': 'Aucune chaîne n° {n}',
     'player.quality': 'Qualité',
     'player.options': 'Options',
+    'quit.title': 'Quitter Mon IPTV ?',
+    'quit.body': 'L’application va se fermer.',
+    'quit.yes': 'Quitter',
     'player.nextEp': 'Épisode suivant',
     'player.prevEp': 'Épisode précédent',
     'player.episodes': 'Choisir un épisode',
@@ -7684,6 +7687,25 @@ IPTV.BETA = true;
       return true;
     });
   };
+
+  /* ---------- Quitter l'appli ----------
+   * Retour sur un écran racine (focus déjà dans le menu) : depuis l'accueil → confirmation puis fermeture ;
+   * depuis un autre écran du menu → retour à l'accueil.
+   */
+  var quitOpen = false;
+  app.quit = function () {
+    try { tizen.application.getCurrentApplication().exit(); } catch (e) { console.warn('[app] fermeture', e); }
+  };
+  IPTV.bus.on('ui:exit', function () {
+    if (quitOpen) return;
+    var cur = ui && ui.current();
+    if (cur && cur.name !== 'home' && IPTV.profiles.current()) { ui.show('home', null, { replace: true }); return; }
+    quitOpen = true;
+    ui.popup({
+      title: t('quit.title'), body: t('quit.body'),
+      buttons: [{ label: t('quit.yes'), value: true, primary: true }, { label: t('btn.cancel'), value: null }]
+    }).then(function (ok) { quitOpen = false; if (ok) app.quit(); });
+  });
 
   /* ---------- Transfert entre TV du réseau local ----------
    * L'envoi marche partout (XHR) ; la réception seulement sur Google TV (serveur de la coquille Android, port 8790).

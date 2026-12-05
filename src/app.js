@@ -224,6 +224,25 @@
     });
   };
 
+  /* ---------- Quitter l'appli ----------
+   * Retour sur un écran racine (focus déjà dans le menu) : depuis l'accueil → confirmation puis fermeture ;
+   * depuis un autre écran du menu → retour à l'accueil.
+   */
+  var quitOpen = false;
+  app.quit = function () {
+    try { tizen.application.getCurrentApplication().exit(); } catch (e) { console.warn('[app] fermeture', e); }
+  };
+  IPTV.bus.on('ui:exit', function () {
+    if (quitOpen) return;
+    var cur = ui && ui.current();
+    if (cur && cur.name !== 'home' && IPTV.profiles.current()) { ui.show('home', null, { replace: true }); return; }
+    quitOpen = true;
+    ui.popup({
+      title: t('quit.title'), body: t('quit.body'),
+      buttons: [{ label: t('quit.yes'), value: true, primary: true }, { label: t('btn.cancel'), value: null }]
+    }).then(function (ok) { quitOpen = false; if (ok) app.quit(); });
+  });
+
   /* ---------- Transfert entre TV du réseau local ----------
    * L'envoi marche partout (XHR) ; la réception seulement sur Google TV (serveur de la coquille Android, port 8790).
    * Une réception n'est acceptée que si l'écran « Recevoir » est ouvert (app.receiver), puis après confirmation.
