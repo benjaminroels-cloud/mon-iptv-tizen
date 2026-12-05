@@ -62,12 +62,8 @@
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
-    ckIndex = {}; ckMemo = {};
-    data.movie.concat(data.series).forEach(function (it) {
-      var k = contentKey(it);
-      if (k && !ckIndex[k]) ckIndex[k] = it;
-      if (it._episodes) regEpisodes(it._episodes);
-    });
+    ckIndex = null; ckMemo = {}; // index des clés construit à la première demande (démarrage plus rapide)
+    data.series.forEach(function (it) { if (it._episodes) regEpisodes(it._episodes); });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
     var C = IPTV.channels, on = !!(C && C.enabled());
     liveView = on ? C.group(data.live) : data.live;
@@ -80,7 +76,6 @@
     if (C && !on) {
       C.group(data.live, true).forEach(function (g) { if (g.variants && !byId[g.id]) byId[g.id] = C.pick(g); });
     }
-    liveView.forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
   }
 
   /*
@@ -95,7 +90,7 @@
     var C = IPTV.channels, k = C ? C._parse(noYear).key : '';
     return k || util.norm(s).replace(/[^a-z0-9]/g, '');
   }
-  var ckIndex = {}, epReg = {};
+  var ckIndex = null, epReg = {};
   function regEpisodes(eps) {
     (eps || []).forEach(function (e) { if (e && e.id) epReg[e.id] = { seriesId: e.seriesId, season: e.season, episode: e.episode }; });
   }
@@ -131,7 +126,13 @@
     return k;
   };
   /** Film / série de la playlist affichée ayant cette clé */
-  catalog.byContentKey = function (ck) { return ckIndex[ck]; };
+  catalog.byContentKey = function (ck) {
+    if (!ckIndex) {
+      ckIndex = {};
+      data.movie.concat(data.series, liveView).forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
+    }
+    return ckIndex[ck];
+  };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
   catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
@@ -221,6 +222,7 @@
           cached[k] = (cached[k] || []).filter(function (it) { return sids.indexOf(it.sourceId) >= 0; });
         });
         data = cached; index();
+        bus.emit('catalog:updated', { fresh: false });
       }
       var age = Date.now() - (data.loadedAt || 0);
       var stale = age > (settings().refreshHours || 6) * 3600000;

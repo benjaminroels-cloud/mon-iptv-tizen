@@ -130,7 +130,8 @@
     });
     return n;
   };
-  IPTV.bus.on('catalog:updated', function () { profiles.backfillFavKeys(); });
+  var bfTimer = null; // hors du chemin de démarrage
+  IPTV.bus.on('catalog:updated', function () { clearTimeout(bfTimer); bfTimer = setTimeout(profiles.backfillFavKeys, 3000); });
 
   IPTV.profiles = profiles;
 })(window.IPTV);

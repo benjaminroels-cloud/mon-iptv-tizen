@@ -210,7 +210,9 @@
     if (n) ver++;
     return n;
   };
-  IPTV.bus.on('catalog:updated', function () { watch.backfillKeys(); });
+  // Hors du chemin de démarrage : quelques secondes après le chargement
+  var bfTimer = null;
+  IPTV.bus.on('catalog:updated', function () { clearTimeout(bfTimer); bfTimer = setTimeout(watch.backfillKeys, 3000); });
   IPTV.bus.on('watch:changed', function () { ver++; }); // écritures externes (synchronisation)
 
   watch.lastChannel = function () { return P.data('lastChannel', null); };

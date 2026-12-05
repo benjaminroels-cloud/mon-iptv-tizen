@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052041 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052050 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052041";
+IPTV.VERSION = "1.2.13-test.12052050";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -1309,12 +1309,8 @@ IPTV.BETA = true;
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
-    ckIndex = {}; ckMemo = {};
-    data.movie.concat(data.series).forEach(function (it) {
-      var k = contentKey(it);
-      if (k && !ckIndex[k]) ckIndex[k] = it;
-      if (it._episodes) regEpisodes(it._episodes);
-    });
+    ckIndex = null; ckMemo = {}; // index des clés construit à la première demande (démarrage plus rapide)
+    data.series.forEach(function (it) { if (it._episodes) regEpisodes(it._episodes); });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
     var C = IPTV.channels, on = !!(C && C.enabled());
     liveView = on ? C.group(data.live) : data.live;
@@ -1327,7 +1323,6 @@ IPTV.BETA = true;
     if (C && !on) {
       C.group(data.live, true).forEach(function (g) { if (g.variants && !byId[g.id]) byId[g.id] = C.pick(g); });
     }
-    liveView.forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
   }
 
   /*
@@ -1342,7 +1337,7 @@ IPTV.BETA = true;
     var C = IPTV.channels, k = C ? C._parse(noYear).key : '';
     return k || util.norm(s).replace(/[^a-z0-9]/g, '');
   }
-  var ckIndex = {}, epReg = {};
+  var ckIndex = null, epReg = {};
   function regEpisodes(eps) {
     (eps || []).forEach(function (e) { if (e && e.id) epReg[e.id] = { seriesId: e.seriesId, season: e.season, episode: e.episode }; });
   }
@@ -1378,7 +1373,13 @@ IPTV.BETA = true;
     return k;
   };
   /** Film / série de la playlist affichée ayant cette clé */
-  catalog.byContentKey = function (ck) { return ckIndex[ck]; };
+  catalog.byContentKey = function (ck) {
+    if (!ckIndex) {
+      ckIndex = {};
+      data.movie.concat(data.series, liveView).forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
+    }
+    return ckIndex[ck];
+  };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
   catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
@@ -1468,6 +1469,7 @@ IPTV.BETA = true;
           cached[k] = (cached[k] || []).filter(function (it) { return sids.indexOf(it.sourceId) >= 0; });
         });
         data = cached; index();
+        bus.emit('catalog:updated', { fresh: false });
       }
       var age = Date.now() - (data.loadedAt || 0);
       var stale = age > (settings().refreshHours || 6) * 3600000;
@@ -2031,7 +2033,8 @@ IPTV.BETA = true;
     });
     return n;
   };
-  IPTV.bus.on('catalog:updated', function () { profiles.backfillFavKeys(); });
+  var bfTimer = null; // hors du chemin de démarrage
+  IPTV.bus.on('catalog:updated', function () { clearTimeout(bfTimer); bfTimer = setTimeout(profiles.backfillFavKeys, 3000); });
 
   IPTV.profiles = profiles;
 })(window.IPTV);
@@ -2316,7 +2319,9 @@ IPTV.BETA = true;
     if (n) ver++;
     return n;
   };
-  IPTV.bus.on('catalog:updated', function () { watch.backfillKeys(); });
+  // Hors du chemin de démarrage : quelques secondes après le chargement
+  var bfTimer = null;
+  IPTV.bus.on('catalog:updated', function () { clearTimeout(bfTimer); bfTimer = setTimeout(watch.backfillKeys, 3000); });
   IPTV.bus.on('watch:changed', function () { ver++; }); // écritures externes (synchronisation)
 
   watch.lastChannel = function () { return P.data('lastChannel', null); };
@@ -3931,6 +3936,8 @@ IPTV.BETA = true;
   ui.switchSource = function (id) {
     var C = IPTV.catalog, prev = C.activeId();
     if (!id || id === prev) return Promise.resolve(false);
+    // Liens entre playlists (favoris, suivi) créés avec la playlist encore affichée, avant de la quitter
+    try { IPTV.profiles.backfillFavKeys(); IPTV.watch.backfillKeys(); } catch (e) { console.warn('[playlist] liens', e); }
     C.setActive(id);
     var ld = ui.loading(t('source.loading'));
     return C.load({ force: true }).then(function () {
@@ -7420,7 +7427,11 @@ IPTV.BETA = true;
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
     IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
-    startData().then(function () { app.showProfiles(); });
+    // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
+    var ready = false;
+    dataReady = startData().then(function () { ready = true; });
+    dataReady.isDone = function () { return ready; };
+    app.showProfiles();
   };
 
   // Fin de la première configuration
@@ -7442,7 +7453,14 @@ IPTV.BETA = true;
     app.showProfiles();
   };
 
+  var dataReady = null;
   app.enterProfile = function (id) {
+    // Catalogue encore en chargement (démarrage) : on l'attend avant l'accueil
+    if (dataReady && !dataReady.isDone()) {
+      var ld = ui.loading(t('source.loading'));
+      dataReady.then(function () { ld.close(); app.enterProfile(id); });
+      return;
+    }
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');

@@ -674,6 +674,8 @@
   ui.switchSource = function (id) {
     var C = IPTV.catalog, prev = C.activeId();
     if (!id || id === prev) return Promise.resolve(false);
+    // Liens entre playlists (favoris, suivi) créés avec la playlist encore affichée, avant de la quitter
+    try { IPTV.profiles.backfillFavKeys(); IPTV.watch.backfillKeys(); } catch (e) { console.warn('[playlist] liens', e); }
     C.setActive(id);
     var ld = ui.loading(t('source.loading'));
     return C.load({ force: true }).then(function () {

@@ -96,7 +96,11 @@
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
     IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
-    startData().then(function () { app.showProfiles(); });
+    // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
+    var ready = false;
+    dataReady = startData().then(function () { ready = true; });
+    dataReady.isDone = function () { return ready; };
+    app.showProfiles();
   };
 
   // Fin de la première configuration
@@ -118,7 +122,14 @@
     app.showProfiles();
   };
 
+  var dataReady = null;
   app.enterProfile = function (id) {
+    // Catalogue encore en chargement (démarrage) : on l'attend avant l'accueil
+    if (dataReady && !dataReady.isDone()) {
+      var ld = ui.loading(t('source.loading'));
+      dataReady.then(function () { ld.close(); app.enterProfile(id); });
+      return;
+    }
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');
