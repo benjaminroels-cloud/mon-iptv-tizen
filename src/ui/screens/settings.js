@@ -31,7 +31,8 @@
     render: function () {
       var st = { sec: 'version', kind: 'live', kidSel: null, multi: false, checked: {} };
       // Colonne : depuis le panneau, haut/bas restent dans le panneau ; on revient aux rubriques par Gauche
-      var secBox = el('div.st-secs', { 'data-nav-column': '' });
+      // 11 rubriques dépassent la hauteur de l'écran : la colonne défile avec le focus
+      var secBox = el('div.st-secs', { 'data-nav-column': '', 'data-scroll-y': '' });
       var panel = el('div.st-panel', { 'data-scroll-y': '' });
       var root = el('div.settings', {}, [
         el('h1.st-title', { text: t('settings.title') }),
@@ -398,6 +399,45 @@
         setTimeout(function () { location.reload(); }, 900);
       }
 
+      var LAST_IP = 'transfer.lastIp';
+      function sendTransfer() {
+        var last = IPTV.store.get(LAST_IP) || '192.168.';
+        ui.keyboard(last, { title: t('transfer.ipTitle') }).then(function (v) {
+          var ip = String(v || '').trim();
+          if (!ip) return;
+          if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { ui.toast(t('transfer.badIp'), 5000); return; }
+          IPTV.store.set(LAST_IP, ip);
+          var ld = ui.loading(t('transfer.sending'));
+          IPTV.app.sendTransfer(ip).then(function () {
+            ld.close(); ui.toast(t('transfer.sent'), 6000);
+          }, function (e) { ld.close(); ui.toast(errMsg(e), 7000); });
+        });
+      }
+
+      function receiveTransfer() {
+        var ip = AndroidApp.ip() || '?';
+        var h = {};
+        IPTV.app.setReceiver({
+          onData: function (str, from) {
+            IPTV.app.setReceiver(null);
+            if (h.close) h.close(null);
+            ui.popup({
+              title: t('transfer.confirmTitle'),
+              body: t('transfer.confirm', { from: from }),
+              buttons: [{ label: t('transfer.replace'), value: true, primary: true }, { label: t('btn.cancel'), value: null }]
+            }).then(function (ok) {
+              if (!ok) return;
+              if (IPTV.store.importAll(str)) afterImport(); else ui.toast(t('settings.importError'));
+            });
+          }
+        });
+        ui.popup({
+          title: t('transfer.receive'), handle: h,
+          body: t('transfer.waiting', { ip: ip }),
+          buttons: [{ label: t('btn.cancel'), value: null }]
+        }).then(function () { IPTV.app.setReceiver(null); }); // Annuler / Retour : plus rien n'est accepté
+      }
+
       R.backup = function () {
         panel.appendChild(head(t('settings.backup')));
         panel.appendChild(btn(t('settings.export'), 'primary', showExport));
@@ -408,6 +448,9 @@
             IPTV.app.exportToFile().then(function (p) { ui.toast(t('settings.exportedTo', { path: p })); }, function (e) { ui.toast(errMsg(e), 5000); });
           }));
         }
+        // Transfert direct vers / depuis l'autre TV (même Wi-Fi)
+        panel.appendChild(btn(t('transfer.send'), '', sendTransfer));
+        if (IPTV.app.canReceive()) panel.appendChild(btn(t('transfer.receive'), '', receiveTransfer));
         panel.appendChild(btn(t('settings.importCode'), '', function () {
           ui.keyboard('', { title: t('settings.exportCode') }).then(function (v) {
             if (v === null || !String(v).trim()) return;

@@ -194,7 +194,7 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 
 /* ---------- Paramètres ---------- */
 .st-body { position: absolute; left: 120px; right: 120px; top: 130px; bottom: 70px; display: flex; }
-.st-secs { flex: 0 0 540px; padding: 6px 10px; }
+.st-secs { flex: 0 0 540px; padding: 6px 10px; overflow: hidden; }
 .st-sec { display: block; width: 100%; height: 84px; margin-bottom: 8px; padding: 0 30px; border-radius: 42px; font-size: 30px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-sec.sel { background: rgba(124, 77, 255, .35); color: #fff; font-weight: 700; }
 .st-sec.focused { transform: scale(1.03); background: var(--a1); color: #fff; }

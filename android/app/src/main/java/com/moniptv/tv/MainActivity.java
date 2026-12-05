@@ -37,7 +37,17 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /*
@@ -84,6 +94,83 @@ public class MainActivity extends Activity {
         createPlayer();
         setupWeb();
         ui.post(ticker);
+        startReceiver();
+    }
+
+    /*
+     * Réception d'un transfert depuis une autre TV du réseau local (Paramètres → Sauvegarde) :
+     * POST http://<cette TV>:8790/transfer, corps = IPTV.store.exportAll(). Le JS ne l'accepte que si
+     * l'écran « Recevoir » est ouvert, puis demande confirmation avant d'importer.
+     */
+    static final int TRANSFER_PORT = 8790;
+    private static final int TRANSFER_MAX = 20 * 1024 * 1024;
+    private volatile ServerSocket server;
+    private volatile boolean receiving = false;
+
+    private void startReceiver() {
+        Thread t = new Thread(new Runnable() { @Override public void run() {
+            try {
+                server = new ServerSocket(TRANSFER_PORT);
+                while (!server.isClosed()) {
+                    Socket c = server.accept();
+                    try { handle(c); } catch (Exception e) { /* requête invalide */ } finally { try { c.close(); } catch (Exception e) { /* ignore */ } }
+                }
+            } catch (Exception e) { /* port occupé ou fermeture */ }
+        } }, "transfer");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void handle(Socket c) throws Exception {
+        c.setSoTimeout(30000);
+        InputStream in = c.getInputStream();
+        // En-têtes
+        ByteArrayOutputStream hb = new ByteArrayOutputStream();
+        int b, n = 0;
+        while ((b = in.read()) != -1) {
+            hb.write(b);
+            n = (b == '\n' || b == '\r') ? n + 1 : 0;
+            if (n == 4 || hb.size() > 16384) break;
+        }
+        String head = hb.toString("UTF-8");
+        String first = head.split("\r\n", 2)[0];
+        int len = 0;
+        for (String line : head.split("\r\n")) {
+            if (line.toLowerCase().startsWith("content-length:")) len = Integer.parseInt(line.substring(15).trim());
+        }
+        String status = "200 OK", body = "MonIPTV";
+        if (first.startsWith("POST /transfer") && !receiving) {
+            status = "409 Conflict"; body = "closed"; // écran « Recevoir » fermé : l'envoyeur l'affiche
+        } else if (first.startsWith("POST /transfer") && len > 0 && len <= TRANSFER_MAX) {
+            byte[] data = new byte[len];
+            int off = 0, r;
+            while (off < len && (r = in.read(data, off, len - off)) > 0) off += r;
+            String from = c.getInetAddress().getHostAddress();
+            js("window.__transfer&&__transfer(" + q(new String(data, 0, off, StandardCharsets.UTF_8)) + "," + q(from) + ")");
+            body = "OK";
+        } else if (!first.startsWith("GET ") && !first.startsWith("OPTIONS ")) {
+            status = "400 Bad Request"; body = "";
+        }
+        byte[] out = body.getBytes(StandardCharsets.UTF_8);
+        OutputStream os = c.getOutputStream();
+        os.write(("HTTP/1.1 " + status + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+                + "Access-Control-Allow-Headers: Content-Type\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + out.length
+                + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        os.write(out);
+        os.flush();
+    }
+
+    /** Adresse IPv4 de la TV sur le réseau local (affichée à l'écran « Recevoir ») */
+    static String localIp() {
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a.getHostAddress();
+                }
+            }
+        } catch (Exception e) { /* pas de réseau */ }
+        return "";
     }
 
     private void createPlayer() {
@@ -287,6 +374,9 @@ public class MainActivity extends Activity {
 
     class AppBridge {
         @JavascriptInterface public void exit() { onUi(new Runnable() { @Override public void run() { finish(); } }); }
+        @JavascriptInterface public String ip() { return localIp(); }
+        @JavascriptInterface public int transferPort() { return TRANSFER_PORT; }
+        @JavascriptInterface public void setReceiving(boolean on) { receiving = on; }
     }
 
     @Override protected void onPause() {
@@ -296,6 +386,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
+        try { if (server != null) server.close(); } catch (Exception e) { /* ignore */ }
         if (player != null) { player.release(); player = null; }
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();

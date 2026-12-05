@@ -1,6 +1,6 @@
-/* IPTV 1.2.12-test.12042237 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12051952 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.12-test.12042237";
+IPTV.VERSION = "1.2.13-test.12051952";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -398,6 +398,17 @@ IPTV.BETA = true;
     'settings.exportCode': 'Code de sauvegarde',
     'settings.importDone': 'Sauvegarde importée',
     'settings.importError': 'Sauvegarde invalide',
+    'transfer.send': '📡 Envoyer vers une autre TV',
+    'transfer.receive': '📥 Recevoir d\'une autre TV',
+    'transfer.ipTitle': 'Adresse de l\'autre TV (affichée dans « Recevoir d\'une autre TV »)',
+    'transfer.badIp': 'Adresse invalide (exemple : 192.168.86.59)',
+    'transfer.sending': 'Envoi des profils…',
+    'transfer.sent': 'Profils envoyés : confirmez sur l\'autre TV',
+    'transfer.unreachable': 'TV {ip} injoignable : « Recevoir d\'une autre TV » doit être ouvert sur elle, sur le même Wi-Fi',
+    'transfer.waiting': 'Adresse de cette TV : {ip}\n\nSur l\'autre TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez cette adresse.\n\nLes profils, l\'historique, les favoris, les réglages et les identifiants IPTV seront copiés ici.',
+    'transfer.confirmTitle': 'Profils reçus',
+    'transfer.confirm': 'Profils reçus de la TV {from}. Remplacer toutes les données de cette TV ? (Une copie de l\'état actuel est gardée.)',
+    'transfer.replace': 'Remplacer',
 
     'kids.exitPin': 'Code PIN parent requis pour quitter le profil Enfant',
 
@@ -3041,6 +3052,7 @@ IPTV.BETA = true;
         modal.close();
         resolve(v === undefined ? null : v);
       }
+      if (o.handle) o.handle.close = close; // fermeture par le code appelant (ex. réception d'un transfert)
       var box = el('div.popup');
       if (o.title) box.appendChild(el('h2.popup-title', { text: o.title }));
       if (o.body) {
@@ -5648,7 +5660,8 @@ IPTV.BETA = true;
     render: function () {
       var st = { sec: 'version', kind: 'live', kidSel: null, multi: false, checked: {} };
       // Colonne : depuis le panneau, haut/bas restent dans le panneau ; on revient aux rubriques par Gauche
-      var secBox = el('div.st-secs', { 'data-nav-column': '' });
+      // 11 rubriques dépassent la hauteur de l'écran : la colonne défile avec le focus
+      var secBox = el('div.st-secs', { 'data-nav-column': '', 'data-scroll-y': '' });
       var panel = el('div.st-panel', { 'data-scroll-y': '' });
       var root = el('div.settings', {}, [
         el('h1.st-title', { text: t('settings.title') }),
@@ -6015,6 +6028,45 @@ IPTV.BETA = true;
         setTimeout(function () { location.reload(); }, 900);
       }
 
+      var LAST_IP = 'transfer.lastIp';
+      function sendTransfer() {
+        var last = IPTV.store.get(LAST_IP) || '192.168.';
+        ui.keyboard(last, { title: t('transfer.ipTitle') }).then(function (v) {
+          var ip = String(v || '').trim();
+          if (!ip) return;
+          if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { ui.toast(t('transfer.badIp'), 5000); return; }
+          IPTV.store.set(LAST_IP, ip);
+          var ld = ui.loading(t('transfer.sending'));
+          IPTV.app.sendTransfer(ip).then(function () {
+            ld.close(); ui.toast(t('transfer.sent'), 6000);
+          }, function (e) { ld.close(); ui.toast(errMsg(e), 7000); });
+        });
+      }
+
+      function receiveTransfer() {
+        var ip = AndroidApp.ip() || '?';
+        var h = {};
+        IPTV.app.setReceiver({
+          onData: function (str, from) {
+            IPTV.app.setReceiver(null);
+            if (h.close) h.close(null);
+            ui.popup({
+              title: t('transfer.confirmTitle'),
+              body: t('transfer.confirm', { from: from }),
+              buttons: [{ label: t('transfer.replace'), value: true, primary: true }, { label: t('btn.cancel'), value: null }]
+            }).then(function (ok) {
+              if (!ok) return;
+              if (IPTV.store.importAll(str)) afterImport(); else ui.toast(t('settings.importError'));
+            });
+          }
+        });
+        ui.popup({
+          title: t('transfer.receive'), handle: h,
+          body: t('transfer.waiting', { ip: ip }),
+          buttons: [{ label: t('btn.cancel'), value: null }]
+        }).then(function () { IPTV.app.setReceiver(null); }); // Annuler / Retour : plus rien n'est accepté
+      }
+
       R.backup = function () {
         panel.appendChild(head(t('settings.backup')));
         panel.appendChild(btn(t('settings.export'), 'primary', showExport));
@@ -6025,6 +6077,9 @@ IPTV.BETA = true;
             IPTV.app.exportToFile().then(function (p) { ui.toast(t('settings.exportedTo', { path: p })); }, function (e) { ui.toast(errMsg(e), 5000); });
           }));
         }
+        // Transfert direct vers / depuis l'autre TV (même Wi-Fi)
+        panel.appendChild(btn(t('transfer.send'), '', sendTransfer));
+        if (IPTV.app.canReceive()) panel.appendChild(btn(t('transfer.receive'), '', receiveTransfer));
         panel.appendChild(btn(t('settings.importCode'), '', function () {
           ui.keyboard('', { title: t('settings.exportCode') }).then(function (v) {
             if (v === null || !String(v).trim()) return;
@@ -6955,6 +7010,38 @@ IPTV.BETA = true;
       if (!IPTV.store.importAll(s)) throw new Error(t('settings.importError'));
       return true;
     });
+  };
+
+  /* ---------- Transfert entre TV du réseau local ----------
+   * L'envoi marche partout (XHR) ; la réception seulement sur Google TV (serveur de la coquille Android, port 8790).
+   * Une réception n'est acceptée que si l'écran « Recevoir » est ouvert (app.receiver), puis après confirmation.
+   */
+  app.TRANSFER_PORT = 8790;
+  app.canReceive = function () { return !!(window.AndroidApp && AndroidApp.setReceiving); };
+  app.sendTransfer = function (ip) {
+    var data = IPTV.store.exportAll();
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('POST', 'http://' + ip + ':' + app.TRANSFER_PORT + '/transfer', true);
+      x.timeout = 20000;
+      x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8'); // pas de pré-vérification CORS
+      x.onload = function () {
+        if (x.status === 200) resolve();
+        else reject(new Error(x.status === 409 ? t('transfer.unreachable', { ip: ip }) : 'HTTP ' + x.status));
+      };
+      x.onerror = function () { reject(new Error(t('transfer.unreachable', { ip: ip }))); };
+      x.ontimeout = function () { reject(new Error(t('transfer.unreachable', { ip: ip }))); };
+      x.send(data);
+    });
+  };
+  var receiver = null; // { onData(str, from) } posé par l'écran « Recevoir »
+  app.setReceiver = function (r) {
+    receiver = r || null;
+    try { if (window.AndroidApp && AndroidApp.setReceiving) AndroidApp.setReceiving(!!receiver); } catch (e) { /* ancienne coquille */ }
+  };
+  window.__transfer = function (str, from) {
+    var r = receiver;
+    if (r && typeof r.onData === 'function') r.onData(String(str || ''), String(from || ''));
   };
 
   IPTV.app = app;

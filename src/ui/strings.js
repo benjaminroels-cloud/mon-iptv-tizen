@@ -151,6 +151,17 @@
     'settings.exportCode': 'Code de sauvegarde',
     'settings.importDone': 'Sauvegarde importée',
     'settings.importError': 'Sauvegarde invalide',
+    'transfer.send': '📡 Envoyer vers une autre TV',
+    'transfer.receive': '📥 Recevoir d\'une autre TV',
+    'transfer.ipTitle': 'Adresse de l\'autre TV (affichée dans « Recevoir d\'une autre TV »)',
+    'transfer.badIp': 'Adresse invalide (exemple : 192.168.86.59)',
+    'transfer.sending': 'Envoi des profils…',
+    'transfer.sent': 'Profils envoyés : confirmez sur l\'autre TV',
+    'transfer.unreachable': 'TV {ip} injoignable : « Recevoir d\'une autre TV » doit être ouvert sur elle, sur le même Wi-Fi',
+    'transfer.waiting': 'Adresse de cette TV : {ip}\n\nSur l\'autre TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez cette adresse.\n\nLes profils, l\'historique, les favoris, les réglages et les identifiants IPTV seront copiés ici.',
+    'transfer.confirmTitle': 'Profils reçus',
+    'transfer.confirm': 'Profils reçus de la TV {from}. Remplacer toutes les données de cette TV ? (Une copie de l\'état actuel est gardée.)',
+    'transfer.replace': 'Remplacer',
 
     'kids.exitPin': 'Code PIN parent requis pour quitter le profil Enfant',
 

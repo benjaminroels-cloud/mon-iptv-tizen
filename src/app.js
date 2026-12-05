@@ -212,6 +212,38 @@
     });
   };
 
+  /* ---------- Transfert entre TV du réseau local ----------
+   * L'envoi marche partout (XHR) ; la réception seulement sur Google TV (serveur de la coquille Android, port 8790).
+   * Une réception n'est acceptée que si l'écran « Recevoir » est ouvert (app.receiver), puis après confirmation.
+   */
+  app.TRANSFER_PORT = 8790;
+  app.canReceive = function () { return !!(window.AndroidApp && AndroidApp.setReceiving); };
+  app.sendTransfer = function (ip) {
+    var data = IPTV.store.exportAll();
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('POST', 'http://' + ip + ':' + app.TRANSFER_PORT + '/transfer', true);
+      x.timeout = 20000;
+      x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8'); // pas de pré-vérification CORS
+      x.onload = function () {
+        if (x.status === 200) resolve();
+        else reject(new Error(x.status === 409 ? t('transfer.unreachable', { ip: ip }) : 'HTTP ' + x.status));
+      };
+      x.onerror = function () { reject(new Error(t('transfer.unreachable', { ip: ip }))); };
+      x.ontimeout = function () { reject(new Error(t('transfer.unreachable', { ip: ip }))); };
+      x.send(data);
+    });
+  };
+  var receiver = null; // { onData(str, from) } posé par l'écran « Recevoir »
+  app.setReceiver = function (r) {
+    receiver = r || null;
+    try { if (window.AndroidApp && AndroidApp.setReceiving) AndroidApp.setReceiving(!!receiver); } catch (e) { /* ancienne coquille */ }
+  };
+  window.__transfer = function (str, from) {
+    var r = receiver;
+    if (r && typeof r.onData === 'function') r.onData(String(str || ''), String(from || ''));
+  };
+
   IPTV.app = app;
   IPTV.boot = app.boot;
 })(window.IPTV);

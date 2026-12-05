@@ -233,6 +233,7 @@
         modal.close();
         resolve(v === undefined ? null : v);
       }
+      if (o.handle) o.handle.close = close; // fermeture par le code appelant (ex. réception d'un transfert)
       var box = el('div.popup');
       if (o.title) box.appendChild(el('h2.popup-title', { text: o.title }));
       if (o.body) {
