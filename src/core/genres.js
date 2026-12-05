@@ -85,6 +85,43 @@
   }
 
   var genres = {};
+  genres.categoryName = categoryName;
+
+  /*
+   * Langue d'un film / d'une série d'après les marqueurs du nom et de la catégorie
+   * (« EN - Titre », « |FR| Films », « Films VOSTFR », « Netflix US »…) : 'fr', 'other' ou '' (inconnue).
+   * Français : FR, VF, TRUEFRENCH, MULTI (piste FR) et pays francophones. VOSTFR = version originale → 'other'.
+   */
+  var FR_TOK = /^(FR|FRA|FRANCE|FRENCH|FRANCAIS|VF|VFF|VFQ|VFI|TRUEFRENCH|MULTI|BE|BEL|CH|CA|QC|QUEBEC)$/;
+  var OTHER_TOK = /^(EN|ENG|ENGLISH|UK|US|USA|VO|VOST|VOSTFR|SUBFRENCH|DE|GER|GERMAN|ES|ESP|SPANISH|LATINO|IT|ITA|NL|PT|BR|AR|ARAB|TR|TURK|PL|RU|IN|HINDI|KR|KOREAN|JP|JAP|CN|NORDIC|SE|DK|NO|FI|GR|RO|AL|EX[- ]?YU)$/;
+  var langCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function deaccent(s) {
+    try { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return String(s || ''); }
+  }
+  // Marqueurs retenus : mots longs (VOSTFR, ENGLISH…) quelle que soit la casse ; codes courts (EN, DE, IT…)
+  // seulement en MAJUSCULES, pour ne pas confondre « Robots en Fusion », « Films de Noël », « Us »
+  function markers(s) {
+    return deaccent(s).split(/[^A-Za-z0-9]+/).filter(function (t) {
+      return t && (t.length >= 4 || t === t.toUpperCase());
+    }).map(function (t) { return t.toUpperCase(); });
+  }
+  // Nom du titre : code en préfixe délimité (« EN - », « |EN| », « [EN] », « EN: »), code entre crochets, ou mot long
+  function nameMarkers(name) {
+    var s = deaccent(name), out = [], m = s.match(/^\s*[|[(]?\s*([A-Za-z]{2,10})\s*[|\]):\-–]/);
+    if (m) out.push(m[1].toUpperCase());
+    s.replace(/[[(|]\s*([A-Za-z]{2,10})\s*[\])|]/g, function (x, t) { out.push(t.toUpperCase()); return x; });
+    s.split(/[^A-Za-z0-9]+/).forEach(function (t) { if (t.length >= 4) out.push(t.toUpperCase()); });
+    return out;
+  }
+  genres.lang = function (item) {
+    if (!item) return '';
+    if (langCache && langCache.has(item)) return langCache.get(item);
+    var all = nameMarkers(item.name).concat(markers(categoryName(item.categoryId))), out = '';
+    if (all.some(function (t) { return FR_TOK.test(t); })) out = 'fr';
+    else if (all.some(function (t) { return OTHER_TOK.test(t); })) out = 'other';
+    if (langCache) langCache.set(item, out);
+    return out;
+  };
 
   genres.list = function () { return LIST.slice(); };
   genres.get = function (id) { return LIST.filter(function (g) { return g.id === id; })[0] || null; };

@@ -303,6 +303,17 @@
           if (!p) return;
           ui.show('likes', { profileId: p.id });
         }, 'likes'));
+        // Langue des recommandations (accueil : Recommandé, Parce que…, Ajoutés récemment)
+        var s = IPTV.store.get('settings', {}) || {}, fr = (s.recoLang || 'fr') === 'fr';
+        panel.appendChild(head(t('recoLang.title')));
+        panel.appendChild(note(t('recoLang.note')));
+        panel.appendChild(btn(t(fr ? 'recoLang.fr' : 'recoLang.all'), fr ? 'on' : '', function () {
+          var s2 = IPTV.store.get('settings', {}) || {};
+          s2.recoLang = fr ? 'all' : 'fr';
+          IPTV.store.set('settings', s2);
+          bus.emit('catalog:updated', { fresh: false }); // l'accueil recalcule ses rangées
+          rerender('recoLang');
+        }, 'recoLang'));
       };
 
       R.kids = function () {

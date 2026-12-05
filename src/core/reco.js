@@ -44,9 +44,13 @@
     return C.byId(e.itemId);
   }
 
+  // Langue des suggestions (Paramètres → Catégories) : 'fr' par défaut = pas de titre marqué dans une autre langue
+  function frOnly() { return ((IPTV.store.get('settings', {}) || {}).recoLang || 'fr') === 'fr'; }
+
   function pool() {
-    var C = IPTV.catalog;
-    return C.items('movie').concat(C.items('series'));
+    var C = IPTV.catalog, list = C.items('movie').concat(C.items('series'));
+    if (frOnly() && IPTV.genres && IPTV.genres.lang) list = list.filter(function (it) { return IPTV.genres.lang(it) !== 'other'; });
+    return list;
   }
 
   // Exclut ce qui est vu (film vu, série entièrement vue) ou en cours
@@ -181,7 +185,7 @@
     return [P.currentId(), IPTV.kids && IPTV.kids.active() ? 'k' : '',
       IPTV.watch.history().map(function (e) { return e.itemId + ':' + (e.updated || 0) + (e.done ? 'd' : ''); }).join(','),
       P.favs().join(','), P.likes ? P.likes().join(',') : '',
-      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null)].join('|');
+      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null), s.recoLang || 'fr'].join('|');
   }
   function memoize(name, fn) {
     return function (n) {

@@ -1057,3 +1057,40 @@ test('favoris liés entre playlists (films, chaînes)', () => {
   assert.ok(!P.isFav(filmB.id));
   assert.ok(!P.favs().includes(film.id));
 });
+
+test('langue des recommandations : titres EN écartés', () => {
+  const I = withProfile(), G = I.genres;
+  I.catalog._setData({ live: [], series: [], epgUrls: [], loadedAt: Date.now(),
+    categories: [{ id: 'cfr', kind: 'movie', name: 'FR | Action' }, { id: 'cen', kind: 'movie', name: 'EN | Action' }, { id: 'cx', kind: 'movie', name: 'Action' }],
+    movie: [
+      { id: 'a', kind: 'movie', name: 'Film A', categoryId: 'cfr', rating: 8 },
+      { id: 'b', kind: 'movie', name: 'Film B', categoryId: 'cen', rating: 9 },
+      { id: 'c', kind: 'movie', name: 'EN - Film C', categoryId: 'cx', rating: 9 },
+      { id: 'd', kind: 'movie', name: 'Film D', categoryId: 'cx', rating: 7 },
+      { id: 'e', kind: 'movie', name: 'Film E VOSTFR', categoryId: 'cx', rating: 7 },
+      { id: 'f', kind: 'movie', name: 'Les Enfants du marais', categoryId: 'cx', rating: 6 }] });
+  assert.equal(G.lang(I.catalog.byId('a')), 'fr');
+  assert.equal(G.lang(I.catalog.byId('b')), 'other');
+  assert.equal(G.lang(I.catalog.byId('c')), 'other');
+  assert.equal(G.lang(I.catalog.byId('d')), '');
+  assert.equal(G.lang(I.catalog.byId('f')), '');
+  const ids = I.reco.recommended(10).map((x) => x.id).sort();
+  assert.deepEqual(ids, ['a', 'd', 'f']);
+  const s = I.store.get('settings'); s.recoLang = 'all'; I.store.set('settings', s);
+  assert.equal(I.reco.recommended(10).length, 6);
+});
+
+test('langue : pas de faux positif sur les mots français', () => {
+  const I = withProfile(), G = I.genres;
+  I.catalog._setData({ live: [], series: [], epgUrls: [], loadedAt: Date.now(),
+    categories: [{ id: 'k', kind: 'movie', name: 'Films de Noël' }, { id: 'u', kind: 'movie', name: 'Netflix US' }, { id: 'v', kind: 'movie', name: 'English Movies' }],
+    movie: [
+      { id: '1', kind: 'movie', name: 'Robots en Fusion (2027)', categoryId: 'k' },
+      { id: '2', kind: 'movie', name: 'Us (2019)', categoryId: 'k' },
+      { id: '3', kind: 'movie', name: 'Film', categoryId: 'u' },
+      { id: '4', kind: 'movie', name: 'Film', categoryId: 'v' },
+      { id: '5', kind: 'movie', name: '[EN] Film', categoryId: 'k' },
+      { id: '6', kind: 'movie', name: '|FR| Film', categoryId: 'v' }] });
+  const L = (id) => G.lang(I.catalog.byId(id));
+  assert.deepEqual(['1', '2', '3', '4', '5', '6'].map(L), ['', '', 'other', 'other', 'other', 'fr']);
+});

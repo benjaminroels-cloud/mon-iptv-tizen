@@ -244,6 +244,7 @@
 
   // Toutes les catégories d'un type, sans filtre (pour les Paramètres)
   catalog.allCategories = function (kind) {
+    if (!kind) return data.categories.slice(); // tous types (noms de catégorie pour les styles et la langue)
     return data.categories.filter(function (c) { return c.kind === kind; });
   };
 

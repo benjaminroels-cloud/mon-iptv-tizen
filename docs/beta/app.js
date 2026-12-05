@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052050 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052103 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052050";
+IPTV.VERSION = "1.2.13-test.12052103";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -410,6 +410,10 @@ IPTV.BETA = true;
     'transfer.confirmTitle': 'Profils reçus',
     'transfer.confirm': 'Profils reçus de la TV {from}. Remplacer toutes les données de cette TV ? (Une copie de l\'état actuel est gardée.)',
     'transfer.replace': 'Remplacer',
+    'recoLang.title': 'Langue des recommandations',
+    'recoLang.note': 'Titres marqués dans une autre langue (EN, US, VOSTFR…, dans le nom ou la catégorie) écartés des suggestions de l’accueil. Ils restent dans Films et Séries.',
+    'recoLang.fr': 'Français uniquement : activé',
+    'recoLang.all': 'Français uniquement : désactivé (toutes langues)',
     'sync.title': 'Synchronisation des TV',
     'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : son appli doit avoir été ouverte. Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
     'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
@@ -772,6 +776,43 @@ IPTV.BETA = true;
   }
 
   var genres = {};
+  genres.categoryName = categoryName;
+
+  /*
+   * Langue d'un film / d'une série d'après les marqueurs du nom et de la catégorie
+   * (« EN - Titre », « |FR| Films », « Films VOSTFR », « Netflix US »…) : 'fr', 'other' ou '' (inconnue).
+   * Français : FR, VF, TRUEFRENCH, MULTI (piste FR) et pays francophones. VOSTFR = version originale → 'other'.
+   */
+  var FR_TOK = /^(FR|FRA|FRANCE|FRENCH|FRANCAIS|VF|VFF|VFQ|VFI|TRUEFRENCH|MULTI|BE|BEL|CH|CA|QC|QUEBEC)$/;
+  var OTHER_TOK = /^(EN|ENG|ENGLISH|UK|US|USA|VO|VOST|VOSTFR|SUBFRENCH|DE|GER|GERMAN|ES|ESP|SPANISH|LATINO|IT|ITA|NL|PT|BR|AR|ARAB|TR|TURK|PL|RU|IN|HINDI|KR|KOREAN|JP|JAP|CN|NORDIC|SE|DK|NO|FI|GR|RO|AL|EX[- ]?YU)$/;
+  var langCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function deaccent(s) {
+    try { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return String(s || ''); }
+  }
+  // Marqueurs retenus : mots longs (VOSTFR, ENGLISH…) quelle que soit la casse ; codes courts (EN, DE, IT…)
+  // seulement en MAJUSCULES, pour ne pas confondre « Robots en Fusion », « Films de Noël », « Us »
+  function markers(s) {
+    return deaccent(s).split(/[^A-Za-z0-9]+/).filter(function (t) {
+      return t && (t.length >= 4 || t === t.toUpperCase());
+    }).map(function (t) { return t.toUpperCase(); });
+  }
+  // Nom du titre : code en préfixe délimité (« EN - », « |EN| », « [EN] », « EN: »), code entre crochets, ou mot long
+  function nameMarkers(name) {
+    var s = deaccent(name), out = [], m = s.match(/^\s*[|[(]?\s*([A-Za-z]{2,10})\s*[|\]):\-–]/);
+    if (m) out.push(m[1].toUpperCase());
+    s.replace(/[[(|]\s*([A-Za-z]{2,10})\s*[\])|]/g, function (x, t) { out.push(t.toUpperCase()); return x; });
+    s.split(/[^A-Za-z0-9]+/).forEach(function (t) { if (t.length >= 4) out.push(t.toUpperCase()); });
+    return out;
+  }
+  genres.lang = function (item) {
+    if (!item) return '';
+    if (langCache && langCache.has(item)) return langCache.get(item);
+    var all = nameMarkers(item.name).concat(markers(categoryName(item.categoryId))), out = '';
+    if (all.some(function (t) { return FR_TOK.test(t); })) out = 'fr';
+    else if (all.some(function (t) { return OTHER_TOK.test(t); })) out = 'other';
+    if (langCache) langCache.set(item, out);
+    return out;
+  };
 
   genres.list = function () { return LIST.slice(); };
   genres.get = function (id) { return LIST.filter(function (g) { return g.id === id; })[0] || null; };
@@ -1491,6 +1532,7 @@ IPTV.BETA = true;
 
   // Toutes les catégories d'un type, sans filtre (pour les Paramètres)
   catalog.allCategories = function (kind) {
+    if (!kind) return data.categories.slice(); // tous types (noms de catégorie pour les styles et la langue)
     return data.categories.filter(function (c) { return c.kind === kind; });
   };
 
@@ -2578,9 +2620,13 @@ IPTV.BETA = true;
     return C.byId(e.itemId);
   }
 
+  // Langue des suggestions (Paramètres → Catégories) : 'fr' par défaut = pas de titre marqué dans une autre langue
+  function frOnly() { return ((IPTV.store.get('settings', {}) || {}).recoLang || 'fr') === 'fr'; }
+
   function pool() {
-    var C = IPTV.catalog;
-    return C.items('movie').concat(C.items('series'));
+    var C = IPTV.catalog, list = C.items('movie').concat(C.items('series'));
+    if (frOnly() && IPTV.genres && IPTV.genres.lang) list = list.filter(function (it) { return IPTV.genres.lang(it) !== 'other'; });
+    return list;
   }
 
   // Exclut ce qui est vu (film vu, série entièrement vue) ou en cours
@@ -2715,7 +2761,7 @@ IPTV.BETA = true;
     return [P.currentId(), IPTV.kids && IPTV.kids.active() ? 'k' : '',
       IPTV.watch.history().map(function (e) { return e.itemId + ':' + (e.updated || 0) + (e.done ? 'd' : ''); }).join(','),
       P.favs().join(','), P.likes ? P.likes().join(',') : '',
-      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null)].join('|');
+      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null), s.recoLang || 'fr'].join('|');
   }
   function memoize(name, fn) {
     return function (n) {
@@ -6419,6 +6465,17 @@ IPTV.BETA = true;
           if (!p) return;
           ui.show('likes', { profileId: p.id });
         }, 'likes'));
+        // Langue des recommandations (accueil : Recommandé, Parce que…, Ajoutés récemment)
+        var s = IPTV.store.get('settings', {}) || {}, fr = (s.recoLang || 'fr') === 'fr';
+        panel.appendChild(head(t('recoLang.title')));
+        panel.appendChild(note(t('recoLang.note')));
+        panel.appendChild(btn(t(fr ? 'recoLang.fr' : 'recoLang.all'), fr ? 'on' : '', function () {
+          var s2 = IPTV.store.get('settings', {}) || {};
+          s2.recoLang = fr ? 'all' : 'fr';
+          IPTV.store.set('settings', s2);
+          bus.emit('catalog:updated', { fresh: false }); // l'accueil recalcule ses rangées
+          rerender('recoLang');
+        }, 'recoLang'));
       };
 
       R.kids = function () {
