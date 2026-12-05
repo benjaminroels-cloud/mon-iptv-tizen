@@ -95,6 +95,7 @@
     if (opts.offline) ui.toast(t('offline'), 4000);
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
+    IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
     startData().then(function () { app.showProfiles(); });
   };
 

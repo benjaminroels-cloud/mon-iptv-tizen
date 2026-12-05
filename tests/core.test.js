@@ -429,7 +429,8 @@ test('watch : mark / markMany', () => {
   W.mark('m', false);
   assert.equal(W.status('m'), 'none');
   W.mark('x', true); W.mark('x', false);
-  assert.equal(W.get('x'), null, 'entrée sans méta supprimée');
+  assert.equal(W.status('x'), 'none', 'entrée gardée non vue (la synchronisation propage le retrait)');
+  assert.equal(W.get('x').done, false);
   const eps = [1, 2, 3].map((n) => ({ id: 'e' + n, seriesId: 'S', season: 1, episode: n, name: 'ep' + n }));
   W.markMany(eps, true);
   assert.equal(W.seriesStatus('S', ['e1', 'e2', 'e3']), 'done');
@@ -940,4 +941,48 @@ test('newcontent : marquer la nouvelle saison vue lève le ruban', async () => {
   const s2 = r2.series.find((s) => s.id === pixel.id)._episodes.filter((e) => e.season === 2);
   I.watch.markMany(s2, true);
   assert.equal(I.newcontent.alerts().length, 0);
+});
+
+// ---------------------------------------------------------------- synchronisation entre TV
+test('sync.mergeDocs : suivi le plus récent, favoris modifiés en dernier, profils supprimés', () => {
+  const I = H.fresh(), S = I.sync;
+  const a = { deleted: {}, profiles: {
+    p1: { meta: { id: 'p1', name: 'Ben', created: 1 }, watch: { m: { pos: 100, updated: 10 }, n: { pos: 5, updated: 50 } }, favs: ['x'], favsAt: 20 },
+    p2: { meta: { id: 'p2', name: 'Old', created: 1 }, watch: {}, favs: [], favsAt: 0 } } };
+  const b = { deleted: { p2: 99 }, profiles: {
+    p1: { meta: { id: 'p1', name: 'Benjamin', created: 1, updated: 30 }, watch: { m: { pos: 900, updated: 40 }, n: { pos: 1, updated: 2 } }, favs: ['x', 'y'], favsAt: 30 },
+    p3: { meta: { id: 'p3', name: 'Kid', created: 5 }, watch: {}, favs: [], favsAt: 0 } } };
+  const m = S.mergeDocs(a, b);
+  assert.deepEqual(Object.keys(m.profiles).sort(), ['p1', 'p3']);
+  assert.equal(m.profiles.p1.meta.name, 'Benjamin');
+  assert.equal(m.profiles.p1.watch.m.pos, 900);
+  assert.equal(m.profiles.p1.watch.n.pos, 5);
+  assert.deepEqual(m.profiles.p1.favs, ['x', 'y']);
+  assert.equal(m.deleted.p2, 99);
+  assert.deepEqual(S.mergeDocs(m, a), S.mergeDocs(a, m), 'ordre indifférent');
+});
+
+test('sync : localDoc / applyDoc entre deux TV (sans PIN ni identifiants)', () => {
+  // TV 1
+  let I = H.fresh(); I.store.migrate();
+  const p = I.profiles.create({ name: 'Ben', pin: '1234' });
+  I.profiles.select(p.id);
+  I.watch.setProgress('film', 1200, 7200, { kind: 'movie' });
+  I.profiles.toggleFav('chaine');
+  I.store.set('sources', [{ id: 's', url: 'http://secret', user: 'u', pass: 'p' }]);
+  const doc1 = JSON.parse(JSON.stringify(I.sync.localDoc()));
+  assert.ok(!JSON.stringify(doc1).includes('secret') && !JSON.stringify(doc1).includes('1234'));
+  // TV 2 : vide
+  I = H.fresh(); I.store.migrate();
+  const ch = I.sync.applyDoc(I.sync.mergeDocs({}, doc1));
+  assert.ok(ch.profiles && ch.watch && ch.favs);
+  assert.equal(I.profiles.list().length, 1);
+  I.profiles.select(p.id);
+  assert.equal(I.watch.resumePos('film'), 1200);
+  assert.ok(I.profiles.isFav('chaine'));
+  // Suppression propagée
+  I.profiles.remove(p.id);
+  const doc2 = I.sync.localDoc();
+  const back = I.sync.mergeDocs(doc1, doc2);
+  assert.deepEqual(Object.keys(back.profiles), []);
 });

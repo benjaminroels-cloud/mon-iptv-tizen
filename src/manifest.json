@@ -18,6 +18,7 @@
     "core/watch.js",
     "core/newcontent.js",
     "core/reco.js",
+    "core/sync.js",
     "ui/nav.js",
     "ui/components.js",
     "ui/screens/profiles.js",

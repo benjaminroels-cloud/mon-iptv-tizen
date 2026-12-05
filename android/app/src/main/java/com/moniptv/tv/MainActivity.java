@@ -139,7 +139,16 @@ public class MainActivity extends Activity {
             if (line.toLowerCase().startsWith("content-length:")) len = Integer.parseInt(line.substring(15).trim());
         }
         String status = "200 OK", body = "MonIPTV";
-        if (first.startsWith("POST /transfer") && !receiving) {
+        if (first.startsWith("GET /sync")) {
+            body = syncGet();
+        } else if (first.startsWith("POST /sync")) {
+            int rev = -1;
+            int qi = first.indexOf("rev=");
+            if (qi > 0) { try { rev = Integer.parseInt(first.substring(qi + 4).split("[ &]")[0]); } catch (Exception e) { rev = -1; } }
+            byte[] data = readBody(in, len);
+            int nr = data == null ? -1 : syncPut(rev, new String(data, StandardCharsets.UTF_8));
+            if (nr < 0) { status = "409 Conflict"; body = "rev"; } else body = "{\"rev\":" + nr + "}";
+        } else if (first.startsWith("POST /transfer") && !receiving) {
             status = "409 Conflict"; body = "closed"; // écran « Recevoir » fermé : l'envoyeur l'affiche
         } else if (first.startsWith("POST /transfer") && len > 0 && len <= TRANSFER_MAX) {
             byte[] data = new byte[len];
@@ -158,6 +167,50 @@ public class MainActivity extends Activity {
                 + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         os.write(out);
         os.flush();
+    }
+
+    private static byte[] readBody(InputStream in, int len) throws Exception {
+        if (len <= 0 || len > TRANSFER_MAX) return null;
+        byte[] data = new byte[len];
+        int off = 0, r;
+        while (off < len && (r = in.read(data, off, len - off)) > 0) off += r;
+        return off == len ? data : null;
+    }
+
+    /*
+     * Relais de synchronisation (src/core/sync.js) : un document JSON + une révision, gardés dans un fichier.
+     * Écriture refusée (-1) si la révision envoyée n'est plus la bonne : le client relit et refusionne.
+     */
+    private final Object syncLock = new Object();
+    private java.io.File syncFile() { return new java.io.File(getFilesDir(), "sync.json"); }
+
+    String syncGet() {
+        synchronized (syncLock) {
+            try {
+                java.io.File f = syncFile();
+                if (!f.exists()) return "{\"rev\":0,\"doc\":null}";
+                byte[] b = new byte[(int) f.length()];
+                java.io.FileInputStream is = new java.io.FileInputStream(f);
+                try { int off = 0, r; while (off < b.length && (r = is.read(b, off, b.length - off)) > 0) off += r; } finally { is.close(); }
+                return new String(b, StandardCharsets.UTF_8);
+            } catch (Exception e) { return "{\"rev\":0,\"doc\":null}"; }
+        }
+    }
+
+    int syncPut(int rev, String doc) {
+        synchronized (syncLock) {
+            try {
+                int cur = new JSONObject(syncGet()).optInt("rev", 0);
+                if (rev != cur) return -1;
+                new JSONObject(doc); // refuse un document invalide
+                int nr = cur + 1;
+                java.io.File tmp = new java.io.File(getFilesDir(), "sync.tmp");
+                java.io.FileOutputStream os = new java.io.FileOutputStream(tmp);
+                try { os.write(("{\"rev\":" + nr + ",\"doc\":" + doc + "}").getBytes(StandardCharsets.UTF_8)); } finally { os.close(); }
+                if (!tmp.renameTo(syncFile())) { syncFile().delete(); if (!tmp.renameTo(syncFile())) return -1; }
+                return nr;
+            } catch (Exception e) { return -1; }
+        }
     }
 
     /** Adresse IPv4 de la TV sur le réseau local (affichée à l'écran « Recevoir ») */
@@ -377,6 +430,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String ip() { return localIp(); }
         @JavascriptInterface public int transferPort() { return TRANSFER_PORT; }
         @JavascriptInterface public void setReceiving(boolean on) { receiving = on; }
+        @JavascriptInterface public String syncGet() { return MainActivity.this.syncGet(); }
+        @JavascriptInterface public int syncPut(int rev, String doc) { return MainActivity.this.syncPut(rev, doc); }
     }
 
     @Override protected void onPause() {

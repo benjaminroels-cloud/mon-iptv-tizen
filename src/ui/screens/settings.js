@@ -15,6 +15,7 @@
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
     { id: 'backup', label: 'settings.backup' },
+    { id: 'sync', label: 'sync.title' },
     { id: 'profile', label: 'settings.switchProfile' }
   ];
   var KIND_LABEL = { live: 'settings.live', movie: 'settings.movies', series: 'settings.series' };
@@ -437,6 +438,48 @@
           buttons: [{ label: t('btn.cancel'), value: null }]
         }).then(function () { IPTV.app.setReceiver(null); }); // Annuler / Retour : plus rien n'est accepté
       }
+
+      // Synchronisation avec l'autre TV : le Chromecast est le relais, la Samsung lui parle
+      R.sync = function () {
+        var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
+        panel.appendChild(head(t('sync.title')));
+        panel.appendChild(note(t('sync.note')));
+        if (S.isHub()) {
+          panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
+        } else {
+          var ip = IPTV.store.get('sync.hub', '');
+          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), ip ? '' : 'primary', function () {
+            ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
+              var nip = String(v || '').trim();
+              if (!nip) return;
+              if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(nip)) { ui.toast(t('transfer.badIp'), 5000); return; }
+              IPTV.store.set('sync.hub', nip);
+              IPTV.store.set('sync.on', true);
+              rerender('sync-now');
+              S.now();
+            });
+          }, 'sync-hub'));
+        }
+        panel.appendChild(btn(t(on ? 'sync.on' : 'sync.off'), on ? 'primary' : '', function () {
+          IPTV.store.set('sync.on', !on);
+          rerender('sync-toggle');
+          if (!on) S.now();
+        }, 'sync-toggle'));
+        if (S.enabled()) {
+          var b = btn(t('sync.now'), '', function () {
+            b.textContent = t('sync.running');
+            S.now().then(function (ok) {
+              if (!panel.isConnected) return;
+              ui.toast(t(ok ? 'sync.done' : 'sync.failed', { err: S.status().err }), 5000);
+              rerender('sync-now');
+            });
+          }, 'sync-now');
+          panel.appendChild(b);
+          var st = S.status();
+          panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
+            st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
+        }
+      };
 
       R.backup = function () {
         panel.appendChild(head(t('settings.backup')));

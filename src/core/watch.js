@@ -69,7 +69,7 @@
     else if (e.dur) e.pos = e.dur;
     e.updated = Date.now();
     if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
-    if (!done && !e.seriesId && !e.kind) delete w[itemId]; else w[itemId] = e;
+    w[itemId] = e; // gardée même « non vue » (pos 0) : la synchronisation propage ainsi le retrait
     save(w);
     if (done && IPTV.newcontent) IPTV.newcontent.onEpisodesMarked([itemId]);
     IPTV.bus.emit('watch:changed', itemId);

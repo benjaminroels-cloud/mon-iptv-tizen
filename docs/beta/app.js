@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12051952 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052000 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12051952";
+IPTV.VERSION = "1.2.13-test.12052000";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -409,6 +409,19 @@ IPTV.BETA = true;
     'transfer.confirmTitle': 'Profils reçus',
     'transfer.confirm': 'Profils reçus de la TV {from}. Remplacer toutes les données de cette TV ? (Une copie de l\'état actuel est gardée.)',
     'transfer.replace': 'Remplacer',
+    'sync.title': 'Synchronisation des TV',
+    'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : son appli doit avoir été ouverte. Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
+    'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
+    'sync.setHub': 'Saisir l\'adresse du Chromecast',
+    'sync.hubIp': 'Relais : {ip} (modifier)',
+    'sync.hubTitle': 'Adresse du Chromecast (affichée dans ses Paramètres → Synchronisation)',
+    'sync.on': 'Synchronisation : activée',
+    'sync.off': 'Synchronisation : désactivée',
+    'sync.now': 'Synchroniser maintenant',
+    'sync.running': 'Synchronisation…',
+    'sync.done': 'Synchronisé',
+    'sync.failed': 'Synchronisation impossible ({err}) : l\'appli du Chromecast est-elle ouverte ?',
+    'sync.last': 'Dernière synchronisation : {time}',
 
     'kids.exitPin': 'Code PIN parent requis pour quitter le profil Enfant',
 
@@ -1820,6 +1833,7 @@ IPTV.BETA = true;
     var list = all().map(function (p) {
       if (p.id !== id) return p;
       ['name', 'avatar', 'type', 'pin', 'likes'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      p.updated = Date.now(); // synchronisation : la version la plus récente gagne
       return p;
     });
     save(list);
@@ -1839,6 +1853,10 @@ IPTV.BETA = true;
     store.keys().forEach(function (k) { if (k.indexOf('p.' + id + '.') === 0) store.del(k); });
     if (currentId === id) currentId = null;
     if (store.get('lastProfile') === id) store.del('lastProfile');
+    // Synchronisation : la suppression doit aussi s'appliquer sur l'autre TV
+    var dead = store.get('sync.deleted', {}) || {};
+    dead[id] = Date.now();
+    store.set('sync.deleted', dead);
     IPTV.bus.emit('profiles:changed');
   };
 
@@ -1881,6 +1899,7 @@ IPTV.BETA = true;
     var f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId); });
     if (had) f = f.filter(function (x) { return !sameItem(x, itemId); }); else f.unshift(itemId);
     profiles.setData('favs', f);
+    profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;
   };
@@ -2027,7 +2046,7 @@ IPTV.BETA = true;
     else if (e.dur) e.pos = e.dur;
     e.updated = Date.now();
     if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
-    if (!done && !e.seriesId && !e.kind) delete w[itemId]; else w[itemId] = e;
+    w[itemId] = e; // gardée même « non vue » (pos 0) : la synchronisation propage ainsi le retrait
     save(w);
     if (done && IPTV.newcontent) IPTV.newcontent.onEpisodesMarked([itemId]);
     IPTV.bus.emit('watch:changed', itemId);
@@ -2497,6 +2516,207 @@ IPTV.BETA = true;
   };
 
   IPTV.reco = reco;
+})(window.IPTV);
+
+
+/* ---- core/sync.js ---- */
+(function (IPTV) {
+  'use strict';
+  /*
+   * Synchronisation locale entre TV (même Wi-Fi). Le Chromecast (coquille Android) sert de relais :
+   * il garde un document partagé (GET/POST http://<relais>:8790/sync, révision optimiste). Chaque TV :
+   * lit le document, le fusionne avec ses données, applique le résultat chez elle, renvoie le résultat.
+   * Fusion (pure, testée) : par profil, chaque entrée de suivi garde la plus récente (`updated`), les favoris
+   * la liste modifiée en dernier (`favsAt`), les profils leur version la plus récente ; les profils supprimés
+   * restent supprimés (pierres tombales). Ni identifiants IPTV ni codes PIN dans le document.
+   */
+  var store = IPTV.store, bus = IPTV.bus;
+  var PORT = 8790;
+  var DOC_V = 1;
+  var META_KEYS = ['id', 'name', 'avatar', 'type', 'likes', 'created', 'updated'];
+
+  function obj(x) { return x && typeof x === 'object' ? x : {}; }
+  function ts(x) { return Number(x) || 0; }
+
+  // ---------- fusion pure ----------
+  function mergeWatch(a, b) {
+    var out = {};
+    Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+    Object.keys(b).forEach(function (k) {
+      if (!out[k] || ts(b[k].updated) > ts(out[k].updated)) out[k] = b[k];
+    });
+    return out;
+  }
+
+  function mergeDocs(a, b) {
+    a = obj(a); b = obj(b);
+    var dead = {}, out = { v: DOC_V, deleted: dead, profiles: {} };
+    [obj(a.deleted), obj(b.deleted)].forEach(function (d) {
+      Object.keys(d).forEach(function (id) { dead[id] = Math.max(ts(dead[id]), ts(d[id])); });
+    });
+    var pa = obj(a.profiles), pb = obj(b.profiles);
+    var ids = Object.keys(pa).concat(Object.keys(pb).filter(function (id) { return !pa[id]; }));
+    ids.forEach(function (id) {
+      if (dead[id]) return;
+      var x = pa[id], y = pb[id];
+      if (!x || !y) { out.profiles[id] = x || y; return; }
+      var mx = obj(x.meta), my = obj(y.meta);
+      var fx = ts(x.favsAt), fy = ts(y.favsAt);
+      out.profiles[id] = {
+        meta: ts(my.updated || my.created) > ts(mx.updated || mx.created) ? my : mx,
+        watch: mergeWatch(obj(x.watch), obj(y.watch)),
+        favs: fy > fx ? (y.favs || []) : (x.favs || []),
+        favsAt: Math.max(fx, fy)
+      };
+    });
+    return out;
+  }
+
+  // ---------- données locales <-> document ----------
+  function pkey(id, name) { return 'p.' + id + '.' + name; }
+
+  function localDoc() {
+    var doc = { v: DOC_V, deleted: obj(store.get('sync.deleted', {})), profiles: {} };
+    (store.get('profiles', []) || []).forEach(function (p) {
+      var meta = {};
+      META_KEYS.forEach(function (k) { if (p[k] !== undefined) meta[k] = p[k]; });
+      doc.profiles[p.id] = {
+        meta: meta,
+        watch: obj(store.get(pkey(p.id, 'watch'), {})),
+        favs: store.get(pkey(p.id, 'favs'), []) || [],
+        favsAt: ts(store.get(pkey(p.id, 'favsAt'), 0))
+      };
+    });
+    return doc;
+  }
+
+  // Écrit chez soi ce qui diffère ; renvoie true si quelque chose a changé
+  function applyDoc(doc) {
+    var changed = { profiles: false, watch: false, favs: false };
+    var dead = obj(doc.deleted), prof = obj(doc.profiles);
+    var localDead = obj(store.get('sync.deleted', {}));
+    if (JSON.stringify(localDead) !== JSON.stringify(dead)) store.set('sync.deleted', dead);
+
+    var list = (store.get('profiles', []) || []).filter(function (p) {
+      if (!dead[p.id]) return true;
+      store.keys().forEach(function (k) { if (k.indexOf('p.' + p.id + '.') === 0) store.del(k); });
+      changed.profiles = true;
+      return false;
+    });
+    Object.keys(prof).forEach(function (id) {
+      var r = prof[id], m = obj(r.meta), cur = null, i;
+      for (i = 0; i < list.length; i++) if (list[i].id === id) cur = list[i];
+      if (!cur) {
+        cur = { id: id, pin: null, likes: [] };
+        list.push(cur);
+        changed.profiles = true;
+      }
+      if (ts(m.updated || m.created) > ts(cur.updated || cur.created) || !cur.name) {
+        META_KEYS.forEach(function (k) { if (m[k] !== undefined) cur[k] = m[k]; });
+        changed.profiles = true;
+      }
+      var w = obj(r.watch);
+      if (JSON.stringify(w) !== JSON.stringify(obj(store.get(pkey(id, 'watch'), {})))) {
+        store.set(pkey(id, 'watch'), w); changed.watch = true;
+      }
+      if (ts(r.favsAt) > ts(store.get(pkey(id, 'favsAt'), 0))) {
+        store.set(pkey(id, 'favs'), r.favs || []);
+        store.set(pkey(id, 'favsAt'), ts(r.favsAt));
+        changed.favs = true;
+      }
+    });
+    if (changed.profiles) store.set('profiles', list);
+    return changed;
+  }
+
+  // ---------- transport ----------
+  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
+  function hubIp() { return store.get('sync.hub', ''); }
+
+  function http(method, url, body) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open(method, url, true);
+      x.timeout = 15000;
+      if (body !== undefined) x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+      x.onload = function () { resolve({ status: x.status, text: x.responseText }); };
+      x.onerror = function () { reject(new Error('réseau')); };
+      x.ontimeout = function () { reject(new Error('délai')); };
+      x.send(body);
+    });
+  }
+
+  // { rev, doc } du relais
+  function hubGet() {
+    if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
+      if (r.status !== 200) throw new Error('HTTP ' + r.status);
+      return JSON.parse(r.text);
+    });
+  }
+  // true si écrit, false si la révision a changé entre-temps (conflit : recommencer)
+  function hubPut(rev, doc) {
+    var s = JSON.stringify(doc);
+    if (isHub()) return Promise.resolve(AndroidApp.syncPut(rev, s) >= 0);
+    return http('POST', 'http://' + hubIp() + ':' + PORT + '/sync?rev=' + rev, s).then(function (r) {
+      if (r.status === 409) return false;
+      if (r.status !== 200) throw new Error('HTTP ' + r.status);
+      return true;
+    });
+  }
+
+  var sync = { PORT: PORT, mergeDocs: mergeDocs, localDoc: localDoc, applyDoc: applyDoc, isHub: isHub };
+  var running = null, lastOk = 0, lastErr = '';
+
+  sync.enabled = function () { return isHub() ? store.get('sync.on', false) === true : !!hubIp() && store.get('sync.on', false) === true; };
+  sync.status = function () { return { ok: lastOk, err: lastErr }; };
+
+  sync.now = function () {
+    if (!sync.enabled()) return Promise.resolve(false);
+    if (running) return running;
+    var tries = 0;
+    function once() {
+      return hubGet().then(function (h) {
+        var merged = mergeDocs(h && h.doc, localDoc());
+        var ch = applyDoc(merged);
+        return hubPut(h ? h.rev : 0, merged).then(function (ok) {
+          if (!ok && ++tries < 3) return once();
+          if (ch.profiles) bus.emit('profiles:changed');
+          if (ch.watch) bus.emit('watch:changed', null);
+          if (ch.favs) bus.emit('favs:changed', null);
+          return ok;
+        });
+      });
+    }
+    running = once().then(function (ok) {
+      running = null; lastOk = Date.now(); lastErr = '';
+      bus.emit('sync:done', lastOk);
+      return ok;
+    }, function (e) {
+      running = null; lastErr = (e && e.message) || String(e);
+      bus.emit('sync:done', 0);
+      return false;
+    });
+    return running;
+  };
+
+  // Après un changement local : synchronise quelques secondes plus tard (regroupe les écritures du lecteur)
+  var timer = null;
+  function soon() {
+    if (!sync.enabled()) return;
+    clearTimeout(timer);
+    timer = setTimeout(sync.now, 4000);
+  }
+  var started = false;
+  sync.start = function () {
+    if (started) return;
+    started = true;
+    ['watch:changed', 'favs:changed'].forEach(function (ev) { bus.on(ev, function () { if (!running) soon(); }); });
+    setInterval(function () { sync.now(); }, 60000);
+    sync.now();
+  };
+
+  IPTV.sync = sync;
 })(window.IPTV);
 
 
@@ -5644,6 +5864,7 @@ IPTV.BETA = true;
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
     { id: 'backup', label: 'settings.backup' },
+    { id: 'sync', label: 'sync.title' },
     { id: 'profile', label: 'settings.switchProfile' }
   ];
   var KIND_LABEL = { live: 'settings.live', movie: 'settings.movies', series: 'settings.series' };
@@ -6066,6 +6287,48 @@ IPTV.BETA = true;
           buttons: [{ label: t('btn.cancel'), value: null }]
         }).then(function () { IPTV.app.setReceiver(null); }); // Annuler / Retour : plus rien n'est accepté
       }
+
+      // Synchronisation avec l'autre TV : le Chromecast est le relais, la Samsung lui parle
+      R.sync = function () {
+        var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
+        panel.appendChild(head(t('sync.title')));
+        panel.appendChild(note(t('sync.note')));
+        if (S.isHub()) {
+          panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
+        } else {
+          var ip = IPTV.store.get('sync.hub', '');
+          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), ip ? '' : 'primary', function () {
+            ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
+              var nip = String(v || '').trim();
+              if (!nip) return;
+              if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(nip)) { ui.toast(t('transfer.badIp'), 5000); return; }
+              IPTV.store.set('sync.hub', nip);
+              IPTV.store.set('sync.on', true);
+              rerender('sync-now');
+              S.now();
+            });
+          }, 'sync-hub'));
+        }
+        panel.appendChild(btn(t(on ? 'sync.on' : 'sync.off'), on ? 'primary' : '', function () {
+          IPTV.store.set('sync.on', !on);
+          rerender('sync-toggle');
+          if (!on) S.now();
+        }, 'sync-toggle'));
+        if (S.enabled()) {
+          var b = btn(t('sync.now'), '', function () {
+            b.textContent = t('sync.running');
+            S.now().then(function (ok) {
+              if (!panel.isConnected) return;
+              ui.toast(t(ok ? 'sync.done' : 'sync.failed', { err: S.status().err }), 5000);
+              rerender('sync-now');
+            });
+          }, 'sync-now');
+          panel.appendChild(b);
+          var st = S.status();
+          panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
+            st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
+        }
+      };
 
       R.backup = function () {
         panel.appendChild(head(t('settings.backup')));
@@ -6895,6 +7158,7 @@ IPTV.BETA = true;
     if (opts.offline) ui.toast(t('offline'), 4000);
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
+    IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
     startData().then(function () { app.showProfiles(); });
   };
 

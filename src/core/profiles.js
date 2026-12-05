@@ -24,6 +24,7 @@
     var list = all().map(function (p) {
       if (p.id !== id) return p;
       ['name', 'avatar', 'type', 'pin', 'likes'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      p.updated = Date.now(); // synchronisation : la version la plus récente gagne
       return p;
     });
     save(list);
@@ -43,6 +44,10 @@
     store.keys().forEach(function (k) { if (k.indexOf('p.' + id + '.') === 0) store.del(k); });
     if (currentId === id) currentId = null;
     if (store.get('lastProfile') === id) store.del('lastProfile');
+    // Synchronisation : la suppression doit aussi s'appliquer sur l'autre TV
+    var dead = store.get('sync.deleted', {}) || {};
+    dead[id] = Date.now();
+    store.set('sync.deleted', dead);
     IPTV.bus.emit('profiles:changed');
   };
 
@@ -85,6 +90,7 @@
     var f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId); });
     if (had) f = f.filter(function (x) { return !sameItem(x, itemId); }); else f.unshift(itemId);
     profiles.setData('favs', f);
+    profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;
   };
