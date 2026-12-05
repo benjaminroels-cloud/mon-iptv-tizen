@@ -259,6 +259,21 @@
         isLive() ? { label: t('player.prevChannel'), keep: true, run: function () { previousChannel(); } }
           : { label: t('btn.markSeen'), keep: true, run: function () { markSeen(); } }
       ];
+      // Épisode : changer d'épisode, revenir à la fiche de la série
+      if (S.item.seriesId) {
+        if (hasNext()) items.push({ label: t('player.nextEp'), keep: true, run: function () { playIndex(S.index + 1); } });
+        if (S.list && S.index > 0) items.push({ label: t('player.prevEp'), keep: true, run: function () { playIndex(S.index - 1); } });
+        if (S.list && S.list.length > 1) items.push({ label: t('player.episodes') + '…', keep: true, run: function () { openPanel('episodes'); } });
+        items.push({ label: t('player.seriesPage'), keep: true, run: function () { openSeriesPage(); } });
+      }
+    } else if (kind === 'episodes') {
+      title = t('player.episodes');
+      items = S.list.map(function (ep, i) {
+        var code = IPTV.ui.epCode ? IPTV.ui.epCode(ep) : '';
+        var st = IPTV.watch.status(ep.id);
+        return { label: (st === 'done' ? '✓ ' : '') + code + (ep.name && ep.name.indexOf(code) < 0 ? ' · ' + ep.name : ''),
+          active: i === S.index, keep: true, run: function () { if (i !== S.index) playIndex(i); } };
+      });
     } else if (kind === 'audio') {
       title = t('player.audio');
       items = tr.audio.map(function (a) { return { label: a.label, active: a.active, run: function () { backend.setTrack('audio', a.index); } }; });
@@ -288,6 +303,8 @@
     }
     if (!items.length) items = [{ label: t('player.noTracks'), active: true, run: function () {} }];
     p.innerHTML = '';
+    p.setAttribute('data-scroll-y', ''); // longue liste (épisodes) : défile avec le focus
+    p.scrollTop = 0;
     p.appendChild(el('div.panel-title', { text: title }));
     var btns = items.map(function (it) {
       var b = el('div.panel-item' + (it.active ? '.active' : ''), { 'data-focus': true, text: it.label });
@@ -412,6 +429,13 @@
     S.index = i;
     var it = S.list[i];
     start(it, isLive() ? 0 : IPTV.watch.resumePos(it.id));
+  }
+
+  // Quitte la lecture et ouvre la fiche de la série (saisons, épisodes)
+  function openSeriesPage() {
+    var sid = S && S.item && S.item.seriesId;
+    close();
+    if (sid) IPTV.ui.show('detail', { id: sid });
   }
 
   /* ---------- Marquer comme vu (touche BLEUE, film/épisode) ---------- */

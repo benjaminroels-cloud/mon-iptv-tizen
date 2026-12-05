@@ -592,7 +592,7 @@ body.playing .toasts { visibility: visible; }
 /* ----- panneau d'options ----- */
 .player-panel {
   position: absolute; right: 0; top: 0; bottom: 0; width: 620px; padding: 80px 40px;
-  background: rgba(8, 11, 22, .94); visibility: hidden; opacity: 0; transform: translateX(80px);
+  overflow: hidden; background: rgba(8, 11, 22, .94); visibility: hidden; opacity: 0; transform: translateX(80px);
   transition: opacity 200ms, transform 200ms, visibility 0s 200ms;
 }
 .player-panel.show { visibility: visible; opacity: 1; transform: translateX(0); transition-delay: 0s; }
