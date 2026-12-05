@@ -57,6 +57,7 @@
     'menu.profiles': 'Changer de profil',
 
     'home.continue': 'Reprendre la lecture',
+    'home.nextEp': 'épisode suivant',
     'home.newSeasons': 'Nouvelles saisons pour vous',
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',

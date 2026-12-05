@@ -126,6 +126,8 @@
     return k;
   };
   /** Film / série de la playlist affichée ayant cette clé */
+  /** Saison / numéro d'un épisode déjà connu (séries ouvertes ou M3U) : {seriesId, season, episode} */
+  catalog.episodeInfo = function (id) { return epReg[id] || null; };
   catalog.byContentKey = function (ck) {
     if (!ckIndex) {
       ckIndex = {};

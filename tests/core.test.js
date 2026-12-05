@@ -1094,3 +1094,20 @@ test('langue : pas de faux positif sur les mots français', () => {
   const L = (id) => G.lang(I.catalog.byId(id));
   assert.deepEqual(['1', '2', '3', '4', '5', '6'].map(L), ['', '', 'other', 'other', 'other', 'fr']);
 });
+
+test('« Reprendre » : épisode suivant d\'une série en cours, film non fini', () => {
+  const I = withProfile(), W = I.watch;
+  const r = H.loadDemo('demo.m3u', 's1');
+  const pixel = r.series.find((s) => s.name === 'Les Aventures de Pixel');
+  const eps = pixel._episodes.slice().sort((a, b) => a.episode - b.episode);
+  const meta = (e) => ({ kind: 'episode', seriesId: pixel.id, season: e.season, episode: e.episode, name: e.name });
+  W.mark(eps[0].id, true, meta(eps[0]));
+  let up = W.upNext();
+  assert.equal(up.length, 1);
+  assert.equal(up[0].itemId, eps[1].id, 'épisode 2 proposé');
+  W.setProgress(eps[1].id, 300, 1500, meta(eps[1]));
+  assert.equal(W.upNext().length, 0, 'épisode en cours : déjà dans continueList');
+  assert.ok(W.continueList().some((e) => e.itemId === eps[1].id));
+  W.mark(eps[1].id, true, meta(eps[1])); W.mark(eps[2].id, true, meta(eps[2]));
+  assert.equal(W.upNext().length, 0, 'série entièrement vue : rien');
+});

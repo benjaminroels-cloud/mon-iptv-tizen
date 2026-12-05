@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052103 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.13-test.12052144 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052103";
+IPTV.VERSION = "1.2.13-test.12052144";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -304,6 +304,7 @@ IPTV.BETA = true;
     'menu.profiles': 'Changer de profil',
 
     'home.continue': 'Reprendre la lecture',
+    'home.nextEp': 'épisode suivant',
     'home.newSeasons': 'Nouvelles saisons pour vous',
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',
@@ -1414,6 +1415,8 @@ IPTV.BETA = true;
     return k;
   };
   /** Film / série de la playlist affichée ayant cette clé */
+  /** Saison / numéro d'un épisode déjà connu (séries ouvertes ou M3U) : {seriesId, season, episode} */
+  catalog.episodeInfo = function (id) { return epReg[id] || null; };
   catalog.byContentKey = function (ck) {
     if (!ckIndex) {
       ckIndex = {};
@@ -2323,6 +2326,36 @@ IPTV.BETA = true;
         if (e.seriesId) { if (seen[e.seriesId]) return; seen[e.seriesId] = true; }
         out.push(e);
       });
+    return out;
+  };
+
+  /**
+   * Séries à continuer : dernier épisode regardé terminé et un épisode suivant pas encore vu disponible.
+   * (Un épisode en cours est déjà dans continueList.) Plus récentes d'abord.
+   * Retour : [{seriesId, itemId (épisode suivant), updated, next: true, pos: 0}]
+   */
+  watch.upNext = function () {
+    var C = IPTV.catalog, w = all(), ws = watch.watchedSeries(), out = [];
+    if (!C) return out;
+    Object.keys(ws).sort(function (a, b) { return ws[b] - ws[a]; }).forEach(function (sid) {
+      var s = C.byId(sid);
+      if (!s) return;
+      var ids = IPTV.newcontent && IPTV.newcontent.knownEpisodes(sid);
+      if ((!ids || !ids.length) && s._episodes) {
+        ids = s._episodes.slice().sort(function (a, b) { return a.season - b.season || a.episode - b.episode; })
+          .map(function (e) { return e.id; });
+      }
+      if (!ids || !ids.length) return;
+      var last = -1, i, e;
+      for (i = 0; i < ids.length; i++) { e = entryOf(w, ids[i]); if (e && (e.done || e.pos > 10)) last = i; }
+      if (last < 0) return;
+      e = entryOf(w, ids[last]);
+      if (e && !e.done) return; // épisode en cours : déjà dans « Reprendre »
+      for (i = last + 1; i < ids.length; i++) {
+        e = entryOf(w, ids[i]);
+        if (!e || !e.done) { out.push({ seriesId: sid, itemId: ids[i], updated: ws[sid], next: true, pos: 0, done: false }); break; }
+      }
+    });
     return out;
   };
 
@@ -4735,6 +4768,18 @@ IPTV.BETA = true;
       if (!base || !C.visible(base)) return; // catégorie masquée ou retirée du profil Enfant
       var it = Object.assign({}, base, { _entry: e });
       if (e.seriesId) it.name = base.name + ' · ' + ui.epCode({ season: e.season, episode: e.episode });
+      list.push(it);
+    });
+    // Puis les séries dont l'épisode suivant (pas encore vu) est disponible
+    var inRow = {};
+    list.forEach(function (it) { if (it._entry.seriesId) inRow[it._entry.seriesId] = true; });
+    W.upNext().forEach(function (e) {
+      var base = C.byId(e.seriesId);
+      if (!base || inRow[base.id] || !C.visible(base)) return;
+      inRow[base.id] = true;
+      var ep = C.episodeInfo(e.itemId);
+      var it = Object.assign({}, base, { _entry: e });
+      it.name = base.name + ' · ' + (ep ? ui.epCode({ season: ep.season, episode: ep.episode }) : t('home.nextEp'));
       list.push(it);
     });
     rows.push({ key: 'continue', title: t('home.continue'), items: list, continueRow: true });

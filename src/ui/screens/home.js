@@ -18,6 +18,18 @@
       if (e.seriesId) it.name = base.name + ' · ' + ui.epCode({ season: e.season, episode: e.episode });
       list.push(it);
     });
+    // Puis les séries dont l'épisode suivant (pas encore vu) est disponible
+    var inRow = {};
+    list.forEach(function (it) { if (it._entry.seriesId) inRow[it._entry.seriesId] = true; });
+    W.upNext().forEach(function (e) {
+      var base = C.byId(e.seriesId);
+      if (!base || inRow[base.id] || !C.visible(base)) return;
+      inRow[base.id] = true;
+      var ep = C.episodeInfo(e.itemId);
+      var it = Object.assign({}, base, { _entry: e });
+      it.name = base.name + ' · ' + (ep ? ui.epCode({ season: ep.season, episode: ep.episode }) : t('home.nextEp'));
+      list.push(it);
+    });
     rows.push({ key: 'continue', title: t('home.continue'), items: list, continueRow: true });
 
     list = [];
