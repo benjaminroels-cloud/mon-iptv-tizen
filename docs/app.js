@@ -1,6 +1,6 @@
-/* IPTV 1.2.39 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.40 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.39";
+IPTV.VERSION = "1.2.40";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -376,7 +376,8 @@ IPTV.VERSION = "1.2.39";
     'player.barHint': '◀ ▶ : se déplacer (insister = plus loin) · OK : lecture / pause · ▼ : boutons',
     'player.volRemote': 'Volume : utilisez les touches volume de la télécommande',
     'player.ctrlHint': '◀ ▶ : choisir · OK : valider · ▲ : barre de progression',
-    'player.qualityHint': 'OK long : changer',
+    'player.qualityHint': 'OK : changer',
+    'player.qualityPick': '◀ ▶ choisir · OK valider',
     'player.qualityFallback': 'Version {from} indisponible : passage en {to}',
     'player.audio': 'Piste audio',
     'player.subs': 'Sous-titres',
@@ -7484,8 +7485,8 @@ IPTV.VERSION = "1.2.39";
         var vs = it.variants;
         if (S.qSel === undefined || S.qSel < 0 || S.qSel >= vs.length) S.qSel = vs.indexOf(S.variant);
         rows.push(el('div.osd-qualities', {}, [el('span.osd-label', { text: t('player.quality') })].concat(vs.map(function (v, i) {
-          return el('span.osd-q' + (v === S.variant ? '.cur' : '') + (i === S.qSel ? '.sel' : ''), { text: v._label });
-        })).concat([el('span.osd-qhint', { text: t('player.qualityHint') })])));
+          return el('span.osd-q' + (v === S.variant ? '.cur' : '') + (S.qMode && i === S.qSel ? '.sel' : ''), { text: v._label });
+        })).concat([el('span.osd-qhint', { text: t(S.qMode ? 'player.qualityPick' : 'player.qualityHint') })])));
       }
       if (now) {
         rows.push(el('div.osd-prog', {}, [
@@ -7625,7 +7626,7 @@ IPTV.VERSION = "1.2.39";
     clearTimeout(hideTimer);
     if (ms !== 0) hideTimer = setTimeout(hideOsd, ms || 5000);
   }
-  function hideOsd() { q('.player-osd').classList.remove('show'); if (S) { S.ctrl = -1; S.onBar = false; } }
+  function hideOsd() { q('.player-osd').classList.remove('show'); if (S) { S.ctrl = -1; S.onBar = false; S.qMode = false; } }
   function osdVisible() { return q('.player-osd').classList.contains('show'); }
 
   /* ---------- Panneau d'options (pistes, sous-titres, format) ---------- */
@@ -7777,6 +7778,7 @@ IPTV.VERSION = "1.2.39";
     S.started = false;
     if (S.seek) { clearTimeout(S.seek.commitT); clearTimeout(S.seek.resumeT); clearTimeout(S.seek.thumbT); if (S.seek.thumbs) thumbs().stop(); S.seek = null; }
     S.onBar = false;
+    S.qMode = false;
     S.ctrl = -1; // nouvel épisode : la barre repart fermée (ses boutons changent)
     q('.player-error').classList.remove('show');
     q('.player-subs').textContent = '';
@@ -7914,10 +7916,12 @@ IPTV.VERSION = "1.2.39";
     playIndex(i);
   }
 
-  /* ---------- Qualité en direct (rangée de l'OSD) ---------- */
+  /* ---------- Qualité en direct (rangée de l'OSD) ----------
+   * OK ouvre le choix (même si le bandeau est déjà affiché après un zapping) ; pendant le choix,
+   * ◀ ▶ changent de qualité et ▲ ▼ ne zappent plus ; OK valide, Retour annule. */
   function qualityKey(code) {
     var K = IPTV.nav.KEYS, vs = S.item.variants;
-    if (!osdVisible()) { S.qSel = vs.indexOf(S.variant); showOsd(8000); return; }
+    if (!S.qMode || !osdVisible()) { S.qMode = true; S.qSel = vs.indexOf(S.variant); showOsd(8000); return; }
     if (code === K.LEFT || code === K.RIGHT) {
       S.qSel = Math.max(0, Math.min(vs.length - 1, S.qSel + (code === K.RIGHT ? 1 : -1)));
       showOsd(8000);
@@ -7962,6 +7966,10 @@ IPTV.VERSION = "1.2.39";
     if (code === K.INFO) { osdVisible() ? hideOsd() : showOsd(); return true; }
     if (code === K.STOP) { close(); return true; }
     if (isLive()) {
+      if (S.qMode && osdVisible()) {
+        if (code === K.LEFT || code === K.RIGHT) { qualityKey(code); return true; }
+        if (code === K.UP || code === K.DOWN) { showOsd(8000); return true; }
+      }
       if (code === K.CH_UP || code === K.UP) { zap(1); return true; }
       if (code === K.CH_DOWN || code === K.DOWN) { zap(-1); return true; }
       if (code === K.BLUE || code === K.PRECH) { previousChannel(); return true; }
