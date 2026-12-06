@@ -733,7 +733,10 @@
    * Une seule connexion à la fois (comptes IPTV) : pas de miniatures séparées. */
   var SEEK_STEPS = [10, 10, 10, 30, 30, 60, 60, 120, 120, 300];
   // Miniatures (coquille Android) : le lecteur lâche sa connexion pendant la recherche, les images sont lues une à une
-  function thumbs() { return window.webapis && webapis.avplay && webapis.avplay.thumbs; }
+  // Désactivé (06/12/2026) : chez ce fournisseur, une image met 10 à 17 s à sortir (pas de planche de miniatures,
+  // une seule connexion) ; sans affichage instantané la fonction n'a pas d'intérêt. Code gardé pour un autre fournisseur.
+  var THUMBS_ON = false;
+  function thumbs() { return THUMBS_ON && window.webapis && webapis.avplay && webapis.avplay.thumbs; }
   var thumbSeq = 0;
   window.__avthumb = function (id, data) {
     var k = S && S.seek;
