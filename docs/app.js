@@ -1,6 +1,6 @@
-/* IPTV 1.2.23 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.24 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.23";
+IPTV.VERSION = "1.2.24";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -356,8 +356,8 @@ IPTV.VERSION = "1.2.23";
     'player.episodes': 'Choisir un épisode',
     'player.seriesPage': 'Fiche de la série',
     'player.longOk': 'OK long : options',
-    'player.prevShort': 'Précédent',
-    'player.nextShort': 'Suivant',
+    'player.back10': 'Reculer de 10 s',
+    'player.fwd10': 'Avancer de 10 s',
     'player.play': 'Lecture',
     'player.pause': 'Pause',
     'player.on': 'oui',
@@ -7442,8 +7442,8 @@ IPTV.VERSION = "1.2.23";
       var cs = controls();
       if (S.ctrl >= cs.length) S.ctrl = cs.length - 1;
       rows.push(el('div.osd-ctrls', {}, cs.map(function (c, i) {
-        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { text: c.label });
-      })));
+        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { html: svg(c.icon) + (c.badge ? '<b>' + c.badge + '</b>' : '') });
+      }).concat([el('span.osd-cap', { text: S.ctrl >= 0 && cs[S.ctrl] ? cs[S.ctrl].label : '' })])));
     }
     // Touches de couleur toujours actives, mais plus affichées : tout passe par OK et la barre / le menu
     rows.push(el('div.osd-hints', {}, [el('span.osd-hint', { text: isLive() ? t('player.longOk') : (S.ctrl >= 0 ? t('player.ctrlHint') : t('player.vodHint')) })]));
@@ -7453,15 +7453,15 @@ IPTV.VERSION = "1.2.23";
   /* ---------- Barre de commandes (films, épisodes) : ◀ ▶ pour choisir, OK pour valider ---------- */
   function controls() {
     var list = [], ep = !!(S.list && S.list.length > 1);
-    if (ep && S.index > 0) list.push({ id: 'prev', label: '⏮ ' + t('player.prevShort'), run: function () { playIndex(S.index - 1); } });
-    list.push({ id: 'back', label: '−10 s', run: function () { seekBy(-10); } });
-    list.push({ id: 'play', label: backend.paused() ? '▶ ' + t('player.play') : '❚❚ ' + t('player.pause'), run: function () { togglePause(); saveProgress(); } });
-    list.push({ id: 'fwd', label: '+10 s', run: function () { seekBy(10); } });
-    if (hasNext()) list.push({ id: 'next', label: t('player.nextShort') + ' ⏭', run: function () { playIndex(S.index + 1); } });
-    list.push({ id: 'subs', on: subsOn, label: t('player.subs') + ' : ' + t(subsOn ? 'player.on' : 'player.off'), run: toggleSubs });
-    list.push({ id: 'speed', on: curSpeed !== 1, label: t('player.speed') + ' ' + fmtSpeed(curSpeed), run: function () { openPanel('speed'); } });
-    list.push({ id: 'sleep', on: !!sleepAt, label: sleepAt ? t('player.sleepLeft', { m: sleepLeftMin() }) : t('player.sleep'), run: function () { openPanel('sleep'); } });
-    list.push({ id: 'more', label: t('player.options') + '…', run: function () { openPanel('menu'); } });
+    if (ep && S.index > 0) list.push({ id: 'prev', icon: 'prev', label: t('player.prevEp'), run: function () { playIndex(S.index - 1); } });
+    list.push({ id: 'back', icon: 'back', label: t('player.back10'), run: function () { seekBy(-10); } });
+    list.push({ id: 'play', icon: backend.paused() ? 'play' : 'pause', label: t(backend.paused() ? 'player.play' : 'player.pause'), run: function () { togglePause(); saveProgress(); } });
+    list.push({ id: 'fwd', icon: 'fwd', label: t('player.fwd10'), run: function () { seekBy(10); } });
+    if (hasNext()) list.push({ id: 'next', icon: 'next', label: t('player.nextEp'), run: function () { playIndex(S.index + 1); } });
+    list.push({ id: 'subs', icon: 'subs', on: subsOn, label: t('player.subs') + ' : ' + t(subsOn ? 'player.on' : 'player.off'), run: toggleSubs });
+    list.push({ id: 'speed', icon: 'speed', badge: curSpeed !== 1 ? fmtSpeed(curSpeed) : '', on: curSpeed !== 1, label: t('player.speed') + ' ' + fmtSpeed(curSpeed), run: function () { openPanel('speed'); } });
+    list.push({ id: 'sleep', icon: 'sleep', badge: sleepAt ? sleepLeftMin() + ' min' : '', on: !!sleepAt, label: sleepAt ? t('player.sleepLeft', { m: sleepLeftMin() }) : t('player.sleep'), run: function () { openPanel('sleep'); } });
+    list.push({ id: 'more', icon: 'more', label: t('player.options') + '…', run: function () { openPanel('menu'); } });
     return list;
   }
   /* ---------- Mise en veille : arrête la lecture et ferme l'appli au bout de la durée choisie ----------
@@ -7491,6 +7491,21 @@ IPTV.VERSION = "1.2.23";
       box.classList.toggle('show', !!S);
       if (!S && left === 60) IPTV.ui.toast(t('player.sleepWarn', { s: 60 }), 8000);
     }
+  }
+  var ICONS = {
+    prev: '<path d="M6 5v14"/><path d="M19 5 9 12l10 7z" fill="currentColor"/>',
+    next: '<path d="M18 5v14"/><path d="M5 5l10 7-10 7z" fill="currentColor"/>',
+    back: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 3v4.5h4.5"/><text x="12.5" y="15.3" font-size="7.5" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">10</text>',
+    fwd: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3v4.5h-4.5"/><text x="11.5" y="15.3" font-size="7.5" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">10</text>',
+    play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
+    pause: '<path d="M7 4.5v15M17 4.5v15" stroke-width="4"/>',
+    subs: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17.5 10.2a2.3 2.3 0 1 0 0 3.6"/>',
+    speed: '<path d="M4 18.5a9 9 0 1 1 16 0"/><path d="M12 14.5l4.5-5"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor"/>',
+    sleep: '<path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.6 6.6 0 0 0 10 10z"/>',
+    more: '<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>'
+  };
+  function svg(name) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
   }
   function fmtSpeed(r) { return String(r).replace('.', ',') + '×'; }
   function ctrlIndex(id) { var cs = controls(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return i; return 0; }

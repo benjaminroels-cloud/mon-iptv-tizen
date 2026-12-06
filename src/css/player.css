@@ -96,11 +96,14 @@ body.playing .toasts { visibility: visible; }
 }
 .player-error.show { display: block; }
 
-/* Barre de commandes (films, épisodes) */
-.osd-ctrls { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
-.osd-btn { padding: 10px 26px; border-radius: 40px; background: rgba(255, 255, 255, .12); border: 3px solid transparent; font-size: 28px; font-weight: 700; color: #DDE2F5; white-space: nowrap; }
+/* Barre de commandes (films, épisodes) : icônes rondes, nom du bouton choisi à droite */
+.osd-ctrls { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.osd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 68px; height: 68px; padding: 0 14px; box-sizing: border-box; border-radius: 34px; background: rgba(255, 255, 255, .12); border: 3px solid transparent; color: #DDE2F5; }
+.osd-btn svg { width: 36px; height: 36px; flex: 0 0 auto; }
+.osd-btn b { font-size: 22px; font-weight: 800; }
 .osd-btn.on { border-color: rgba(255, 255, 255, .45); color: #fff; }
-.osd-btn.sel { background: var(--grad); border-color: #fff; color: #fff; transform: scale(1.06); box-shadow: 0 0 0 4px rgba(255, 255, 255, .35); }
+.osd-btn.sel { background: var(--grad); border-color: #fff; color: #fff; transform: scale(1.1); box-shadow: 0 0 0 4px rgba(255, 255, 255, .35); }
+.osd-cap { margin-left: 14px; font-size: 26px; font-weight: 700; color: #DDE2F5; white-space: nowrap; }
 
 /* Mise en veille : avertissement 60 s avant */
 .player-sleep { position: absolute; top: 60px; right: 90px; padding: 22px 36px; border-radius: 20px; background: rgba(11, 15, 26, .92); border: 3px solid #FFD54F; font-size: 32px; font-weight: 700; color: #fff; display: none; }
