@@ -1,6 +1,6 @@
-/* IPTV 1.2.31 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.32 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.31";
+IPTV.VERSION = "1.2.32";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -387,6 +387,7 @@ IPTV.VERSION = "1.2.31";
     'player.now': 'Maintenant',
     'player.nextProg': 'Ensuite',
     'player.error': 'Lecture impossible : {msg}',
+    'player.providerEmpty': 'Vidéo indisponible chez votre fournisseur : il renvoie un fichier vide. Réessayez plus tard ou choisissez une autre version.',
     'player.noEpg': 'Pas d\'information de programme',
 
     'guide.title': 'Guide TV',
@@ -7805,7 +7806,8 @@ IPTV.VERSION = "1.2.31";
           }
           q('.player-spinner').classList.remove('show');
           var e = q('.player-error');
-          e.textContent = t('player.error', { msg: msg });
+          // Fichier vide / pas une vidéo chez le fournisseur (ExoPlayer, AVPlay) : message clair plutôt que le code
+          e.textContent = /PARSING_CONTAINER|UNSUPPORTED_CONTAINER|NOT_SUPPORTED_FORMAT|UnrecognizedInputFormat/i.test(String(msg)) ? t('player.providerEmpty') : t('player.error', { msg: msg });
           e.classList.add('show');
         });
       },

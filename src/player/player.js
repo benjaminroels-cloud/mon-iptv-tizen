@@ -530,7 +530,8 @@
           }
           q('.player-spinner').classList.remove('show');
           var e = q('.player-error');
-          e.textContent = t('player.error', { msg: msg });
+          // Fichier vide / pas une vidéo chez le fournisseur (ExoPlayer, AVPlay) : message clair plutôt que le code
+          e.textContent = /PARSING_CONTAINER|UNSUPPORTED_CONTAINER|NOT_SUPPORTED_FORMAT|UnrecognizedInputFormat/i.test(String(msg)) ? t('player.providerEmpty') : t('player.error', { msg: msg });
           e.classList.add('show');
         });
       },

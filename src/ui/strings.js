@@ -140,6 +140,7 @@
     'player.now': 'Maintenant',
     'player.nextProg': 'Ensuite',
     'player.error': 'Lecture impossible : {msg}',
+    'player.providerEmpty': 'Vidéo indisponible chez votre fournisseur : il renvoie un fichier vide. Réessayez plus tard ou choisissez une autre version.',
     'player.noEpg': 'Pas d\'information de programme',
 
     'guide.title': 'Guide TV',
