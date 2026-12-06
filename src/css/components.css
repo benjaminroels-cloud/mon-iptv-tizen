@@ -139,6 +139,7 @@ body.kid .poster-img { border: 4px solid rgba(255, 214, 0, .55); }
 
 /* ---------- PIN ---------- */
 .pin-popup { width: 720px; text-align: center; }
+.pin-popup .pin-error { color: #ff6b6b; }
 .pin-boxes { display: flex; justify-content: center; margin-bottom: 36px; }
 .pin-box {
   width: 90px; height: 110px; margin: 0 12px; border-radius: var(--radius);

@@ -1,6 +1,6 @@
-/* IPTV 1.2.18 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.19 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.18";
+IPTV.VERSION = "1.2.19";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3725,7 +3725,14 @@ IPTV.VERSION = "1.2.18";
       function add(d) {
         if (done || digits.length >= len) return;
         digits += d; paint();
-        if (digits.length === len) { done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160); }
+        if (digits.length < len) return;
+        // o.check : mauvais code → on vide et on reste ouvert pour réessayer
+        if (o.check && !o.check(digits)) {
+          done = true;
+          setTimeout(function () { digits = ''; done = false; paint(); titleEl.textContent = t('pin.wrong'); titleEl.classList.add('pin-error'); }, 160);
+          return;
+        }
+        done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160);
       }
       function del() { if (done) return; digits = digits.slice(0, -1); paint(); }
 
@@ -3737,7 +3744,8 @@ IPTV.VERSION = "1.2.18";
       pad.appendChild(button('0', { class: 'btn pin-key' }, function () { add('0'); }));
       pad.appendChild(button(t('btn.cancel'), { class: 'btn pin-key pin-small' }, function () { close(null); }));
 
-      var box = el('div.popup.pin-popup', {}, [el('h2.popup-title', { text: title || t('pin.enter') }), boxRow, pad]);
+      var titleEl = el('h2.popup-title', { text: title || t('pin.enter') });
+      var box = el('div.popup.pin-popup', {}, [titleEl, boxRow, pad]);
       modal = openModal(box, {
         onKey: function (code, e) {
           if (code >= 48 && code <= 57) { add(String.fromCharCode(code)); return true; }
@@ -3752,11 +3760,10 @@ IPTV.VERSION = "1.2.18";
   ui.requireParent = function () {
     var pp = IPTV.profiles && IPTV.profiles.parentPin;
     if (!pp || !pp.isSet()) return Promise.resolve(true);
-    return ui.pinPrompt(t('pin.parent')).then(function (pin) {
+    return ui.pinPrompt(t('pin.parent'), { check: pp.check }).then(function (pin) {
       if (pin === null) return false;
-      if (pp.check(pin)) { ui.parentAt = Date.now(); return true; }
-      ui.toast(t('pin.wrong'));
-      return false;
+      ui.parentAt = Date.now();
+      return true;
     });
   };
 
@@ -4501,10 +4508,8 @@ IPTV.VERSION = "1.2.18";
 
       function enter(p) {
         if (p.pin) {
-          ui.pinPrompt(t('pin.enter')).then(function (pin) {
-            if (pin === null) return;
-            if (IPTV.profiles.checkPin(p.id, pin)) IPTV.app.enterProfile(p.id);
-            else ui.toast(t('pin.wrong'));
+          ui.pinPrompt(t('pin.enter'), { check: function (pin) { return IPTV.profiles.checkPin(p.id, pin); } }).then(function (pin) {
+            if (pin !== null) IPTV.app.enterProfile(p.id);
           });
         } else IPTV.app.enterProfile(p.id);
       }
@@ -6647,12 +6652,7 @@ IPTV.VERSION = "1.2.18";
       function changePin() {
         var pp = IPTV.profiles.parentPin;
         var step = pp.isSet()
-          ? ui.pinPrompt(t('pin.old')).then(function (p) {
-            if (p === null) return false;
-            if (pp.check(p)) return true;
-            ui.toast(t('pin.wrong'));
-            return false;
-          })
+          ? ui.pinPrompt(t('pin.old'), { check: pp.check }).then(function (p) { return p !== null; })
           : Promise.resolve(true);
         step.then(function (ok) {
           if (!ok) return;

@@ -34,10 +34,8 @@
 
       function enter(p) {
         if (p.pin) {
-          ui.pinPrompt(t('pin.enter')).then(function (pin) {
-            if (pin === null) return;
-            if (IPTV.profiles.checkPin(p.id, pin)) IPTV.app.enterProfile(p.id);
-            else ui.toast(t('pin.wrong'));
+          ui.pinPrompt(t('pin.enter'), { check: function (pin) { return IPTV.profiles.checkPin(p.id, pin); } }).then(function (pin) {
+            if (pin !== null) IPTV.app.enterProfile(p.id);
           });
         } else IPTV.app.enterProfile(p.id);
       }

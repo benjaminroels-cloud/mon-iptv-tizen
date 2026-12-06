@@ -299,7 +299,14 @@
       function add(d) {
         if (done || digits.length >= len) return;
         digits += d; paint();
-        if (digits.length === len) { done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160); }
+        if (digits.length < len) return;
+        // o.check : mauvais code → on vide et on reste ouvert pour réessayer
+        if (o.check && !o.check(digits)) {
+          done = true;
+          setTimeout(function () { digits = ''; done = false; paint(); titleEl.textContent = t('pin.wrong'); titleEl.classList.add('pin-error'); }, 160);
+          return;
+        }
+        done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160);
       }
       function del() { if (done) return; digits = digits.slice(0, -1); paint(); }
 
@@ -311,7 +318,8 @@
       pad.appendChild(button('0', { class: 'btn pin-key' }, function () { add('0'); }));
       pad.appendChild(button(t('btn.cancel'), { class: 'btn pin-key pin-small' }, function () { close(null); }));
 
-      var box = el('div.popup.pin-popup', {}, [el('h2.popup-title', { text: title || t('pin.enter') }), boxRow, pad]);
+      var titleEl = el('h2.popup-title', { text: title || t('pin.enter') });
+      var box = el('div.popup.pin-popup', {}, [titleEl, boxRow, pad]);
       modal = openModal(box, {
         onKey: function (code, e) {
           if (code >= 48 && code <= 57) { add(String.fromCharCode(code)); return true; }
@@ -326,11 +334,10 @@
   ui.requireParent = function () {
     var pp = IPTV.profiles && IPTV.profiles.parentPin;
     if (!pp || !pp.isSet()) return Promise.resolve(true);
-    return ui.pinPrompt(t('pin.parent')).then(function (pin) {
+    return ui.pinPrompt(t('pin.parent'), { check: pp.check }).then(function (pin) {
       if (pin === null) return false;
-      if (pp.check(pin)) { ui.parentAt = Date.now(); return true; }
-      ui.toast(t('pin.wrong'));
-      return false;
+      ui.parentAt = Date.now();
+      return true;
     });
   };
 

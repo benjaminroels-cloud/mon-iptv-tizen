@@ -355,12 +355,7 @@
       function changePin() {
         var pp = IPTV.profiles.parentPin;
         var step = pp.isSet()
-          ? ui.pinPrompt(t('pin.old')).then(function (p) {
-            if (p === null) return false;
-            if (pp.check(p)) return true;
-            ui.toast(t('pin.wrong'));
-            return false;
-          })
+          ? ui.pinPrompt(t('pin.old'), { check: pp.check }).then(function (p) { return p !== null; })
           : Promise.resolve(true);
         step.then(function (ok) {
           if (!ok) return;
