@@ -1,6 +1,6 @@
-/* IPTV 1.2.21 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.22 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.21";
+IPTV.VERSION = "1.2.22";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -443,7 +443,7 @@ IPTV.VERSION = "1.2.21";
     'lic.active': 'Licence à vie activée sur cette TV. Merci !',
     'lic.buy': 'Acheter la licence à vie',
     'sync.title': 'Synchronisation des TV',
-    'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : il suffit qu\'il soit allumé (Mon IPTV y a été installée et ouverte une fois). Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
+    'sync.note': 'Reprise, « vu », favoris, profils et catégories affichées partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : il suffit qu\'il soit allumé (Mon IPTV y a été installée et ouverte une fois). Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
     'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
     'player.copyFallback': 'Cette version ne se lit pas : lecture d’une autre version',
     'sync.find':'Rechercher le Chromecast sur le Wi-Fi',
@@ -2899,6 +2899,8 @@ IPTV.VERSION = "1.2.21";
   function mergeDocs(a, b) {
     a = obj(a); b = obj(b);
     var dead = {}, out = { v: DOC_V, deleted: dead, profiles: {} };
+    var ca = obj(a.cats), cb = obj(b.cats);
+    if (a.cats || b.cats) out.cats = ts(cb.at) > ts(ca.at) ? b.cats : (a.cats || b.cats);
     [obj(a.deleted), obj(b.deleted)].forEach(function (d) {
       Object.keys(d).forEach(function (id) { dead[id] = Math.max(ts(dead[id]), ts(d[id])); });
     });
@@ -2921,11 +2923,67 @@ IPTV.VERSION = "1.2.21";
     return out;
   }
 
+  /* ---------- catégories (masquées, ordre, choix Enfant) : communes à tous les profils et aux deux TV ----------
+   * Les ids de catégories commencent par l'id local de la playlist (« sid:… »), différent d'une TV à l'autre :
+   * dans le document, la playlist est remplacée par une empreinte de son serveur (type + hôte, jamais d'identifiants).
+   */
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function hostOf(u) { var m = /^[a-z]+:\/\/(?:[^@\/]*@)?([^\/?#:]+)(?::(\d+))?/i.exec(String(u || '')); return m ? (m[1] + (m[2] ? ':' + m[2] : '')).toLowerCase() : ''; }
+  function sourceMaps() {
+    var toFp = {}, toSid = {};
+    (store.get('sources', []) || []).forEach(function (s) {
+      var host = hostOf(s.server || s.url);
+      if (!host) return;
+      var fp = 'f' + hash((s.type || 'm3u') + '|' + host);
+      toFp[s.id] = fp;
+      if (!toSid[fp]) toSid[fp] = s.id;
+    });
+    return { toFp: toFp, toSid: toSid };
+  }
+  function mapId(id, table) {
+    var i = String(id).indexOf(':');
+    if (i < 0) return null;
+    var t = table[id.slice(0, i)];
+    return t ? t + id.slice(i) : null;
+  }
+  function mapList(list, table) { return (list || []).map(function (id) { return mapId(id, table); }).filter(Boolean); }
+  function mapKinds(o, table) { var out = {}; Object.keys(obj(o)).forEach(function (k) { out[k] = mapList(o[k], table); }); return out; }
+  function catsOf(settings, table) {
+    var s = obj(settings);
+    return { hidden: mapKinds(s.hiddenCats, table), order: mapKinds(s.catOrder, table), kid: Array.isArray(s.kidCats) ? mapList(s.kidCats, table) : null };
+  }
+  // Réglages de catégories de cette TV, datés : la date change quand ils sont modifiés
+  function localCats() {
+    var c = catsOf(store.get('settings', {}), sourceMaps().toFp), h = hash(JSON.stringify(c));
+    var prev = store.get('sync.catsHash', '');
+    if (prev !== h) {
+      // Première synchro de ces réglages : pas encore de date. La TV qui en a masqué le plus l'emporte (la mieux réglée),
+      // toute modification ultérieure (date réelle) passe devant
+      var n = 0;
+      Object.keys(c.hidden).forEach(function (k) { n += c.hidden[k].length; });
+      store.set('sync.catsHash', h);
+      store.set('sync.catsAt', prev ? Date.now() : n);
+    }
+    c.at = ts(store.get('sync.catsAt', 0));
+    return c;
+  }
+  function applyCats(c) {
+    if (!c || ts(c.at) <= ts(store.get('sync.catsAt', 0))) return false;
+    var s = obj(store.get('settings', {})), toSid = sourceMaps().toSid;
+    s.hiddenCats = mapKinds(c.hidden, toSid);
+    s.catOrder = mapKinds(c.order, toSid);
+    s.kidCats = Array.isArray(c.kid) ? mapList(c.kid, toSid) : null;
+    store.set('settings', s);
+    store.set('sync.catsHash', hash(JSON.stringify(catsOf(s, sourceMaps().toFp))));
+    store.set('sync.catsAt', ts(c.at));
+    return true;
+  }
+
   // ---------- données locales <-> document ----------
   function pkey(id, name) { return 'p.' + id + '.' + name; }
 
   function localDoc() {
-    var doc = { v: DOC_V, deleted: obj(store.get('sync.deleted', {})), profiles: {} };
+    var doc = { v: DOC_V, deleted: obj(store.get('sync.deleted', {})), profiles: {}, cats: localCats() };
     (store.get('profiles', []) || []).forEach(function (p) {
       var meta = {};
       META_KEYS.forEach(function (k) { if (p[k] !== undefined) meta[k] = p[k]; });
@@ -2942,7 +3000,7 @@ IPTV.VERSION = "1.2.21";
 
   // Écrit chez soi ce qui diffère ; renvoie true si quelque chose a changé
   function applyDoc(doc) {
-    var changed = { profiles: false, watch: false, favs: false };
+    var changed = { profiles: false, watch: false, favs: false, cats: applyCats(doc.cats) };
     var dead = obj(doc.deleted), prof = obj(doc.profiles);
     var localDead = obj(store.get('sync.deleted', {}));
     if (JSON.stringify(localDead) !== JSON.stringify(dead)) store.set('sync.deleted', dead);
@@ -3103,6 +3161,7 @@ IPTV.VERSION = "1.2.21";
           if (ch.profiles) bus.emit('profiles:changed');
           if (ch.watch) bus.emit('watch:changed', null);
           if (ch.favs) bus.emit('favs:changed', null);
+          if (ch.cats) bus.emit('catalog:updated', { fresh: false });
           return ok;
         });
       });

@@ -1151,3 +1151,32 @@ test('catalog.copies : même titre, autre année = pas une copie', () => {
   I.catalog._setData({ live: [], movie: [], series: [e, c], categories: [], epgUrls: [], loadedAt: Date.now() });
   assert.deepEqual(I.catalog.copies(e), []);
 });
+
+test('sync : catégories masquées / ordre / Enfant partagés entre TV (ids de playlist différents)', () => {
+  // TV 1 : playlist « s1 », 2 catégories masquées
+  let I = H.fresh(); I.store.migrate();
+  I.store.set('sources', [{ id: 's1', type: 'xtream', server: 'http://user:pw@prov.example:8080/', user: 'u', pass: 'p' }]);
+  const set1 = I.store.get('settings');
+  set1.hiddenCats = { movie: ['s1:movie:c7', 's1:movie:c9'] }; set1.catOrder = { live: ['s1:live:c2'] }; set1.kidCats = ['s1:movie:c3'];
+  I.store.set('settings', set1);
+  const doc1 = JSON.parse(JSON.stringify(I.sync.localDoc()));
+  const txt = JSON.stringify(doc1);
+  assert.ok(!txt.includes('prov.example') && !txt.includes('pw') && !txt.includes('s1:'), 'ni serveur, ni identifiants, ni id local');
+  // TV 2 : même fournisseur enregistré sous l'id « zz », rien de masqué
+  I = H.fresh(); I.store.migrate();
+  I.store.set('sources', [{ id: 'zz', type: 'xtream', server: 'http://prov.example:8080', user: 'u', pass: 'p' }]);
+  const doc2 = I.sync.localDoc();
+  const ch = I.sync.applyDoc(I.sync.mergeDocs(doc2, doc1));
+  assert.ok(ch.cats);
+  const s2 = I.store.get('settings');
+  assert.deepEqual(s2.hiddenCats.movie, ['zz:movie:c7', 'zz:movie:c9']);
+  assert.deepEqual(s2.catOrder.live, ['zz:live:c2']);
+  assert.deepEqual(s2.kidCats, ['zz:movie:c3']);
+  // Pas de nouvelle date après l'application : la TV 2 ne réécrase pas avec une copie
+  assert.equal(I.sync.localDoc().cats.at, doc1.cats.at);
+  // Modification sur la TV 2 : elle passe devant
+  s2.hiddenCats.movie = []; I.store.set('settings', s2);
+  const doc3 = I.sync.localDoc();
+  assert.ok(doc3.cats.at > doc1.cats.at);
+  assert.deepEqual(I.sync.mergeDocs(doc1, doc3).cats.hidden.movie, []);
+});

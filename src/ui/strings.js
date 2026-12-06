@@ -196,7 +196,7 @@
     'lic.active': 'Licence à vie activée sur cette TV. Merci !',
     'lic.buy': 'Acheter la licence à vie',
     'sync.title': 'Synchronisation des TV',
-    'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : il suffit qu\'il soit allumé (Mon IPTV y a été installée et ouverte une fois). Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
+    'sync.note': 'Reprise, « vu », favoris, profils et catégories affichées partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : il suffit qu\'il soit allumé (Mon IPTV y a été installée et ouverte une fois). Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
     'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
     'player.copyFallback': 'Cette version ne se lit pas : lecture d’une autre version',
     'sync.find':'Rechercher le Chromecast sur le Wi-Fi',
