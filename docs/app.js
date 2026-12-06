@@ -1,6 +1,6 @@
-/* IPTV 1.2.14 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.15 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.14";
+IPTV.VERSION = "1.2.15";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -424,7 +424,12 @@ IPTV.VERSION = "1.2.14";
     'sync.title': 'Synchronisation des TV',
     'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : son appli doit avoir été ouverte. Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
     'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
-    'sync.setHub': 'Saisir l\'adresse du Chromecast',
+    'player.copyFallback': 'Cette version ne se lit pas : lecture d’une autre version',
+    'sync.find':'Rechercher le Chromecast sur le Wi-Fi',
+    'sync.finding': 'Recherche du Chromecast… (jusqu’à 30 s)',
+    'sync.found': 'Chromecast trouvé : {ip}',
+    'sync.notFound': 'Chromecast introuvable : est-il allumé, avec Mon IPTV ouverte, sur le même Wi-Fi ?',
+    'sync.setHub':'Saisir l\'adresse du Chromecast',
     'sync.hubIp': 'Relais : {ip} (modifier)',
     'sync.hubTitle': 'Adresse du Chromecast (affichée dans ses Paramètres → Synchronisation)',
     'sync.on': 'Synchronisation : activée',
@@ -1429,6 +1434,13 @@ IPTV.VERSION = "1.2.14";
       data.movie.concat(data.series, liveView).forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
     }
     return ckIndex[ck];
+  };
+
+  /** Autres copies du même film / de la même série dans la playlist affichée (ex. « FR » et « MULTI ») */
+  catalog.copies = function (it) {
+    var k = it && (it.kind === 'movie' || it.kind === 'series') ? contentKey(it) : '';
+    if (!k) return [];
+    return data[it.kind].filter(function (x) { return x !== it && x.id !== it.id && contentKey(x) === k; });
   };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
@@ -2941,11 +2953,11 @@ IPTV.VERSION = "1.2.14";
   function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
   function hubIp() { return store.get('sync.hub', ''); }
 
-  function http(method, url, body) {
+  function http(method, url, body, timeout) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
       x.open(method, url, true);
-      x.timeout = 15000;
+      x.timeout = timeout || 15000;
       if (body !== undefined) x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
       x.onload = function () { resolve({ status: x.status, text: x.responseText }); };
       x.onerror = function () { reject(new Error('réseau')); };
@@ -2954,9 +2966,61 @@ IPTV.VERSION = "1.2.14";
     });
   }
 
+  /* ---------- recherche automatique du relais ----------
+   * Le Chromecast s'éteint et peut changer d'adresse : on balaie le réseau local (GET / → « MonIPTV »),
+   * en commençant près de la dernière adresse connue. Sous-réseaux : celui de la TV, du dernier relais, puis les courants.
+   */
+  function ownIp() {
+    try { if (window.webapis && webapis.network && webapis.network.getIp) return String(webapis.network.getIp() || ''); } catch (e) { /* pas d'API */ }
+    return '';
+  }
+  function subnetOf(ip) { var m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '')); return m ? m[1] : ''; }
+
+  // Adresses à essayer, dans l'ordre (pure, testée)
+  function candidates(subnets, last, self) {
+    var out = [], seen = {}, lastHost = Number(String(last || '').split('.')[3]) || 0;
+    subnets.forEach(function (sn) {
+      if (!sn || seen[sn]) return;
+      seen[sn] = true;
+      var hosts = [];
+      for (var h = 1; h < 255; h++) hosts.push(h);
+      if (sn === subnetOf(last)) hosts.sort(function (a, b) { return Math.abs(a - lastHost) - Math.abs(b - lastHost); });
+      hosts.forEach(function (h) { var ip = sn + '.' + h; if (ip !== self) out.push(ip); });
+    });
+    return out;
+  }
+
+  function probe(ip) {
+    return http('GET', 'http://' + ip + ':' + PORT + '/', undefined, 1500).then(function (r) {
+      return r.status === 200 && /^MonIPTV/.test(r.text);
+    }, function () { return false; });
+  }
+
+  var finding = null;
+  function discover() {
+    if (finding) return finding;
+    var last = hubIp(), self = ownIp();
+    var list = candidates([subnetOf(self), subnetOf(last), '192.168.86', '192.168.1', '192.168.0', '192.168.68'], last, self);
+    var found = '', i = 0, WIDTH = 32;
+    function worker() {
+      if (found || i >= list.length) return Promise.resolve();
+      var ip = list[i++];
+      return probe(ip).then(function (ok) { if (ok && !found) found = ip; return worker(); });
+    }
+    var ws = [];
+    for (var k = 0; k < WIDTH; k++) ws.push(worker());
+    finding = Promise.all(ws).then(function () {
+      finding = null;
+      if (found) store.set('sync.hub', found);
+      return found;
+    });
+    return finding;
+  }
+
   // { rev, doc } du relais
   function hubGet() {
     if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
     return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
       return JSON.parse(r.text);
@@ -2973,16 +3037,30 @@ IPTV.VERSION = "1.2.14";
     });
   }
 
-  var sync = { PORT: PORT, mergeDocs: mergeDocs, localDoc: localDoc, applyDoc: applyDoc, isHub: isHub };
-  var running = null, lastOk = 0, lastErr = '';
+  var sync = { PORT: PORT, mergeDocs: mergeDocs, localDoc: localDoc, applyDoc: applyDoc, isHub: isHub, candidates: candidates, discover: discover };
+  var running = null, lastOk = 0, lastErr = '', lastFind = 0;
+  var FIND_EVERY = 10 * 60000; // relais éteint : nouvelle recherche au plus toutes les 10 min
 
-  sync.enabled = function () { return isHub() ? store.get('sync.on', false) === true : !!hubIp() && store.get('sync.on', false) === true; };
+  sync.enabled = function () { return store.get('sync.on', false) === true; };
   sync.status = function () { return { ok: lastOk, err: lastErr }; };
 
-  sync.now = function () {
+  // force : recherche du relais même si la dernière est récente (bouton « Synchroniser maintenant »)
+  sync.now = function (force) {
     if (!sync.enabled()) return Promise.resolve(false);
     if (running) return running;
-    var tries = 0;
+    var tries = 0, searched = false;
+    // Relais injoignable (éteint, nouvelle adresse) : on le cherche sur le réseau puis on réessaie une fois
+    function attempt() {
+      return once().catch(function (e) {
+        if (isHub() || searched || /^HTTP/.test(e && e.message)) throw e;
+        if (!force && Date.now() - lastFind < FIND_EVERY) throw e;
+        searched = true; lastFind = Date.now();
+        return discover().then(function (ip) {
+          if (!ip) throw new Error('relais introuvable');
+          return once();
+        });
+      });
+    }
     function once() {
       return hubGet().then(function (h) {
         var merged = mergeDocs(h && h.doc, localDoc());
@@ -2996,7 +3074,7 @@ IPTV.VERSION = "1.2.14";
         });
       });
     }
-    running = once().then(function (ok) {
+    running = attempt().then(function (ok) {
       running = null; lastOk = Date.now(); lastErr = '';
       bus.emit('sync:done', lastOk);
       return ok;
@@ -6673,7 +6751,20 @@ IPTV.VERSION = "1.2.14";
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
         } else {
           var ip = IPTV.store.get('sync.hub', '');
-          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), ip ? '' : 'primary', function () {
+          // Recherche sur le Wi-Fi (le Chromecast peut changer d'adresse) ; elle est aussi refaite seule si le relais ne répond plus
+          var fb = btn(t('sync.find'), ip ? '' : 'primary', function () {
+            fb.textContent = t('sync.finding');
+            S.discover().then(function (found) {
+              if (!panel.isConnected) return;
+              if (!found) { ui.toast(t('sync.notFound'), 6000); rerender('sync-find'); return; }
+              IPTV.store.set('sync.on', true);
+              ui.toast(t('sync.found', { ip: found }), 4000);
+              rerender('sync-now');
+              S.now();
+            });
+          }, 'sync-find');
+          panel.appendChild(fb);
+          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), '', function () {
             ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
               var nip = String(v || '').trim();
               if (!nip) return;
@@ -6693,7 +6784,7 @@ IPTV.VERSION = "1.2.14";
         if (S.enabled()) {
           var b = btn(t('sync.now'), '', function () {
             b.textContent = t('sync.running');
-            S.now().then(function (ok) {
+            S.now(true).then(function (ok) {
               if (!panel.isConnected) return;
               ui.toast(t(ok ? 'sync.done' : 'sync.failed', { err: S.status().err }), 5000);
               rerender('sync-now');
@@ -7200,8 +7291,10 @@ IPTV.VERSION = "1.2.14";
   }
 
   // Chaîne regroupée : version à lire (choix mémorisé / qualité par défaut), versions déjà essayées en échec
-  function start(item, startSec, variant) {
+  function start(item, startSec, variant, isCopy) {
     if (S.item !== item || !S.tried) { S.tried = {}; S.qSel = undefined; }
+    if (!isCopy) S.copyTried = {};
+    S.copyTried[item.id] = true;
     S.item = item;
     S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
     if (S.variant) S.tried[S.variant.id] = true;
@@ -7242,14 +7335,44 @@ IPTV.VERSION = "1.2.14";
             return;
           }
         }
-        q('.player-spinner').classList.remove('show');
-        var e = q('.player-error');
-        e.textContent = t('player.error', { msg: msg });
-        e.classList.add('show');
+        // Film / épisode en panne chez le fournisseur : on essaie une autre copie (ex. « FR » → « MULTI »)
+        otherCopy(item).then(function (copy) {
+          if (!S || S.item !== item) return;
+          if (copy) {
+            IPTV.ui.toast(t('player.copyFallback'), 4000);
+            start(copy, startSec || 0, null, true);
+            return;
+          }
+          q('.player-spinner').classList.remove('show');
+          var e = q('.player-error');
+          e.textContent = t('player.error', { msg: msg });
+          e.classList.add('show');
+        });
       },
       onSubtitle: function (text) { if (root) q('.player-subs').innerHTML = String(text || '').replace(/</g, '&lt;').replace(/\n/g, '<br>'); }
     }, startSec || 0);
     showOsd(0);
+  }
+
+  // Autre copie pas encore essayée : même film, ou même épisode (saison, numéro) d'une autre copie de la série
+  function otherCopy(item) {
+    var C = IPTV.catalog, tried = S.copyTried || {};
+    if (item.kind === 'movie') return Promise.resolve(C.copies(item).filter(function (x) { return !tried[x.id]; })[0] || null);
+    if (item.kind !== 'episode') return Promise.resolve(null);
+    var series = C.copies(C.byId(item.seriesId));
+    function next(i) {
+      if (i >= series.length) return Promise.resolve(null);
+      return C.seriesInfo(series[i].id).then(function (info) {
+        var found = null;
+        (info.seasons || []).forEach(function (se) {
+          (se.episodes || []).forEach(function (e) {
+            if (!found && !tried[e.id] && +e.season === +item.season && +e.episode === +item.episode) found = e;
+          });
+        });
+        return found || next(i + 1);
+      }, function () { return next(i + 1); });
+    }
+    return next(0);
   }
 
   function playIndex(i) {
@@ -7534,7 +7657,8 @@ IPTV.VERSION = "1.2.14";
 
   app.boot = function (o) {
     o = o || {};
-    if (!o.beta && !IPTV.BETA && app.betaWanted() && !o.offline) {
+    // Démarrage « hors ligne » (souvent un réseau lent) : on tente quand même la version de test, repli sur la publiée
+    if (!o.beta && !IPTV.BETA && app.betaWanted()) {
       var stable = IPTV;
       loadBeta(o).catch(function (e) {
         console.warn('[beta]', e);
@@ -7555,7 +7679,10 @@ IPTV.VERSION = "1.2.14";
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);
-    if (opts.offline) ui.toast(t('offline'), 4000);
+    // « Hors ligne » de la coquille = réseau lent au démarrage (> 4 s) le plus souvent : message seulement si vraiment injoignable
+    if (opts.offline) {
+      IPTV.util.fetchText(app.remoteBase() + 'version.json?t=' + Date.now(), 15000).then(null, function () { ui.toast(t('offline'), 4000); });
+    }
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
     IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
