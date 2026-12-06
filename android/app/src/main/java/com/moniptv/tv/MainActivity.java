@@ -318,22 +318,25 @@ public class MainActivity extends Activity {
                     android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
                     r.setDataSource(url, new java.util.HashMap<String, String>());
                     retriever = r;
-                } catch (Exception e) { js("window.__avthumb&&__avthumb(0,'')"); }
+                    android.util.Log.i("MonIPTV", "miniatures : source ouverte");
+                } catch (Exception e) { android.util.Log.w("MonIPTV", "miniatures : ouverture impossible " + e); js("window.__avthumb&&__avthumb(0,'')"); }
             } });
         }
         // Image à sec (secondes) ; seule la dernière demande est traitée ; réponse : __avthumb(id, dataUrl)
         @JavascriptInterface public void thumb(final double sec, final int id) {
             thumbWant.set(id);
             thumbExec.execute(new Runnable() { @Override public void run() {
-                if (thumbWant.get() != id || retriever == null) return;
+                if (thumbWant.get() != id || retriever == null) { android.util.Log.i("MonIPTV", "miniature " + id + " ignorée (plus récente demandée ou source fermée)"); return; }
+                long t0 = System.currentTimeMillis();
                 try {
                     android.graphics.Bitmap b = retriever.getScaledFrameAtTime((long) (sec * 1000000), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 384, 216);
+                    android.util.Log.i("MonIPTV", "miniature " + id + " : " + (b == null ? "aucune image" : b.getWidth() + "x" + b.getHeight()) + " en " + (System.currentTimeMillis() - t0) + " ms");
                     if (b == null || thumbWant.get() != id) return;
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
                     b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, o);
                     b.recycle();
                     js("window.__avthumb&&__avthumb(" + id + ",'data:image/jpeg;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP) + "')");
-                } catch (Exception e) { /* image impossible à cet endroit */ }
+                } catch (Throwable e) { android.util.Log.w("MonIPTV", "miniature " + id + " : erreur " + e); }
             } });
         }
         @JavascriptInterface public void thumbStop() {

@@ -757,7 +757,8 @@
     if (k.thumbs) {
       // Image demandée dès qu'on s'arrête un instant ; lecture à cet endroit avec OK (ou seule après 6 s)
       k.thumbT = setTimeout(function () { k.thumbId = ++thumbSeq; thumbs().get(k.target, k.thumbId); }, 250);
-      k.commitT = setTimeout(function () { seekCommit(true); }, 6000);
+      // Reprise seule si rien ne bouge pendant 20 s (le temps que l'image arrive) ; OK reprend tout de suite
+      k.commitT = setTimeout(function () { seekCommit(true); }, 20000);
     } else k.commitT = setTimeout(function () { seekCommit(false); }, 700);
   }
   function seekCommit(playNow) {
