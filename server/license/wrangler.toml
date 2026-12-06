@@ -9,4 +9,4 @@ PRICE_CENTS = "999"   # prix de la licence à vie, en centimes d'euro
 
 [[kv_namespaces]]
 binding = "LIC"
-id = "__KV_ID__"
+id = "6e64b0556a4f4c34a5ef8b979b6ac3f7"

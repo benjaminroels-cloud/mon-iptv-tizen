@@ -7,7 +7,7 @@
    * Clés lic.* : propres à l'appareil, exclues des sauvegardes et transferts (store.exportAll/importAll).
    */
   var store = IPTV.store, util = IPTV.util;
-  var BASE = window.LICENSE_BASE || 'https://moniptv-licence.__SUBDOMAIN__.workers.dev'; // LICENSE_BASE : banc de dev
+  var BASE = window.LICENSE_BASE || 'https://moniptv-licence.benjamin-roels.workers.dev'; // LICENSE_BASE : banc de dev
   var TRIAL_DAYS = 7, DAY = 86400000;
   var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans 0/O/1/I : lisible sur la TV
 
