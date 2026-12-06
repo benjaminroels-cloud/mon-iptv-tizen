@@ -1,6 +1,6 @@
-/* IPTV 1.2.20-test.12061747 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.21-test.12061751 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.20-test.12061747";
+IPTV.VERSION = "1.2.21-test.12061751";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -7263,6 +7263,8 @@ IPTV.BETA = true;
   /* ------------------------------------------------------------------ */
   var backend = null, layer = null, root = null;
   var S = null; // état de la session de lecture
+  // Sous-titres désactivés par défaut ; activés depuis le menu : gardés jusqu'à la fermeture de l'appli
+  var subsOn = false;
   var hideTimer = null, saveTimer = null, tickTimer = null, numTimer = null, countdownTimer = null;
 
   function settings() { return IPTV.store.get('settings', {}) || {}; }
@@ -7410,8 +7412,8 @@ IPTV.BETA = true;
       items = tr.audio.map(function (a) { return { label: a.label, active: a.active, run: function () { backend.setTrack('audio', a.index); } }; });
     } else if (kind === 'text') {
       title = t('player.subs');
-      items = [{ label: t('player.subsOff'), active: !tr.text.some(function (x) { return x.active; }), run: function () { backend.setTrack('text', -1); q('.player-subs').textContent = ''; } }]
-        .concat(tr.text.map(function (s) { return { label: s.label, active: s.active, run: function () { backend.setTrack('text', s.index); } }; }));
+      items = [{ label: t('player.subsOff'), active: !tr.text.some(function (x) { return x.active; }), run: function () { subsOn = false; backend.setTrack('text', -1); q('.player-subs').textContent = ''; } }]
+        .concat(tr.text.map(function (s) { return { label: s.label, active: s.active, run: function () { subsOn = true; backend.setTrack('text', s.index); } }; }));
     } else if (kind === 'quality') {
       // Versions de la chaîne (la meilleure d'abord) ; le choix est mémorisé pour cette chaîne
       title = t('player.quality');
@@ -7525,6 +7527,7 @@ IPTV.BETA = true;
         S.started = true;
         q('.player-spinner').classList.remove('show');
         backend.aspect(settings().aspect || 'auto');
+        if (!subsOn) backend.setTrack('text', -1);
         showOsd();
       },
       onBuffering: function (b) { if (root) q('.player-spinner').classList.toggle('show', b); },
