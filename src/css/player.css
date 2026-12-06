@@ -95,3 +95,9 @@ body.playing .toasts { visibility: visible; }
   background: rgba(120, 10, 10, .92); text-align: center; font-size: 36px; line-height: 1.35; transform: translateY(-50%); display: none;
 }
 .player-error.show { display: block; }
+
+/* Barre de commandes (films, épisodes) */
+.osd-ctrls { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+.osd-btn { padding: 10px 26px; border-radius: 40px; background: rgba(255, 255, 255, .12); border: 3px solid transparent; font-size: 28px; font-weight: 700; color: #DDE2F5; white-space: nowrap; }
+.osd-btn.on { border-color: rgba(255, 255, 255, .45); color: #fff; }
+.osd-btn.sel { background: var(--grad); border-color: #fff; color: #fff; transform: scale(1.06); box-shadow: 0 0 0 4px rgba(255, 255, 255, .35); }

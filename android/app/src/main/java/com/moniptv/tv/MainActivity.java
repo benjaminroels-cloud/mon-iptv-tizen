@@ -22,6 +22,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
@@ -278,6 +279,10 @@ public class MainActivity extends Activity {
             } });
         }
         @JavascriptInterface public void play() { onUi(new Runnable() { @Override public void run() { player.setPlayWhenReady(true); state = "PLAYING"; } }); }
+        // Vitesse de lecture (0,5 à 2), hauteur du son conservée
+        @JavascriptInterface public void rate(final float r) {
+            onUi(new Runnable() { @Override public void run() { player.setPlaybackParameters(new PlaybackParameters(Math.max(0.25f, Math.min(4f, r)))); } });
+        }
         @JavascriptInterface public void pause() { onUi(new Runnable() { @Override public void run() { player.setPlayWhenReady(false); state = "PAUSED"; } }); }
         @JavascriptInterface public void stop() {
             onUi(new Runnable() { @Override public void run() { pendingPrepare = 0; player.stop(); state = "IDLE"; } });

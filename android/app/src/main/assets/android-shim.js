@@ -50,7 +50,9 @@
     getCurrentStreamInfo: function () { return JSON.parse(AV.current()); },
     setSilentSubtitle: function (off) { AV.silentSubs(!!off); },
     setSelectTrack: function (type, index) { AV.selectTrack(String(type), Number(index)); },
-    setDisplayMethod: function (m) { AV.display(String(m)); }
+    setDisplayMethod: function (m) { AV.display(String(m)); },
+    // Vitesse décimale (0,5 à 2) : propre à la coquille Android ; absente sur une coquille ancienne
+    setRate: AV.rate ? function (r) { AV.rate(Number(r)); } : undefined
   };
 
   window.tizen = window.tizen || {};

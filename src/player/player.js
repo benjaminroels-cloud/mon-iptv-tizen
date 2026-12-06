@@ -50,6 +50,11 @@
       pause: function () { try { av.pause(); } catch (e) { /* rien */ } },
       paused: function () { try { return av.getState() === 'PAUSED'; } catch (e) { return false; } },
       seek: function (sec) { try { av.seekTo(Math.max(0, Math.floor(sec * 1000)), function () {}, function () {}); } catch (e) { /* rien */ } },
+      // Vitesse : AVPlay (Samsung) n'accepte que des entiers ; la coquille Android (ExoPlayer) accepte tout
+      speeds: function () { return av.setRate ? [0.5, 0.75, 1, 1.25, 1.5, 2] : [1, 2]; },
+      setSpeed: function (r) {
+        try { if (av.setRate) av.setRate(r); else av.setSpeed(r); return true; } catch (e) { console.warn('[player] vitesse', e); return false; }
+      },
       time: function () { try { return av.getCurrentTime() / 1000; } catch (e) { return 0; } },
       duration: function () { try { var d = av.getDuration(); return d > 0 ? d / 1000 : 0; } catch (e) { return 0; } },
       tracks: function () {
@@ -109,6 +114,8 @@
       },
       play: function () { v.play(); }, pause: function () { v.pause(); }, paused: function () { return v.paused; },
       seek: function (s) { v.currentTime = Math.max(0, s); },
+      speeds: function () { return [0.5, 0.75, 1, 1.25, 1.5, 2]; },
+      setSpeed: function (r) { v.playbackRate = r; return true; },
       time: function () { return v.currentTime || 0; },
       duration: function () { return isFinite(v.duration) ? v.duration : 0; },
       tracks: function () {
@@ -134,6 +141,7 @@
   var S = null; // état de la session de lecture
   // Sous-titres désactivés par défaut ; activés depuis le menu : gardés jusqu'à la fermeture de l'appli
   var subsOn = false;
+  var curSpeed = 1; // vitesse de lecture, gardée d'un épisode à l'autre jusqu'à la fermeture du lecteur
   var hideTimer = null, saveTimer = null, tickTimer = null, numTimer = null, countdownTimer = null;
 
   function settings() { return IPTV.store.get('settings', {}) || {}; }
@@ -224,16 +232,43 @@
         el('span.osd-time', { text: dur ? '-' + util.fmtTime(dur - pos) : '' })
       ]));
       if (backend.paused()) rows.push(el('div.osd-paused', { text: '❚❚' }));
+      var cs = controls();
+      if (S.ctrl >= cs.length) S.ctrl = cs.length - 1;
+      rows.push(el('div.osd-ctrls', {}, cs.map(function (c, i) {
+        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { text: c.label });
+      })));
     }
-    rows.push(el('div.osd-hints', {}, [
-      hint('red', t('player.audio')), hint('green', t('player.subs')), hint('yellow', S.variant ? t('player.quality') : t('player.aspect')),
-      hint('blue', isLive() ? t('player.prevChannel') : t('btn.markSeen')),
-      el('span.osd-hint', { text: t('player.longOk') })
-    ]));
+    // Touches de couleur toujours actives, mais plus affichées : tout passe par OK et la barre / le menu
+    rows.push(el('div.osd-hints', {}, [el('span.osd-hint', { text: isLive() ? t('player.longOk') : (S.ctrl >= 0 ? t('player.ctrlHint') : t('player.vodHint')) })]));
     return rows;
   }
-  function hint(color, label) {
-    return el('span.osd-hint', {}, [el('i.dot.dot-' + color), label]);
+
+  /* ---------- Barre de commandes (films, épisodes) : ◀ ▶ pour choisir, OK pour valider ---------- */
+  function controls() {
+    var list = [], ep = !!(S.list && S.list.length > 1);
+    if (ep && S.index > 0) list.push({ id: 'prev', label: '⏮ ' + t('player.prevShort'), run: function () { playIndex(S.index - 1); } });
+    list.push({ id: 'back', label: '−10 s', run: function () { seekBy(-10); } });
+    list.push({ id: 'play', label: backend.paused() ? '▶ ' + t('player.play') : '❚❚ ' + t('player.pause'), run: function () { togglePause(); saveProgress(); } });
+    list.push({ id: 'fwd', label: '+10 s', run: function () { seekBy(10); } });
+    if (hasNext()) list.push({ id: 'next', label: t('player.nextShort') + ' ⏭', run: function () { playIndex(S.index + 1); } });
+    list.push({ id: 'subs', on: subsOn, label: t('player.subs') + ' : ' + t(subsOn ? 'player.on' : 'player.off'), run: toggleSubs });
+    list.push({ id: 'speed', on: curSpeed !== 1, label: t('player.speed') + ' ' + fmtSpeed(curSpeed), run: function () { openPanel('speed'); } });
+    list.push({ id: 'more', label: t('player.options') + '…', run: function () { openPanel('menu'); } });
+    return list;
+  }
+  function fmtSpeed(r) { return String(r).replace('.', ',') + '×'; }
+  function ctrlIndex(id) { var cs = controls(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return i; return 0; }
+  function seekBy(step) {
+    var d = backend.duration(), p = Math.max(0, Math.min(d ? d - 3 : 1e9, backend.time() + step));
+    backend.seek(p); setTimeout(onTick, 300);
+  }
+  // Sous-titres oui / non : une seule piste → activée directement ; plusieurs → choix ; aucune → message
+  function toggleSubs() {
+    if (subsOn) { subsOn = false; backend.setTrack('text', -1); q('.player-subs').textContent = ''; return; }
+    var tx = backend.tracks().text;
+    if (!tx.length) { IPTV.ui.toast(t('player.noSubs')); return; }
+    if (tx.length > 1) { openPanel('text'); return; }
+    subsOn = true; backend.setTrack('text', tx[0].index);
   }
 
   function showOsd(ms) {
@@ -244,7 +279,7 @@
     clearTimeout(hideTimer);
     if (ms !== 0) hideTimer = setTimeout(hideOsd, ms || 5000);
   }
-  function hideOsd() { q('.player-osd').classList.remove('show'); }
+  function hideOsd() { q('.player-osd').classList.remove('show'); if (S) S.ctrl = -1; }
   function osdVisible() { return q('.player-osd').classList.contains('show'); }
 
   /* ---------- Panneau d'options (pistes, sous-titres, format) ---------- */
@@ -263,8 +298,6 @@
       ];
       // Épisode : changer d'épisode, revenir à la fiche de la série
       if (S.item.seriesId) {
-        if (hasNext()) items.push({ label: t('player.nextEp'), keep: true, run: function () { playIndex(S.index + 1); } });
-        if (S.list && S.index > 0) items.push({ label: t('player.prevEp'), keep: true, run: function () { playIndex(S.index - 1); } });
         if (S.list && S.list.length > 1) items.push({ label: t('player.episodes') + '…', keep: true, run: function () { openPanel('episodes'); } });
         items.push({ label: t('player.seriesPage'), keep: true, run: function () { openSeriesPage(); } });
       }
@@ -275,6 +308,13 @@
         var st = IPTV.watch.status(ep.id);
         return { label: (st === 'done' ? '✓ ' : '') + code + (ep.name && ep.name.indexOf(code) < 0 ? ' · ' + ep.name : ''),
           active: i === S.index, keep: true, run: function () { if (i !== S.index) playIndex(i); } };
+      });
+    } else if (kind === 'speed') {
+      title = t('player.speed');
+      items = backend.speeds().map(function (r) {
+        return { label: fmtSpeed(r), active: r === curSpeed, run: function () {
+          if (backend.setSpeed(r)) curSpeed = r; else IPTV.ui.toast(t('player.speedNo'));
+        } };
       });
     } else if (kind === 'audio') {
       title = t('player.audio');
@@ -313,6 +353,7 @@
       b.addEventListener('click', function () {
         if (it.keep) { closePanel(); it.run(); return; } // ouvre un autre panneau
         it.run(); closePanel(); IPTV.ui.toast(title + ' : ' + it.label);
+        if (S && osdVisible()) showOsd(backend.paused() ? 0 : 8000); // libellés de la barre à jour (vitesse, sous-titres)
       });
       p.appendChild(b);
       return b;
@@ -380,6 +421,7 @@
     S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
     if (S.variant) S.tried[S.variant.id] = true;
     S.started = false;
+    S.ctrl = -1; // nouvel épisode : la barre repart fermée (ses boutons changent)
     q('.player-error').classList.remove('show');
     q('.player-subs').textContent = '';
     q('.player-spinner').classList.add('show');
@@ -397,6 +439,7 @@
         q('.player-spinner').classList.remove('show');
         backend.aspect(settings().aspect || 'auto');
         if (!subsOn) backend.setTrack('text', -1);
+        if (curSpeed !== 1 && !isLive()) backend.setSpeed(curSpeed);
         showOsd();
       },
       onBuffering: function (b) { if (root) q('.player-spinner').classList.toggle('show', b); },
@@ -567,6 +610,12 @@
       if (S.variant && (code === K.LEFT || code === K.RIGHT)) { qualityKey(code); return true; }
       if (code === K.LEFT || code === K.RIGHT) { showOsd(); return true; }
     } else {
+      // Barre de commandes active : ◀ ▶ changent de bouton (OK : au relâchement, onOkUp)
+      if (S.ctrl >= 0 && osdVisible()) {
+        var n = controls().length;
+        if (code === K.LEFT || code === K.RIGHT) { S.ctrl = (S.ctrl + (code === K.RIGHT ? 1 : n - 1)) % n; showOsd(8000); return true; }
+        if (code === K.UP || code === K.DOWN) { showOsd(8000); return true; }
+      }
       var step = 0;
       if (code === K.RIGHT) step = 10; else if (code === K.LEFT) step = -10;
       else if (code === K.FF) step = 60; else if (code === K.RW) step = -60;
@@ -603,7 +652,16 @@
       clearTimeout(S.okTimer); S.okTimer = null;
       if (S.panel) return false;
       if (isLive()) { if (S.variant) qualityKey(K.ENTER); else showOsd(); }
-      else { togglePause(); saveProgress(); showOsd(backend.paused() ? 0 : 3000); }
+      else if (S.ctrl >= 0 && osdVisible()) {
+        // Bouton choisi dans la barre
+        controls()[S.ctrl].run();
+        if (S && !S.panel) showOsd(backend.paused() ? 0 : 8000);
+      } else {
+        // Premier OK : pause / lecture et barre de commandes sur ce bouton
+        togglePause(); saveProgress();
+        S.ctrl = ctrlIndex('play');
+        showOsd(backend.paused() ? 0 : 8000);
+      }
       return true;
     }
     if (S.okLong) { S.okLong = false; return true; } // relâchement après l'ouverture du menu
@@ -615,6 +673,7 @@
     clearTimeout(S.okTimer);
     saveProgress();
     cancelCountdown();
+    if (curSpeed !== 1) { backend.setSpeed(1); curSpeed = 1; } // vitesse normale au prochain lancement
     clearInterval(saveTimer); clearInterval(tickTimer); clearTimeout(hideTimer); clearTimeout(numTimer);
     backend.close();
     var item = S.item;
@@ -642,7 +701,7 @@
     var list = opts.list || [item];
     var index = opts.index !== undefined ? opts.index : list.map(function (x) { return x.id; }).indexOf(item.id);
     if (index < 0) { list = [item]; index = 0; }
-    S = { item: item, list: list, index: index, seriesName: opts.seriesName || '' };
+    S = { item: item, list: list, index: index, seriesName: opts.seriesName || '', ctrl: -1 };
     root.classList.add('show');
     document.body.classList.add('playing');
     if (!layer) {
