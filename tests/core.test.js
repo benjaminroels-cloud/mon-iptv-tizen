@@ -944,6 +944,15 @@ test('newcontent : marquer la nouvelle saison vue lève le ruban', async () => {
 });
 
 // ---------------------------------------------------------------- synchronisation entre TV
+test('sync.candidates : recherche du relais près de la dernière adresse, sans doublon ni soi-même', () => {
+  const S = H.fresh().sync;
+  const c = S.candidates(['192.168.86', '192.168.86', '', '192.168.1'], '192.168.86.59', '192.168.86.21');
+  assert.deepStrictEqual(c.slice(0, 3), ['192.168.86.59', '192.168.86.58', '192.168.86.60']);
+  assert.strictEqual(c.length, 254 * 2 - 1);
+  assert.ok(!c.includes('192.168.86.21'));
+  assert.strictEqual(c[253], '192.168.1.1');
+});
+
 test('sync.mergeDocs : suivi le plus récent, favoris modifiés en dernier, profils supprimés', () => {
   const I = H.fresh(), S = I.sync;
   const a = { deleted: {}, profiles: {

@@ -1,6 +1,6 @@
-/* IPTV 1.2.13-test.12052205 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.14-test.12060954 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13-test.12052205";
+IPTV.VERSION = "1.2.14-test.12060954";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -425,7 +425,11 @@ IPTV.BETA = true;
     'sync.title': 'Synchronisation des TV',
     'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : son appli doit avoir été ouverte. Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
     'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
-    'sync.setHub': 'Saisir l\'adresse du Chromecast',
+    'sync.find': 'Rechercher le Chromecast sur le Wi-Fi',
+    'sync.finding': 'Recherche du Chromecast… (jusqu’à 30 s)',
+    'sync.found': 'Chromecast trouvé : {ip}',
+    'sync.notFound': 'Chromecast introuvable : est-il allumé, avec Mon IPTV ouverte, sur le même Wi-Fi ?',
+    'sync.setHub':'Saisir l\'adresse du Chromecast',
     'sync.hubIp': 'Relais : {ip} (modifier)',
     'sync.hubTitle': 'Adresse du Chromecast (affichée dans ses Paramètres → Synchronisation)',
     'sync.on': 'Synchronisation : activée',
@@ -2942,11 +2946,11 @@ IPTV.BETA = true;
   function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
   function hubIp() { return store.get('sync.hub', ''); }
 
-  function http(method, url, body) {
+  function http(method, url, body, timeout) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
       x.open(method, url, true);
-      x.timeout = 15000;
+      x.timeout = timeout || 15000;
       if (body !== undefined) x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
       x.onload = function () { resolve({ status: x.status, text: x.responseText }); };
       x.onerror = function () { reject(new Error('réseau')); };
@@ -2955,9 +2959,61 @@ IPTV.BETA = true;
     });
   }
 
+  /* ---------- recherche automatique du relais ----------
+   * Le Chromecast s'éteint et peut changer d'adresse : on balaie le réseau local (GET / → « MonIPTV »),
+   * en commençant près de la dernière adresse connue. Sous-réseaux : celui de la TV, du dernier relais, puis les courants.
+   */
+  function ownIp() {
+    try { if (window.webapis && webapis.network && webapis.network.getIp) return String(webapis.network.getIp() || ''); } catch (e) { /* pas d'API */ }
+    return '';
+  }
+  function subnetOf(ip) { var m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '')); return m ? m[1] : ''; }
+
+  // Adresses à essayer, dans l'ordre (pure, testée)
+  function candidates(subnets, last, self) {
+    var out = [], seen = {}, lastHost = Number(String(last || '').split('.')[3]) || 0;
+    subnets.forEach(function (sn) {
+      if (!sn || seen[sn]) return;
+      seen[sn] = true;
+      var hosts = [];
+      for (var h = 1; h < 255; h++) hosts.push(h);
+      if (sn === subnetOf(last)) hosts.sort(function (a, b) { return Math.abs(a - lastHost) - Math.abs(b - lastHost); });
+      hosts.forEach(function (h) { var ip = sn + '.' + h; if (ip !== self) out.push(ip); });
+    });
+    return out;
+  }
+
+  function probe(ip) {
+    return http('GET', 'http://' + ip + ':' + PORT + '/', undefined, 1500).then(function (r) {
+      return r.status === 200 && /^MonIPTV/.test(r.text);
+    }, function () { return false; });
+  }
+
+  var finding = null;
+  function discover() {
+    if (finding) return finding;
+    var last = hubIp(), self = ownIp();
+    var list = candidates([subnetOf(self), subnetOf(last), '192.168.86', '192.168.1', '192.168.0', '192.168.68'], last, self);
+    var found = '', i = 0, WIDTH = 32;
+    function worker() {
+      if (found || i >= list.length) return Promise.resolve();
+      var ip = list[i++];
+      return probe(ip).then(function (ok) { if (ok && !found) found = ip; return worker(); });
+    }
+    var ws = [];
+    for (var k = 0; k < WIDTH; k++) ws.push(worker());
+    finding = Promise.all(ws).then(function () {
+      finding = null;
+      if (found) store.set('sync.hub', found);
+      return found;
+    });
+    return finding;
+  }
+
   // { rev, doc } du relais
   function hubGet() {
     if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
     return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
       return JSON.parse(r.text);
@@ -2974,16 +3030,30 @@ IPTV.BETA = true;
     });
   }
 
-  var sync = { PORT: PORT, mergeDocs: mergeDocs, localDoc: localDoc, applyDoc: applyDoc, isHub: isHub };
-  var running = null, lastOk = 0, lastErr = '';
+  var sync = { PORT: PORT, mergeDocs: mergeDocs, localDoc: localDoc, applyDoc: applyDoc, isHub: isHub, candidates: candidates, discover: discover };
+  var running = null, lastOk = 0, lastErr = '', lastFind = 0;
+  var FIND_EVERY = 10 * 60000; // relais éteint : nouvelle recherche au plus toutes les 10 min
 
-  sync.enabled = function () { return isHub() ? store.get('sync.on', false) === true : !!hubIp() && store.get('sync.on', false) === true; };
+  sync.enabled = function () { return store.get('sync.on', false) === true; };
   sync.status = function () { return { ok: lastOk, err: lastErr }; };
 
-  sync.now = function () {
+  // force : recherche du relais même si la dernière est récente (bouton « Synchroniser maintenant »)
+  sync.now = function (force) {
     if (!sync.enabled()) return Promise.resolve(false);
     if (running) return running;
-    var tries = 0;
+    var tries = 0, searched = false;
+    // Relais injoignable (éteint, nouvelle adresse) : on le cherche sur le réseau puis on réessaie une fois
+    function attempt() {
+      return once().catch(function (e) {
+        if (isHub() || searched || /^HTTP/.test(e && e.message)) throw e;
+        if (!force && Date.now() - lastFind < FIND_EVERY) throw e;
+        searched = true; lastFind = Date.now();
+        return discover().then(function (ip) {
+          if (!ip) throw new Error('relais introuvable');
+          return once();
+        });
+      });
+    }
     function once() {
       return hubGet().then(function (h) {
         var merged = mergeDocs(h && h.doc, localDoc());
@@ -2997,7 +3067,7 @@ IPTV.BETA = true;
         });
       });
     }
-    running = once().then(function (ok) {
+    running = attempt().then(function (ok) {
       running = null; lastOk = Date.now(); lastErr = '';
       bus.emit('sync:done', lastOk);
       return ok;
@@ -6674,7 +6744,20 @@ IPTV.BETA = true;
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
         } else {
           var ip = IPTV.store.get('sync.hub', '');
-          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), ip ? '' : 'primary', function () {
+          // Recherche sur le Wi-Fi (le Chromecast peut changer d'adresse) ; elle est aussi refaite seule si le relais ne répond plus
+          var fb = btn(t('sync.find'), ip ? '' : 'primary', function () {
+            fb.textContent = t('sync.finding');
+            S.discover().then(function (found) {
+              if (!panel.isConnected) return;
+              if (!found) { ui.toast(t('sync.notFound'), 6000); rerender('sync-find'); return; }
+              IPTV.store.set('sync.on', true);
+              ui.toast(t('sync.found', { ip: found }), 4000);
+              rerender('sync-now');
+              S.now();
+            });
+          }, 'sync-find');
+          panel.appendChild(fb);
+          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), '', function () {
             ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
               var nip = String(v || '').trim();
               if (!nip) return;
@@ -6694,7 +6777,7 @@ IPTV.BETA = true;
         if (S.enabled()) {
           var b = btn(t('sync.now'), '', function () {
             b.textContent = t('sync.running');
-            S.now().then(function (ok) {
+            S.now(true).then(function (ok) {
               if (!panel.isConnected) return;
               ui.toast(t(ok ? 'sync.done' : 'sync.failed', { err: S.status().err }), 5000);
               rerender('sync-now');

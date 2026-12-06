@@ -460,7 +460,20 @@
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
         } else {
           var ip = IPTV.store.get('sync.hub', '');
-          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), ip ? '' : 'primary', function () {
+          // Recherche sur le Wi-Fi (le Chromecast peut changer d'adresse) ; elle est aussi refaite seule si le relais ne répond plus
+          var fb = btn(t('sync.find'), ip ? '' : 'primary', function () {
+            fb.textContent = t('sync.finding');
+            S.discover().then(function (found) {
+              if (!panel.isConnected) return;
+              if (!found) { ui.toast(t('sync.notFound'), 6000); rerender('sync-find'); return; }
+              IPTV.store.set('sync.on', true);
+              ui.toast(t('sync.found', { ip: found }), 4000);
+              rerender('sync-now');
+              S.now();
+            });
+          }, 'sync-find');
+          panel.appendChild(fb);
+          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), '', function () {
             ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
               var nip = String(v || '').trim();
               if (!nip) return;
@@ -480,7 +493,7 @@
         if (S.enabled()) {
           var b = btn(t('sync.now'), '', function () {
             b.textContent = t('sync.running');
-            S.now().then(function (ok) {
+            S.now(true).then(function (ok) {
               if (!panel.isConnected) return;
               ui.toast(t(ok ? 'sync.done' : 'sync.failed', { err: S.status().err }), 5000);
               rerender('sync-now');
