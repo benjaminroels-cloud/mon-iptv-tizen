@@ -1,6 +1,6 @@
-/* IPTV 1.2.13 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.14 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.13";
+IPTV.VERSION = "1.2.14";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -298,10 +298,12 @@ IPTV.VERSION = "1.2.13";
     'menu.guide': 'Guide TV',
     'menu.search': 'Recherche',
     'menu.favs': 'Favoris',
+    'menu.playlist': 'Playlists',
     'menu.settings': 'Paramètres',
     'menu.profiles': 'Changer de profil',
 
     'home.continue': 'Reprendre la lecture',
+    'home.nextEp': 'épisode suivant',
     'home.newSeasons': 'Nouvelles saisons pour vous',
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',
@@ -345,6 +347,13 @@ IPTV.VERSION = "1.2.13";
     'player.noChannel': 'Aucune chaîne n° {n}',
     'player.quality': 'Qualité',
     'player.options': 'Options',
+    'quit.title': 'Quitter Mon IPTV ?',
+    'quit.body': 'L’application va se fermer.',
+    'quit.yes': 'Quitter',
+    'player.nextEp': 'Épisode suivant',
+    'player.prevEp': 'Épisode précédent',
+    'player.episodes': 'Choisir un épisode',
+    'player.seriesPage': 'Fiche de la série',
     'player.longOk': 'OK long : options',
     'player.qualityHint': '◀ ▶ puis OK',
     'player.qualityFallback': 'Version {from} indisponible : passage en {to}',
@@ -397,6 +406,34 @@ IPTV.VERSION = "1.2.13";
     'settings.exportCode': 'Code de sauvegarde',
     'settings.importDone': 'Sauvegarde importée',
     'settings.importError': 'Sauvegarde invalide',
+    'transfer.send': '📡 Envoyer vers une autre TV',
+    'transfer.receive': '📥 Recevoir d\'une autre TV',
+    'transfer.ipTitle': 'Adresse de l\'autre TV (affichée dans « Recevoir d\'une autre TV »)',
+    'transfer.badIp': 'Adresse invalide (exemple : 192.168.86.59)',
+    'transfer.sending': 'Envoi des profils…',
+    'transfer.sent': 'Profils envoyés : confirmez sur l\'autre TV',
+    'transfer.unreachable': 'TV {ip} injoignable : « Recevoir d\'une autre TV » doit être ouvert sur elle, sur le même Wi-Fi',
+    'transfer.waiting': 'Adresse de cette TV : {ip}\n\nSur l\'autre TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez cette adresse.\n\nLes profils, l\'historique, les favoris, les réglages et les identifiants IPTV seront copiés ici.',
+    'transfer.confirmTitle': 'Profils reçus',
+    'transfer.confirm': 'Profils reçus de la TV {from}. Remplacer toutes les données de cette TV ? (Une copie de l\'état actuel est gardée.)',
+    'transfer.replace': 'Remplacer',
+    'recoLang.title': 'Langue des recommandations',
+    'recoLang.note': 'Titres marqués dans une autre langue (EN, US, VOSTFR…, dans le nom ou la catégorie) écartés des suggestions de l’accueil. Ils restent dans Films et Séries.',
+    'recoLang.fr': 'Français uniquement : activé',
+    'recoLang.all': 'Français uniquement : désactivé (toutes langues)',
+    'sync.title': 'Synchronisation des TV',
+    'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : son appli doit avoir été ouverte. Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
+    'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
+    'sync.setHub': 'Saisir l\'adresse du Chromecast',
+    'sync.hubIp': 'Relais : {ip} (modifier)',
+    'sync.hubTitle': 'Adresse du Chromecast (affichée dans ses Paramètres → Synchronisation)',
+    'sync.on': 'Synchronisation : activée',
+    'sync.off': 'Synchronisation : désactivée',
+    'sync.now': 'Synchroniser maintenant',
+    'sync.running': 'Synchronisation…',
+    'sync.done': 'Synchronisé',
+    'sync.failed': 'Synchronisation impossible ({err}) : l\'appli du Chromecast est-elle ouverte ?',
+    'sync.last': 'Dernière synchronisation : {time}',
 
     'kids.exitPin': 'Code PIN parent requis pour quitter le profil Enfant',
 
@@ -473,6 +510,11 @@ IPTV.VERSION = "1.2.13";
     'source.missing': 'Renseignez les champs obligatoires',
     'source.on': 'Activée',
     'source.off': 'Désactivée',
+    'source.use': 'Utiliser',
+    'source.inUse': '✓ Utilisée',
+    'source.oneAtATime': 'Une seule playlist est affichée à la fois. Les autres restent enregistrées : « Utiliser » bascule dessus (aussi depuis le menu → Playlists).',
+    'source.choose': 'Choisir la playlist',
+    'source.switched': 'Playlist : {name}',
     'source.deleteConfirm': 'Supprimer la playlist {name} ?',
     'source.empty': 'Aucune playlist',
 
@@ -741,6 +783,43 @@ IPTV.VERSION = "1.2.13";
   }
 
   var genres = {};
+  genres.categoryName = categoryName;
+
+  /*
+   * Langue d'un film / d'une série d'après les marqueurs du nom et de la catégorie
+   * (« EN - Titre », « |FR| Films », « Films VOSTFR », « Netflix US »…) : 'fr', 'other' ou '' (inconnue).
+   * Français : FR, VF, TRUEFRENCH, MULTI (piste FR) et pays francophones. VOSTFR = version originale → 'other'.
+   */
+  var FR_TOK = /^(FR|FRA|FRANCE|FRENCH|FRANCAIS|VF|VFF|VFQ|VFI|TRUEFRENCH|MULTI|BE|BEL|CH|CA|QC|QUEBEC)$/;
+  var OTHER_TOK = /^(EN|ENG|ENGLISH|UK|US|USA|VO|VOST|VOSTFR|SUBFRENCH|DE|GER|GERMAN|ES|ESP|SPANISH|LATINO|IT|ITA|NL|PT|BR|AR|ARAB|TR|TURK|PL|RU|IN|HINDI|KR|KOREAN|JP|JAP|CN|NORDIC|SE|DK|NO|FI|GR|RO|AL|EX[- ]?YU)$/;
+  var langCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function deaccent(s) {
+    try { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return String(s || ''); }
+  }
+  // Marqueurs retenus : mots longs (VOSTFR, ENGLISH…) quelle que soit la casse ; codes courts (EN, DE, IT…)
+  // seulement en MAJUSCULES, pour ne pas confondre « Robots en Fusion », « Films de Noël », « Us »
+  function markers(s) {
+    return deaccent(s).split(/[^A-Za-z0-9]+/).filter(function (t) {
+      return t && (t.length >= 4 || t === t.toUpperCase());
+    }).map(function (t) { return t.toUpperCase(); });
+  }
+  // Nom du titre : code en préfixe délimité (« EN - », « |EN| », « [EN] », « EN: »), code entre crochets, ou mot long
+  function nameMarkers(name) {
+    var s = deaccent(name), out = [], m = s.match(/^\s*[|[(]?\s*([A-Za-z]{2,10})\s*[|\]):\-–]/);
+    if (m) out.push(m[1].toUpperCase());
+    s.replace(/[[(|]\s*([A-Za-z]{2,10})\s*[\])|]/g, function (x, t) { out.push(t.toUpperCase()); return x; });
+    s.split(/[^A-Za-z0-9]+/).forEach(function (t) { if (t.length >= 4) out.push(t.toUpperCase()); });
+    return out;
+  }
+  genres.lang = function (item) {
+    if (!item) return '';
+    if (langCache && langCache.has(item)) return langCache.get(item);
+    var all = nameMarkers(item.name).concat(markers(categoryName(item.categoryId))), out = '';
+    if (all.some(function (t) { return FR_TOK.test(t); })) out = 'fr';
+    else if (all.some(function (t) { return OTHER_TOK.test(t); })) out = 'other';
+    if (langCache) langCache.set(item, out);
+    return out;
+  };
 
   genres.list = function () { return LIST.slice(); };
   genres.get = function (id) { return LIST.filter(function (g) { return g.id === id; })[0] || null; };
@@ -1230,6 +1309,8 @@ IPTV.VERSION = "1.2.13";
           rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
           rq.onsuccess = function () { idb.db = rq.result; resolve(idb.db); };
           rq.onerror = function () { resolve(null); };
+          rq.onblocked = function () { resolve(null); };
+          setTimeout(function () { resolve(null); }, 15000); // base qui ne répond pas : sans cache
         } catch (e) { resolve(null); }
       });
     },
@@ -1237,9 +1318,12 @@ IPTV.VERSION = "1.2.13";
       return idb.open().then(function (db) {
         if (!db) return undefined;
         return new Promise(function (resolve) {
-          var rq = db.transaction('kv', 'readonly').objectStore('kv').get(k);
-          rq.onsuccess = function () { resolve(rq.result); };
-          rq.onerror = function () { resolve(undefined); };
+          setTimeout(function () { resolve(undefined); }, 30000);
+          try {
+            var rq = db.transaction('kv', 'readonly').objectStore('kv').get(k);
+            rq.onsuccess = function () { resolve(rq.result); };
+            rq.onerror = function () { resolve(undefined); };
+          } catch (e) { resolve(undefined); }
         });
       });
     },
@@ -1247,12 +1331,18 @@ IPTV.VERSION = "1.2.13";
       return idb.open().then(function (db) {
         if (!db) return false;
         return new Promise(function (resolve) {
+          // Catalogue trop gros pour le quota de la TV : la transaction est annulée (abort, pas error).
+          // Sans réponse, on n'attend pas plus de 30 s : le cache est facultatif, le catalogue est déjà en mémoire.
+          var done = false;
+          function end(ok) { if (!done) { done = true; clearTimeout(tm); resolve(ok); } }
+          var tm = setTimeout(function () { console.warn('[catalog] cache IndexedDB : délai dépassé'); end(false); }, 30000);
           try {
             var tx = db.transaction('kv', 'readwrite');
             tx.objectStore('kv').put(v, k);
-            tx.oncomplete = function () { resolve(true); };
-            tx.onerror = function () { resolve(false); };
-          } catch (e) { resolve(false); }
+            tx.oncomplete = function () { end(true); };
+            tx.onerror = function () { end(false); };
+            tx.onabort = function () { console.warn('[catalog] cache IndexedDB annulé', tx.error); end(false); };
+          } catch (e) { end(false); }
         });
       });
     }
@@ -1267,6 +1357,8 @@ IPTV.VERSION = "1.2.13";
   function index() {
     byId = {};
     ['live', 'movie', 'series'].forEach(function (k) { data[k].forEach(function (it) { byId[it.id] = it; }); });
+    ckIndex = null; ckMemo = {}; // index des clés construit à la première demande (démarrage plus rapide)
+    data.series.forEach(function (it) { if (it._episodes) regEpisodes(it._episodes); });
     data.live.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
     var C = IPTV.channels, on = !!(C && C.enabled());
     liveView = on ? C.group(data.live) : data.live;
@@ -1281,6 +1373,36 @@ IPTV.VERSION = "1.2.13";
     }
   }
 
+  /*
+   * Clé de contenu : le même film / la même série / le même épisode dans deux playlists différentes
+   * (ids différents) a la même clé → « vu », reprise et recommandations suivent d'une playlist à l'autre.
+   * Titre sans préfixe pays, qualité, année ni langue : « FR - Le Lapin (2008) VOSTFR 4K » → « lelapin ».
+   */
+  var LANG = /\b(VOSTFR|VOST|VF|VFF|VFQ|VO|TRUEFRENCH|FRENCH|MULTI|SUBFRENCH|DUAL)\b/gi;
+  function titleKey(name) {
+    var s = String(name || '');
+    var noYear = s.replace(/[([]\s*(19|20)\d{2}\s*[)\]]|\s[-–]\s*(19|20)\d{2}\s*$|\s(19|20)\d{2}\s*$/g, ' ').replace(LANG, ' ');
+    var C = IPTV.channels, k = C ? C._parse(noYear).key : '';
+    return k || util.norm(s).replace(/[^a-z0-9]/g, '');
+  }
+  var ckIndex = null, epReg = {};
+  function regEpisodes(eps) {
+    (eps || []).forEach(function (e) { if (e && e.id) epReg[e.id] = { seriesId: e.seriesId, season: e.season, episode: e.episode }; });
+  }
+  // it : élément du catalogue, épisode, ou méta de suivi {kind, seriesId, season, episode, name}
+  function contentKey(it) {
+    if (!it) return '';
+    var t;
+    if (it.kind === 'movie') return (t = titleKey(it.name)) ? 'm:' + t : '';
+    if (it.kind === 'series') return (t = titleKey(it.name)) ? 's:' + t : '';
+    // Chaîne : nom sans pays ni qualité (« FR| TF1 FHD » = « TF1 HD ») ; une version regroupée = son groupe
+    if (it.kind === 'live') return IPTV.channels && (t = IPTV.channels._parse(it.name).key) ? 'l:' + t : '';
+    if (it.seriesId && it.season !== undefined && it.episode !== undefined) {
+      var s = byId[it.seriesId];
+      return s && (t = titleKey(s.name)) ? 'e:' + t + ':' + (+it.season || 0) + ':' + (+it.episode || 0) : '';
+    }
+    return '';
+  }
   function list(kind) { return kind === 'live' ? liveView : data[kind]; }
   function cats(it) { return it.categoryIds || [it.categoryId]; }
 
@@ -1288,11 +1410,54 @@ IPTV.VERSION = "1.2.13";
 
   var catalog = { idb: idb };
 
+  catalog.titleKey = titleKey;
+  /** Clé de contenu d'un id (film, série, épisode connu) ou d'un objet */
+  var ckMemo = {}; // id -> clé (vidé à chaque réindexation)
+  catalog.contentKey = function (x) {
+    if (typeof x !== 'string') return contentKey(x);
+    if (ckMemo[x] !== undefined) return ckMemo[x];
+    var k = contentKey(byId[x] || (epReg[x] ? { seriesId: epReg[x].seriesId, season: epReg[x].season, episode: epReg[x].episode } : null));
+    if (k || byId[x]) ckMemo[x] = k; // épisode pas encore connu : on réessaiera
+    return k;
+  };
+  /** Film / série de la playlist affichée ayant cette clé */
+  /** Saison / numéro d'un épisode déjà connu (séries ouvertes ou M3U) : {seriesId, season, episode} */
+  catalog.episodeInfo = function (id) { return epReg[id] || null; };
+  catalog.byContentKey = function (ck) {
+    if (!ckIndex) {
+      ckIndex = {};
+      data.movie.concat(data.series, liveView).forEach(function (it) { var k = contentKey(it); if (k && !ckIndex[k]) ckIndex[k] = it; });
+    }
+    return ckIndex[ck];
+  };
+
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
   catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
 
   catalog.sources = function () { return store.get('sources', []) || []; };
   catalog.saveSources = function (list) { store.set('sources', list); };
+
+  /*
+   * Une seule playlist affichée à la fois (les autres restent enregistrées, on bascule) : `enabled` vaut true
+   * pour la playlist utilisée seulement. Anciennes données avec plusieurs playlists actives : la première gagne.
+   */
+  catalog.activeId = function () {
+    var list = catalog.sources(), on = list.filter(function (s) { return s.enabled !== false; });
+    return on.length ? on[0].id : (list[0] ? list[0].id : null);
+  };
+  catalog.active = function () {
+    var id = catalog.activeId();
+    return catalog.sources().filter(function (s) { return s.id === id; })[0] || null;
+  };
+  catalog.setActive = function (id) {
+    var list = catalog.sources();
+    if (!list.some(function (s) { return s.id === id; })) id = list[0] ? list[0].id : null;
+    catalog.saveSources(list.map(function (s) { s.enabled = s.id === id; return s; }));
+  };
+  function normalizeActive() {
+    var list = catalog.sources(), n = list.filter(function (s) { return s.enabled !== false; }).length;
+    if (list.length && n !== 1) catalog.setActive(catalog.activeId());
+  }
 
   function fetchSource(src) {
     if (src.type === 'xtream') return IPTV.xtream.load(src);
@@ -1344,14 +1509,17 @@ IPTV.VERSION = "1.2.13";
   catalog.load = function (opts) {
     opts = opts || {};
     if (loading && !opts.force) return loading;
+    normalizeActive();
     loading = idb.get('catalog').then(function (cached) {
-      var sids = catalog.sources().map(function (s) { return s.id; });
+      // Seulement la playlist utilisée (le cache peut contenir celle d'avant une bascule)
+      var sids = catalog.sources().filter(function (s) { return s.enabled !== false; }).map(function (s) { return s.id; });
       if (cached && cached.live) {
         // Ne garder que les sources encore configurées
         ['live', 'movie', 'series', 'categories'].forEach(function (k) {
           cached[k] = (cached[k] || []).filter(function (it) { return sids.indexOf(it.sourceId) >= 0; });
         });
         data = cached; index();
+        bus.emit('catalog:updated', { fresh: false });
       }
       var age = Date.now() - (data.loadedAt || 0);
       var stale = age > (settings().refreshHours || 6) * 3600000;
@@ -1373,6 +1541,7 @@ IPTV.VERSION = "1.2.13";
 
   // Toutes les catégories d'un type, sans filtre (pour les Paramètres)
   catalog.allCategories = function (kind) {
+    if (!kind) return data.categories.slice(); // tous types (noms de catégorie pour les styles et la langue)
     return data.categories.filter(function (c) { return c.kind === kind; });
   };
 
@@ -1424,13 +1593,14 @@ IPTV.VERSION = "1.2.13";
     if (seriesCache[id] && !(opts && opts.force)) return Promise.resolve(seriesCache[id]);
     var src = sourceOf(s);
     if (!src) return Promise.reject(new Error('Source absente'));
-    return IPTV.xtream.seriesInfo(src, s).then(function (info) {
+    function reg(info) { (info.seasons || []).forEach(function (se) { regEpisodes(se.episodes); }); return info; }
+    return IPTV.xtream.seriesInfo(src, s).then(reg).then(function (info) {
       seriesCache[id] = info;
       if (info.meta) Object.keys(info.meta).forEach(function (k) { if (info.meta[k] !== undefined && info.meta[k] !== '') s[k] = info.meta[k]; });
       idb.set('series.' + id, info);
       return info;
     }, function (e) {
-      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = c; return c; } throw e; });
+      return idb.get('series.' + id).then(function (c) { if (c) { seriesCache[id] = reg(c); return c; } throw e; });
     });
   };
 
@@ -1808,6 +1978,7 @@ IPTV.VERSION = "1.2.13";
     var list = all().map(function (p) {
       if (p.id !== id) return p;
       ['name', 'avatar', 'type', 'pin', 'likes'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      p.updated = Date.now(); // synchronisation : la version la plus récente gagne
       return p;
     });
     save(list);
@@ -1827,6 +1998,10 @@ IPTV.VERSION = "1.2.13";
     store.keys().forEach(function (k) { if (k.indexOf('p.' + id + '.') === 0) store.del(k); });
     if (currentId === id) currentId = null;
     if (store.get('lastProfile') === id) store.del('lastProfile');
+    // Synchronisation : la suppression doit aussi s'appliquer sur l'autre TV
+    var dead = store.get('sync.deleted', {}) || {};
+    dead[id] = Date.now();
+    store.set('sync.deleted', dead);
     IPTV.bus.emit('profiles:changed');
   };
 
@@ -1858,20 +2033,59 @@ IPTV.VERSION = "1.2.13";
   profiles.setData = function (name, val) { if (currentId) store.set(profiles.key(name), val); };
 
   profiles.favs = function () { return profiles.data('favs', []) || []; };
-  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe)
-  function sameItem(favId, itemId) {
+  /*
+   * Favoris liés entre playlists : favKeys {id: clé de contenu} (IPTV.catalog.contentKey) mémorise l'œuvre
+   * de chaque favori, pour la retrouver dans une autre playlist (autre id).
+   */
+  function favKeys() { return profiles.data('favKeys', {}) || {}; }
+  function ck(id) { var C = IPTV.catalog; return C && C.contentKey ? C.contentKey(id) : ''; }
+  // Un favori peut être mémorisé sous un autre id du même élément (version d'une chaîne regroupée ↔ groupe, autre playlist)
+  function sameItem(favId, itemId, keys) {
     if (favId === itemId) return true;
     var C = IPTV.catalog, it = C && C.byId(itemId);
-    return !!it && C.byId(favId) === it;
+    if (it && C.byId(favId) === it) return true;
+    var k = keys && keys[favId];
+    return !!k && k === ck(itemId);
   }
-  profiles.isFav = function (itemId) { return profiles.favs().some(function (f) { return sameItem(f, itemId); }); };
+  /** Élément de la playlist affichée pour ce favori (même id, sinon même œuvre) */
+  profiles.favItem = function (favId) {
+    var C = IPTV.catalog;
+    if (!C) return null;
+    var it = C.byId(favId), k = !it && favKeys()[favId];
+    return it || (k ? C.byContentKey(k) : null) || null;
+  };
+  profiles.isFav = function (itemId) {
+    var keys = favKeys();
+    return profiles.favs().some(function (f) { return sameItem(f, itemId, keys); });
+  };
   profiles.toggleFav = function (itemId) {
-    var f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId); });
-    if (had) f = f.filter(function (x) { return !sameItem(x, itemId); }); else f.unshift(itemId);
+    var keys = favKeys(), f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId, keys); });
+    if (had) {
+      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { delete keys[x]; return false; } return true; });
+    } else {
+      f.unshift(itemId);
+      var k = ck(itemId);
+      if (k) keys[itemId] = k;
+    }
     profiles.setData('favs', f);
+    profiles.setData('favKeys', keys);
+    profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;
   };
+  // Anciens favoris sans clé : complétés quand leur playlist est affichée (tous les profils)
+  profiles.backfillFavKeys = function () {
+    var n = 0;
+    all().forEach(function (p) {
+      var f = store.get(profiles.key('favs', p.id), []) || [], kk = profiles.key('favKeys', p.id);
+      var keys = store.get(kk, {}) || {}, changed = false;
+      f.forEach(function (id) { if (!keys[id]) { var k = ck(id); if (k) { keys[id] = k; changed = true; n++; } } });
+      if (changed) store.set(kk, keys);
+    });
+    return n;
+  };
+  var bfTimer = null; // hors du chemin de démarrage
+  IPTV.bus.on('catalog:updated', function () { clearTimeout(bfTimer); bfTimer = setTimeout(profiles.backfillFavKeys, 3000); });
 
   IPTV.profiles = profiles;
 })(window.IPTV);
@@ -1948,10 +2162,57 @@ IPTV.VERSION = "1.2.13";
   'use strict';
   var P = IPTV.profiles;
 
+  /*
+   * Suivi par profil : {itemId: {pos, dur, done, updated, kind, seriesId, season, episode, name, ck}}.
+   * ck = clé de contenu (IPTV.catalog.contentKey) : le même film / épisode dans une autre playlist
+   * (autre id) retrouve son « vu » et sa reprise ; l'entrée la plus récente des deux l'emporte.
+   */
+  var ver = 0; // change à chaque écriture (index des clés à reconstruire)
   function all() { return P.data('watch', {}) || {}; }
-  function save(w) { P.setData('watch', w); }
+  function save(w) { P.setData('watch', w); ver++; }
+  function ts(x) { return Number(x) || 0; }
 
-  // Vu en entier : au-delà de 90 % ou s'il reste moins de 5 minutes
+  function ckFor(itemId, meta) {
+    var C = IPTV.catalog;
+    if (!C || !C.contentKey) return '';
+    return C.contentKey(itemId) || (meta ? C.contentKey(meta) : '');
+  }
+
+  // clé de contenu -> id de l'entrée la plus récente
+  var ckCache = { key: null, map: null };
+  function ckMap(w) {
+    var key = P.currentId() + '#' + ver;
+    if (ckCache.key === key) return ckCache.map;
+    var m = {};
+    Object.keys(w).forEach(function (id) {
+      var k = w[id].ck;
+      if (k && (!m[k] || ts(w[id].updated) > ts(w[m[k]].updated))) m[k] = id;
+    });
+    ckCache = { key: key, map: m };
+    return m;
+  }
+
+  // Entrée de cet id, ou de la même œuvre dans une autre playlist si elle est plus récente
+  function entryOf(w, itemId) {
+    var own = w[itemId], k = ckFor(itemId), altId = k ? ckMap(w)[k] : null, alt = altId ? w[altId] : null;
+    if (alt && (!own || ts(alt.updated) > ts(own.updated))) return alt;
+    return own || null;
+  }
+
+  // Entrée d'une autre playlist : ids de la playlist affichée (film / série de même clé)
+  function translate(e) {
+    var C = IPTV.catalog;
+    if (!C || !e.ck || C.byId(e.itemId)) return e;
+    if (e.ck.indexOf('m:') === 0) {
+      var m = C.byContentKey(e.ck);
+      if (m) e.itemId = m.id;
+    } else if (e.ck.indexOf('e:') === 0) {
+      var parts = e.ck.split(':'), s = C.byContentKey('s:' + parts[1]);
+      if (s) e.seriesId = s.id;
+    }
+    return e;
+  }
+
   function isDone(pos, dur) {
     if (!dur || dur <= 0) return false;
     return pos >= dur * 0.9 || dur - pos < 300;
@@ -1959,52 +2220,60 @@ IPTV.VERSION = "1.2.13";
 
   var watch = { isDone: isDone };
 
+  function setMeta(e, itemId, meta) {
+    if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
+    var k = ckFor(itemId, e.kind ? e : meta);
+    if (k) e.ck = k;
+  }
+
   watch.setProgress = function (itemId, pos, dur, meta) {
     if (!itemId) return;
-    var w = all(), e = w[itemId] || {};
+    var w = all(), prev = entryOf(w, itemId), e = w[itemId] || {};
+    // Première lecture ici d'une œuvre déjà vue dans une autre playlist : le « vu » suit
+    if (!w[itemId] && prev && prev.done) e.done = true;
     e.pos = Math.max(0, Math.floor(pos || 0));
     if (dur > 0) e.dur = Math.floor(dur);
     e.updated = Date.now();
-    // Une fois vu, reste vu (sauf marquage manuel) ; mais on note quand même la position
     e.done = e.done || isDone(e.pos, e.dur);
-    if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
+    setMeta(e, itemId, meta);
     w[itemId] = e;
     save(w);
     IPTV.bus.emit('watch:changed', itemId);
   };
 
-  watch.get = function (itemId) { return all()[itemId] || null; };
+  watch.get = function (itemId) { return entryOf(all(), itemId); };
 
   watch.status = function (itemId) {
-    var e = all()[itemId];
+    var e = entryOf(all(), itemId);
     if (!e) return 'none';
     if (e.done) return 'done';
     return e.pos > 10 ? 'progress' : 'none';
   };
 
-  // Position de reprise (0 si vu ou quasi pas commencé)
   watch.resumePos = function (itemId) {
-    var e = all()[itemId];
+    var e = entryOf(all(), itemId);
     if (!e || e.done || e.pos < 30) return 0;
     return e.pos;
   };
 
-  // Série : V si tous les épisodes disponibles vus, triangle si au moins un commencé
   watch.seriesStatus = function (seriesId, episodeIds) {
     var w = all();
     if (episodeIds && episodeIds.length) {
       var done = 0, started = false;
       episodeIds.forEach(function (id) {
-        var e = w[id];
+        var e = entryOf(w, id);
         if (e && e.done) { done++; started = true; } else if (e && e.pos > 10) started = true;
       });
       if (done === episodeIds.length) return 'done';
       return started ? 'progress' : 'none';
     }
-    // Sans liste fournie : on utilise les épisodes connus mémorisés par newcontent
     var known = IPTV.newcontent && IPTV.newcontent.knownEpisodes(seriesId);
     if (known && known.length) return watch.seriesStatus(seriesId, known);
-    var any = Object.keys(w).some(function (k) { return w[k].seriesId === seriesId && (w[k].done || w[k].pos > 10); });
+    var sk = ckFor(seriesId), pre = sk ? 'e:' + sk.slice(2) + ':' : null;
+    var any = Object.keys(w).some(function (k) {
+      var e = w[k];
+      return (e.seriesId === seriesId || (pre && e.ck && e.ck.indexOf(pre) === 0)) && (e.done || e.pos > 10);
+    });
     return any ? 'progress' : 'none';
   };
 
@@ -2014,24 +2283,23 @@ IPTV.VERSION = "1.2.13";
     if (!done) e.pos = 0;
     else if (e.dur) e.pos = e.dur;
     e.updated = Date.now();
-    if (meta) ['kind', 'seriesId', 'season', 'episode', 'title', 'name'].forEach(function (k) { if (meta[k] !== undefined) e[k] = meta[k]; });
-    if (!done && !e.seriesId && !e.kind) delete w[itemId]; else w[itemId] = e;
+    setMeta(e, itemId, meta);
+    w[itemId] = e; // gardée même « non vue » (pos 0) : la synchronisation propage ainsi le retrait
     save(w);
     if (done && IPTV.newcontent) IPTV.newcontent.onEpisodesMarked([itemId]);
     IPTV.bus.emit('watch:changed', itemId);
   };
 
-  // Marquer toute une série (liste d'épisodes)
   watch.markMany = function (episodes, done) {
     var w = all(), now = Date.now();
     episodes.forEach(function (ep) {
       var e = w[ep.id] || { pos: 0 };
       e.done = !!done; e.pos = done ? (e.dur || 0) : 0; e.updated = now;
       e.kind = 'episode'; e.seriesId = ep.seriesId; e.season = ep.season; e.episode = ep.episode; e.name = ep.name;
+      setMeta(e, ep.id, null);
       w[ep.id] = e;
     });
     save(w);
-    // Référence des épisodes connus (badge V de la série sans recharger ses infos)
     var sids = {};
     episodes.forEach(function (ep) { if (ep.seriesId) sids[ep.seriesId] = true; });
     if (IPTV.newcontent) {
@@ -2041,15 +2309,25 @@ IPTV.VERSION = "1.2.13";
     IPTV.bus.emit('watch:changed', null);
   };
 
-  /**
-   * « Reprendre la lecture » : films/épisodes en cours, plus récent d'abord.
-   * Une série n'apparaît qu'une fois (son dernier épisode en cours).
-   */
+  // Entrées de la plus récente à la plus ancienne ; une seule par œuvre (toutes playlists confondues)
+  function entries(w) {
+    var seenCk = {};
+    return Object.keys(w).map(function (id) { var e = w[id]; e.itemId = id; return e; })
+      .sort(function (a, b) { return ts(b.updated) - ts(a.updated); })
+      .filter(function (e) {
+        if (!e.ck) return true;
+        if (seenCk[e.ck]) return false;
+        seenCk[e.ck] = true;
+        return true;
+      })
+      .map(translate);
+  }
+
+  /** « Reprendre la lecture » : films/épisodes en cours, plus récent d'abord ; une série une seule fois */
   watch.continueList = function () {
-    var w = all(), seen = {}, out = [];
-    Object.keys(w).map(function (id) { var e = w[id]; e.itemId = id; return e; })
+    var seen = {}, out = [];
+    entries(all())
       .filter(function (e) { return !e.done && e.pos > 10 && e.kind !== 'live'; })
-      .sort(function (a, b) { return b.updated - a.updated; })
       .forEach(function (e) {
         if (e.seriesId) { if (seen[e.seriesId]) return; seen[e.seriesId] = true; }
         out.push(e);
@@ -2057,22 +2335,75 @@ IPTV.VERSION = "1.2.13";
     return out;
   };
 
+  /**
+   * Séries à continuer : dernier épisode regardé terminé et un épisode suivant pas encore vu disponible.
+   * (Un épisode en cours est déjà dans continueList.) Plus récentes d'abord.
+   * Retour : [{seriesId, itemId (épisode suivant), updated, next: true, pos: 0}]
+   */
+  watch.upNext = function () {
+    var C = IPTV.catalog, w = all(), ws = watch.watchedSeries(), out = [];
+    if (!C) return out;
+    Object.keys(ws).sort(function (a, b) { return ws[b] - ws[a]; }).forEach(function (sid) {
+      var s = C.byId(sid);
+      if (!s) return;
+      var ids = IPTV.newcontent && IPTV.newcontent.knownEpisodes(sid);
+      if ((!ids || !ids.length) && s._episodes) {
+        ids = s._episodes.slice().sort(function (a, b) { return a.season - b.season || a.episode - b.episode; })
+          .map(function (e) { return e.id; });
+      }
+      if (!ids || !ids.length) return;
+      var last = -1, i, e;
+      for (i = 0; i < ids.length; i++) { e = entryOf(w, ids[i]); if (e && (e.done || e.pos > 10)) last = i; }
+      if (last < 0) return;
+      e = entryOf(w, ids[last]);
+      if (e && !e.done) return; // épisode en cours : déjà dans « Reprendre »
+      for (i = last + 1; i < ids.length; i++) {
+        e = entryOf(w, ids[i]);
+        if (!e || !e.done) { out.push({ seriesId: sid, itemId: ids[i], updated: ws[sid], next: true, pos: 0, done: false }); break; }
+      }
+    });
+    return out;
+  };
+
   watch.history = function () {
-    var w = all();
-    return Object.keys(w).map(function (id) { var e = w[id]; e.itemId = id; return e; })
-      .filter(function (e) { return e.done || e.pos > 10; })
-      .sort(function (a, b) { return b.updated - a.updated; });
+    return entries(all()).filter(function (e) { return e.done || e.pos > 10; });
   };
 
   // Séries regardées (au moins un épisode commencé) : {seriesId: lastUpdated}
   watch.watchedSeries = function () {
-    var w = all(), out = {};
-    Object.keys(w).forEach(function (id) {
-      var e = w[id];
+    var out = {};
+    entries(all()).forEach(function (e) {
       if (e.seriesId && (e.done || e.pos > 10)) out[e.seriesId] = Math.max(out[e.seriesId] || 0, e.updated || 0);
     });
     return out;
   };
+
+  /*
+   * Anciennes entrées sans clé de contenu : complétées quand leur playlist est affichée
+   * (tous les profils ; sans événement, rien ne change à l'écran).
+   */
+  watch.backfillKeys = function () {
+    var C = IPTV.catalog, store = IPTV.store;
+    if (!C || !C.contentKey) return 0;
+    var n = 0;
+    (P.list() || []).forEach(function (p) {
+      var key = P.key('watch', p.id), w = store.get(key, null), changed = false;
+      if (!w) return;
+      Object.keys(w).forEach(function (id) {
+        var e = w[id];
+        if (e.ck || e.kind === 'live') return;
+        var k = C.contentKey(id) || (e.kind ? C.contentKey(e) : '');
+        if (k) { e.ck = k; changed = true; n++; }
+      });
+      if (changed) store.set(key, w);
+    });
+    if (n) ver++;
+    return n;
+  };
+  // Hors du chemin de démarrage : quelques secondes après le chargement
+  var bfTimer = null;
+  IPTV.bus.on('catalog:updated', function () { clearTimeout(bfTimer); bfTimer = setTimeout(watch.backfillKeys, 3000); });
+  IPTV.bus.on('watch:changed', function () { ver++; }); // écritures externes (synchronisation)
 
   watch.lastChannel = function () { return P.data('lastChannel', null); };
   watch.setLastChannel = function (id) { P.setData('lastChannel', id); };
@@ -2328,9 +2659,13 @@ IPTV.VERSION = "1.2.13";
     return C.byId(e.itemId);
   }
 
+  // Langue des suggestions (Paramètres → Catégories) : 'fr' par défaut = pas de titre marqué dans une autre langue
+  function frOnly() { return ((IPTV.store.get('settings', {}) || {}).recoLang || 'fr') === 'fr'; }
+
   function pool() {
-    var C = IPTV.catalog;
-    return C.items('movie').concat(C.items('series'));
+    var C = IPTV.catalog, list = C.items('movie').concat(C.items('series'));
+    if (frOnly() && IPTV.genres && IPTV.genres.lang) list = list.filter(function (it) { return IPTV.genres.lang(it) !== 'other'; });
+    return list;
   }
 
   // Exclut ce qui est vu (film vu, série entièrement vue) ou en cours
@@ -2354,7 +2689,7 @@ IPTV.VERSION = "1.2.13";
       perItem[it.id] = Math.max(perItem[it.id] || 0, w); // une série ne compte pas N fois
     });
     Object.keys(perItem).forEach(function (id) { add(IPTV.catalog.byId(id), perItem[id]); });
-    P.favs().forEach(function (id) { add(IPTV.catalog.byId(id), 1.5); });
+    P.favs().forEach(function (id) { add(P.favItem(id), 1.5); });
     // Styles choisis par le profil : comptent comme un favori dans ce style
     if (P.likes) P.likes().forEach(function (id) { t['p:' + id] = (t['p:' + id] || 0) + 1.5; });
     return t;
@@ -2465,7 +2800,7 @@ IPTV.VERSION = "1.2.13";
     return [P.currentId(), IPTV.kids && IPTV.kids.active() ? 'k' : '',
       IPTV.watch.history().map(function (e) { return e.itemId + ':' + (e.updated || 0) + (e.done ? 'd' : ''); }).join(','),
       P.favs().join(','), P.likes ? P.likes().join(',') : '',
-      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null)].join('|');
+      JSON.stringify(s.hiddenCats || null), JSON.stringify(s.catOrder || null), JSON.stringify(s.kidCats || null), s.recoLang || 'fr'].join('|');
   }
   function memoize(name, fn) {
     return function (n) {
@@ -2485,6 +2820,211 @@ IPTV.VERSION = "1.2.13";
   };
 
   IPTV.reco = reco;
+})(window.IPTV);
+
+
+/* ---- core/sync.js ---- */
+(function (IPTV) {
+  'use strict';
+  /*
+   * Synchronisation locale entre TV (même Wi-Fi). Le Chromecast (coquille Android) sert de relais :
+   * il garde un document partagé (GET/POST http://<relais>:8790/sync, révision optimiste). Chaque TV :
+   * lit le document, le fusionne avec ses données, applique le résultat chez elle, renvoie le résultat.
+   * Fusion (pure, testée) : par profil, chaque entrée de suivi garde la plus récente (`updated`), les favoris
+   * la liste modifiée en dernier (`favsAt`), les profils leur version la plus récente ; les profils supprimés
+   * restent supprimés (pierres tombales). Ni identifiants IPTV ni codes PIN dans le document.
+   */
+  var store = IPTV.store, bus = IPTV.bus;
+  var PORT = 8790;
+  var DOC_V = 1;
+  var META_KEYS = ['id', 'name', 'avatar', 'type', 'likes', 'created', 'updated'];
+
+  function obj(x) { return x && typeof x === 'object' ? x : {}; }
+  function ts(x) { return Number(x) || 0; }
+
+  // ---------- fusion pure ----------
+  function mergeWatch(a, b) {
+    var out = {};
+    Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+    Object.keys(b).forEach(function (k) {
+      if (!out[k] || ts(b[k].updated) > ts(out[k].updated)) out[k] = b[k];
+    });
+    return out;
+  }
+
+  function mergeDocs(a, b) {
+    a = obj(a); b = obj(b);
+    var dead = {}, out = { v: DOC_V, deleted: dead, profiles: {} };
+    [obj(a.deleted), obj(b.deleted)].forEach(function (d) {
+      Object.keys(d).forEach(function (id) { dead[id] = Math.max(ts(dead[id]), ts(d[id])); });
+    });
+    var pa = obj(a.profiles), pb = obj(b.profiles);
+    var ids = Object.keys(pa).concat(Object.keys(pb).filter(function (id) { return !pa[id]; }));
+    ids.forEach(function (id) {
+      if (dead[id]) return;
+      var x = pa[id], y = pb[id];
+      if (!x || !y) { out.profiles[id] = x || y; return; }
+      var mx = obj(x.meta), my = obj(y.meta);
+      var fx = ts(x.favsAt), fy = ts(y.favsAt);
+      out.profiles[id] = {
+        meta: ts(my.updated || my.created) > ts(mx.updated || mx.created) ? my : mx,
+        watch: mergeWatch(obj(x.watch), obj(y.watch)),
+        favs: fy > fx ? (y.favs || []) : (x.favs || []),
+        favKeys: Object.assign({}, obj(x.favKeys), obj(y.favKeys)), // œuvre de chaque favori (lien entre playlists)
+        favsAt: Math.max(fx, fy)
+      };
+    });
+    return out;
+  }
+
+  // ---------- données locales <-> document ----------
+  function pkey(id, name) { return 'p.' + id + '.' + name; }
+
+  function localDoc() {
+    var doc = { v: DOC_V, deleted: obj(store.get('sync.deleted', {})), profiles: {} };
+    (store.get('profiles', []) || []).forEach(function (p) {
+      var meta = {};
+      META_KEYS.forEach(function (k) { if (p[k] !== undefined) meta[k] = p[k]; });
+      doc.profiles[p.id] = {
+        meta: meta,
+        watch: obj(store.get(pkey(p.id, 'watch'), {})),
+        favs: store.get(pkey(p.id, 'favs'), []) || [],
+        favKeys: obj(store.get(pkey(p.id, 'favKeys'), {})),
+        favsAt: ts(store.get(pkey(p.id, 'favsAt'), 0))
+      };
+    });
+    return doc;
+  }
+
+  // Écrit chez soi ce qui diffère ; renvoie true si quelque chose a changé
+  function applyDoc(doc) {
+    var changed = { profiles: false, watch: false, favs: false };
+    var dead = obj(doc.deleted), prof = obj(doc.profiles);
+    var localDead = obj(store.get('sync.deleted', {}));
+    if (JSON.stringify(localDead) !== JSON.stringify(dead)) store.set('sync.deleted', dead);
+
+    var list = (store.get('profiles', []) || []).filter(function (p) {
+      if (!dead[p.id]) return true;
+      store.keys().forEach(function (k) { if (k.indexOf('p.' + p.id + '.') === 0) store.del(k); });
+      changed.profiles = true;
+      return false;
+    });
+    Object.keys(prof).forEach(function (id) {
+      var r = prof[id], m = obj(r.meta), cur = null, i;
+      for (i = 0; i < list.length; i++) if (list[i].id === id) cur = list[i];
+      if (!cur) {
+        cur = { id: id, pin: null, likes: [] };
+        list.push(cur);
+        changed.profiles = true;
+      }
+      if (ts(m.updated || m.created) > ts(cur.updated || cur.created) || !cur.name) {
+        META_KEYS.forEach(function (k) { if (m[k] !== undefined) cur[k] = m[k]; });
+        changed.profiles = true;
+      }
+      var w = obj(r.watch);
+      if (JSON.stringify(w) !== JSON.stringify(obj(store.get(pkey(id, 'watch'), {})))) {
+        store.set(pkey(id, 'watch'), w); changed.watch = true;
+      }
+      if (ts(r.favsAt) > ts(store.get(pkey(id, 'favsAt'), 0))) {
+        store.set(pkey(id, 'favs'), r.favs || []);
+        store.set(pkey(id, 'favsAt'), ts(r.favsAt));
+        changed.favs = true;
+      }
+      var fk = obj(r.favKeys);
+      if (JSON.stringify(fk) !== JSON.stringify(obj(store.get(pkey(id, 'favKeys'), {})))) store.set(pkey(id, 'favKeys'), fk);
+    });
+    if (changed.profiles) store.set('profiles', list);
+    return changed;
+  }
+
+  // ---------- transport ----------
+  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
+  function hubIp() { return store.get('sync.hub', ''); }
+
+  function http(method, url, body) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open(method, url, true);
+      x.timeout = 15000;
+      if (body !== undefined) x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+      x.onload = function () { resolve({ status: x.status, text: x.responseText }); };
+      x.onerror = function () { reject(new Error('réseau')); };
+      x.ontimeout = function () { reject(new Error('délai')); };
+      x.send(body);
+    });
+  }
+
+  // { rev, doc } du relais
+  function hubGet() {
+    if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
+      if (r.status !== 200) throw new Error('HTTP ' + r.status);
+      return JSON.parse(r.text);
+    });
+  }
+  // true si écrit, false si la révision a changé entre-temps (conflit : recommencer)
+  function hubPut(rev, doc) {
+    var s = JSON.stringify(doc);
+    if (isHub()) return Promise.resolve(AndroidApp.syncPut(rev, s) >= 0);
+    return http('POST', 'http://' + hubIp() + ':' + PORT + '/sync?rev=' + rev, s).then(function (r) {
+      if (r.status === 409) return false;
+      if (r.status !== 200) throw new Error('HTTP ' + r.status);
+      return true;
+    });
+  }
+
+  var sync = { PORT: PORT, mergeDocs: mergeDocs, localDoc: localDoc, applyDoc: applyDoc, isHub: isHub };
+  var running = null, lastOk = 0, lastErr = '';
+
+  sync.enabled = function () { return isHub() ? store.get('sync.on', false) === true : !!hubIp() && store.get('sync.on', false) === true; };
+  sync.status = function () { return { ok: lastOk, err: lastErr }; };
+
+  sync.now = function () {
+    if (!sync.enabled()) return Promise.resolve(false);
+    if (running) return running;
+    var tries = 0;
+    function once() {
+      return hubGet().then(function (h) {
+        var merged = mergeDocs(h && h.doc, localDoc());
+        var ch = applyDoc(merged);
+        return hubPut(h ? h.rev : 0, merged).then(function (ok) {
+          if (!ok && ++tries < 3) return once();
+          if (ch.profiles) bus.emit('profiles:changed');
+          if (ch.watch) bus.emit('watch:changed', null);
+          if (ch.favs) bus.emit('favs:changed', null);
+          return ok;
+        });
+      });
+    }
+    running = once().then(function (ok) {
+      running = null; lastOk = Date.now(); lastErr = '';
+      bus.emit('sync:done', lastOk);
+      return ok;
+    }, function (e) {
+      running = null; lastErr = (e && e.message) || String(e);
+      bus.emit('sync:done', 0);
+      return false;
+    });
+    return running;
+  };
+
+  // Après un changement local : synchronise quelques secondes plus tard (regroupe les écritures du lecteur)
+  var timer = null;
+  function soon() {
+    if (!sync.enabled()) return;
+    clearTimeout(timer);
+    timer = setTimeout(sync.now, 4000);
+  }
+  var started = false;
+  sync.start = function () {
+    if (started) return;
+    started = true;
+    ['watch:changed', 'favs:changed'].forEach(function (ev) { bus.on(ev, function () { if (!running) soon(); }); });
+    setInterval(function () { sync.now(); }, 60000);
+    sync.now();
+  };
+
+  IPTV.sync = sync;
 })(window.IPTV);
 
 
@@ -3040,6 +3580,7 @@ IPTV.VERSION = "1.2.13";
         modal.close();
         resolve(v === undefined ? null : v);
       }
+      if (o.handle) o.handle.close = close; // fermeture par le code appelant (ex. réception d'un transfert)
       var box = el('div.popup');
       if (o.title) box.appendChild(el('h2.popup-title', { text: o.title }));
       if (o.body) {
@@ -3449,6 +3990,7 @@ IPTV.VERSION = "1.2.13";
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
     favs: '<path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>',
     settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    playlist: '<path d="M3 6h13M3 12h13M3 18h8"/><path d="M17 15l4 3-4 3z"/>',
     profiles: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'
   };
   function icon(name) {
@@ -3463,6 +4005,7 @@ IPTV.VERSION = "1.2.13";
     { id: 'guide', key: 'menu.guide', icon: 'guide', screen: 'guide' },
     { id: 'search', key: 'menu.search', icon: 'search', screen: 'search' },
     { id: 'favs', key: 'menu.favs', icon: 'favs', screen: 'favs' },
+    { id: 'playlist', key: 'menu.playlist', icon: 'playlist', action: function () { ui.chooseSource(); } },
     { id: 'settings', key: 'menu.settings', icon: 'settings', screen: 'settings' },
     { id: 'profiles', key: 'menu.profiles', icon: 'profiles', screen: 'profiles' }
   ];
@@ -3473,6 +4016,38 @@ IPTV.VERSION = "1.2.13";
     for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].svg;
     return l.length ? l[0].svg : '';
   }
+
+  /* ---------- Playlists : une seule affichée, bascule entre les playlists enregistrées ---------- */
+  ui.switchSource = function (id) {
+    var C = IPTV.catalog, prev = C.activeId();
+    if (!id || id === prev) return Promise.resolve(false);
+    // Liens entre playlists (favoris, suivi) créés avec la playlist encore affichée, avant de la quitter
+    try { IPTV.profiles.backfillFavKeys(); IPTV.watch.backfillKeys(); } catch (e) { console.warn('[playlist] liens', e); }
+    C.setActive(id);
+    var ld = ui.loading(t('source.loading'));
+    return C.load({ force: true }).then(function () {
+      ld.close();
+      try { IPTV.epg.load({ force: true }); } catch (e) { /* EPG facultatif */ }
+      ui.toast(t('source.switched', { name: (C.active() || {}).name || '' }), 4000);
+      return true;
+    }, function (e) {
+      // Playlist injoignable : on revient à la précédente (toujours affichée)
+      ld.close();
+      C.setActive(prev);
+      ui.toast(t('source.error', { msg: (e && e.message) || String(e) }), 7000);
+      return false;
+    });
+  };
+
+  ui.chooseSource = function () {
+    var C = IPTV.catalog, cur = C.activeId();
+    var list = C.sources().map(function (s) {
+      return { label: (s.id === cur ? '✓ ' : '') + s.name, sub: t(s.type === 'xtream' ? 'source.xtream' : 'source.m3u'), value: s.id };
+    });
+    return ui.popup({ title: t('source.choose'), list: list }).then(function (id) {
+      if (id && id !== cur) return ui.switchSource(id).then(function (ok) { if (ok) ui.show('home', null, { replace: true }); });
+    });
+  };
 
   ui.menu = function (items, active) {
     var prof = IPTV.profiles && IPTV.profiles.current ? IPTV.profiles.current() : null;
@@ -3504,6 +4079,8 @@ IPTV.VERSION = "1.2.13";
     var list = el('div.menu-list', { 'data-nav-column': '' });
     items.forEach(function (it) {
       if (kid && it.id === 'guide') return;
+      // Bascule de playlist : seulement s'il y en a plusieurs, jamais pour un profil Enfant
+      if (it.id === 'playlist' && (kid || !IPTV.catalog || IPTV.catalog.sources().length < 2)) return;
       var b = el('button.menu-item' + (it.id === active ? '.active' : ''), { 'data-focus': '', 'data-menu-id': it.id, type: 'button' }, [
         el('span.menu-icon', { html: icon(it.icon || it.id) }),
         el('span.menu-label', { text: it.label || t(it.key) })
@@ -4130,6 +4707,9 @@ IPTV.VERSION = "1.2.13";
         // conserve l'ordre si modification
         if (existing) list = IPTV.catalog.sources().map(function (s) { return s.id === src.id ? src : s; });
         IPTV.catalog.saveSources(list);
+        // Nouvelle playlist : c'est elle qu'on veut voir (les autres restent enregistrées)
+        var prevActive = IPTV.catalog.activeId();
+        if (!existing) IPTV.catalog.setActive(src.id);
         savedId = src.id;
         var ld = ui.loading(t('source.loading'));
         IPTV.catalog.load({ force: true }).then(function () {
@@ -4142,7 +4722,12 @@ IPTV.VERSION = "1.2.13";
             title: t('error.generic'),
             body: t('source.error', { msg: (e && e.message) || String(e) }),
             buttons: [{ label: t('btn.fix'), value: 'fix', primary: true }, { label: t('btn.ignore'), value: 'ignore' }]
-          }).then(function (v) { if (v === 'ignore') done(); });
+          }).then(function (v) {
+            if (v !== 'ignore') return;
+            // Playlist injoignable gardée en réserve : on reste sur celle d'avant
+            if (!existing && prevActive && prevActive !== src.id) IPTV.catalog.setActive(prevActive);
+            done();
+          });
         });
       }
 
@@ -4191,6 +4776,18 @@ IPTV.VERSION = "1.2.13";
       if (e.seriesId) it.name = base.name + ' · ' + ui.epCode({ season: e.season, episode: e.episode });
       list.push(it);
     });
+    // Puis les séries dont l'épisode suivant (pas encore vu) est disponible
+    var inRow = {};
+    list.forEach(function (it) { if (it._entry.seriesId) inRow[it._entry.seriesId] = true; });
+    W.upNext().forEach(function (e) {
+      var base = C.byId(e.seriesId);
+      if (!base || inRow[base.id] || !C.visible(base)) return;
+      inRow[base.id] = true;
+      var ep = C.episodeInfo(e.itemId);
+      var it = Object.assign({}, base, { _entry: e });
+      it.name = base.name + ' · ' + (ep ? ui.epCode({ season: ep.season, episode: ep.episode }) : t('home.nextEp'));
+      list.push(it);
+    });
     rows.push({ key: 'continue', title: t('home.continue'), items: list, continueRow: true });
 
     list = [];
@@ -4210,7 +4807,7 @@ IPTV.VERSION = "1.2.13";
 
     list = [];
     // Un même favori peut être mémorisé sous l'id d'une version et sous l'id du groupe : affiché une fois
-    IPTV.profiles.favs().forEach(function (id) { var it = C.byId(id); if (it && C.visible(it) && list.indexOf(it) < 0) list.push(it); });
+    IPTV.profiles.favs().forEach(function (id) { var it = IPTV.profiles.favItem(id); if (it && C.visible(it) && list.indexOf(it) < 0) list.push(it); });
     rows.push({ key: 'favs', title: t('home.favs'), items: list, favRow: true });
 
     return rows.filter(function (r) { return r.items && r.items.length; });
@@ -4307,7 +4904,7 @@ IPTV.VERSION = "1.2.13";
       }
 
       function favChannels() {
-        return IPTV.profiles.favs().map(function (id) { return IPTV.catalog.byId(id); })
+        return IPTV.profiles.favs().map(function (id) { return IPTV.profiles.favItem(id); })
           .filter(function (it, i, a) { return it && it.kind === 'live' && a.indexOf(it) === i; });
       }
 
@@ -4449,7 +5046,7 @@ IPTV.VERSION = "1.2.13";
   function favItems(filter) {
     var out = [];
     IPTV.profiles.favs().forEach(function (id) {
-      var it = IPTV.catalog.byId(id);
+      var it = IPTV.profiles.favItem(id); // aussi un favori ajouté dans une autre playlist
       if (!it || !IPTV.catalog.visible(it)) return;
       if (filter && it.kind !== filter) return;
       if (out.indexOf(it) < 0) out.push(it); // version et groupe d'une même chaîne : une seule fois
@@ -5631,6 +6228,7 @@ IPTV.VERSION = "1.2.13";
     { id: 'pin', label: 'settings.pin' },
     { id: 'refresh', label: 'settings.refresh' },
     { id: 'backup', label: 'settings.backup' },
+    { id: 'sync', label: 'sync.title' },
     { id: 'profile', label: 'settings.switchProfile' }
   ];
   var KIND_LABEL = { live: 'settings.live', movie: 'settings.movies', series: 'settings.series' };
@@ -5647,7 +6245,8 @@ IPTV.VERSION = "1.2.13";
     render: function () {
       var st = { sec: 'version', kind: 'live', kidSel: null, multi: false, checked: {} };
       // Colonne : depuis le panneau, haut/bas restent dans le panneau ; on revient aux rubriques par Gauche
-      var secBox = el('div.st-secs', { 'data-nav-column': '' });
+      // 11 rubriques dépassent la hauteur de l'écran : la colonne défile avec le focus
+      var secBox = el('div.st-secs', { 'data-nav-column': '', 'data-scroll-y': '' });
       var panel = el('div.st-panel', { 'data-scroll-y': '' });
       var root = el('div.settings', {}, [
         el('h1.st-title', { text: t('settings.title') }),
@@ -5718,17 +6317,18 @@ IPTV.VERSION = "1.2.13";
         panel.appendChild(head(t('settings.sources')));
         var list = IPTV.catalog.sources();
         if (!list.length) panel.appendChild(note(t('source.empty')));
+        if (list.length > 1) panel.appendChild(note(t('source.oneAtATime')));
+        var activeId = IPTV.catalog.activeId();
         list.forEach(function (s) {
-          var on = s.enabled !== false;
+          var on = s.id === activeId;
           var desc = (s.type === 'xtream' ? t('source.xtream') + ' · ' + hostOf(s.server) + ' · ' + (s.username || '') + ' · •••' : t('source.m3u') + ' · ' + hostOf(s.url));
           var line = el('div.st-src' + (on ? '' : '.off'), {}, [
             el('div.st-src-info', {}, [el('div.st-src-name', { text: s.name }), el('div.st-src-desc', { text: desc })]),
             el('div.st-src-btns', {}, [
-              btn(t(on ? 'source.on' : 'source.off'), on ? 'on' : '', function () {
-                var all = IPTV.catalog.sources().map(function (x) { if (x.id === s.id) x.enabled = !on; return x; });
-                IPTV.catalog.saveSources(all);
-                rerender();
-                reloadCatalog();
+              // Une seule playlist utilisée : « Utiliser » bascule dessus
+              btn(t(on ? 'source.inUse' : 'source.use'), on ? 'on' : '', function () {
+                if (on) return;
+                ui.switchSource(s.id).then(function () { if (panel.isConnected) rerender('tg' + s.id); });
               }, 'tg' + s.id),
               btn(t('btn.edit'), '', function () {
                 ui.show('sourceEdit', { id: s.id, onDone: function () { ui.back(); } });
@@ -5916,6 +6516,17 @@ IPTV.VERSION = "1.2.13";
           if (!p) return;
           ui.show('likes', { profileId: p.id });
         }, 'likes'));
+        // Langue des recommandations (accueil : Recommandé, Parce que…, Ajoutés récemment)
+        var s = IPTV.store.get('settings', {}) || {}, fr = (s.recoLang || 'fr') === 'fr';
+        panel.appendChild(head(t('recoLang.title')));
+        panel.appendChild(note(t('recoLang.note')));
+        panel.appendChild(btn(t(fr ? 'recoLang.fr' : 'recoLang.all'), fr ? 'on' : '', function () {
+          var s2 = IPTV.store.get('settings', {}) || {};
+          s2.recoLang = fr ? 'all' : 'fr';
+          IPTV.store.set('settings', s2);
+          bus.emit('catalog:updated', { fresh: false }); // l'accueil recalcule ses rangées
+          rerender('recoLang');
+        }, 'recoLang'));
       };
 
       R.kids = function () {
@@ -6014,6 +6625,87 @@ IPTV.VERSION = "1.2.13";
         setTimeout(function () { location.reload(); }, 900);
       }
 
+      var LAST_IP = 'transfer.lastIp';
+      function sendTransfer() {
+        var last = IPTV.store.get(LAST_IP) || '192.168.';
+        ui.keyboard(last, { title: t('transfer.ipTitle') }).then(function (v) {
+          var ip = String(v || '').trim();
+          if (!ip) return;
+          if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { ui.toast(t('transfer.badIp'), 5000); return; }
+          IPTV.store.set(LAST_IP, ip);
+          var ld = ui.loading(t('transfer.sending'));
+          IPTV.app.sendTransfer(ip).then(function () {
+            ld.close(); ui.toast(t('transfer.sent'), 6000);
+          }, function (e) { ld.close(); ui.toast(errMsg(e), 7000); });
+        });
+      }
+
+      function receiveTransfer() {
+        var ip = AndroidApp.ip() || '?';
+        var h = {};
+        IPTV.app.setReceiver({
+          onData: function (str, from) {
+            IPTV.app.setReceiver(null);
+            if (h.close) h.close(null);
+            ui.popup({
+              title: t('transfer.confirmTitle'),
+              body: t('transfer.confirm', { from: from }),
+              buttons: [{ label: t('transfer.replace'), value: true, primary: true }, { label: t('btn.cancel'), value: null }]
+            }).then(function (ok) {
+              if (!ok) return;
+              if (IPTV.store.importAll(str)) afterImport(); else ui.toast(t('settings.importError'));
+            });
+          }
+        });
+        ui.popup({
+          title: t('transfer.receive'), handle: h,
+          body: t('transfer.waiting', { ip: ip }),
+          buttons: [{ label: t('btn.cancel'), value: null }]
+        }).then(function () { IPTV.app.setReceiver(null); }); // Annuler / Retour : plus rien n'est accepté
+      }
+
+      // Synchronisation avec l'autre TV : le Chromecast est le relais, la Samsung lui parle
+      R.sync = function () {
+        var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
+        panel.appendChild(head(t('sync.title')));
+        panel.appendChild(note(t('sync.note')));
+        if (S.isHub()) {
+          panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
+        } else {
+          var ip = IPTV.store.get('sync.hub', '');
+          panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), ip ? '' : 'primary', function () {
+            ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
+              var nip = String(v || '').trim();
+              if (!nip) return;
+              if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(nip)) { ui.toast(t('transfer.badIp'), 5000); return; }
+              IPTV.store.set('sync.hub', nip);
+              IPTV.store.set('sync.on', true);
+              rerender('sync-now');
+              S.now();
+            });
+          }, 'sync-hub'));
+        }
+        panel.appendChild(btn(t(on ? 'sync.on' : 'sync.off'), on ? 'primary' : '', function () {
+          IPTV.store.set('sync.on', !on);
+          rerender('sync-toggle');
+          if (!on) S.now();
+        }, 'sync-toggle'));
+        if (S.enabled()) {
+          var b = btn(t('sync.now'), '', function () {
+            b.textContent = t('sync.running');
+            S.now().then(function (ok) {
+              if (!panel.isConnected) return;
+              ui.toast(t(ok ? 'sync.done' : 'sync.failed', { err: S.status().err }), 5000);
+              rerender('sync-now');
+            });
+          }, 'sync-now');
+          panel.appendChild(b);
+          var st = S.status();
+          panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
+            st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
+        }
+      };
+
       R.backup = function () {
         panel.appendChild(head(t('settings.backup')));
         panel.appendChild(btn(t('settings.export'), 'primary', showExport));
@@ -6024,6 +6716,9 @@ IPTV.VERSION = "1.2.13";
             IPTV.app.exportToFile().then(function (p) { ui.toast(t('settings.exportedTo', { path: p })); }, function (e) { ui.toast(errMsg(e), 5000); });
           }));
         }
+        // Transfert direct vers / depuis l'autre TV (même Wi-Fi)
+        panel.appendChild(btn(t('transfer.send'), '', sendTransfer));
+        if (IPTV.app.canReceive()) panel.appendChild(btn(t('transfer.receive'), '', receiveTransfer));
         panel.appendChild(btn(t('settings.importCode'), '', function () {
           ui.keyboard('', { title: t('settings.exportCode') }).then(function (v) {
             if (v === null || !String(v).trim()) return;
@@ -6394,6 +7089,21 @@ IPTV.VERSION = "1.2.13";
         isLive() ? { label: t('player.prevChannel'), keep: true, run: function () { previousChannel(); } }
           : { label: t('btn.markSeen'), keep: true, run: function () { markSeen(); } }
       ];
+      // Épisode : changer d'épisode, revenir à la fiche de la série
+      if (S.item.seriesId) {
+        if (hasNext()) items.push({ label: t('player.nextEp'), keep: true, run: function () { playIndex(S.index + 1); } });
+        if (S.list && S.index > 0) items.push({ label: t('player.prevEp'), keep: true, run: function () { playIndex(S.index - 1); } });
+        if (S.list && S.list.length > 1) items.push({ label: t('player.episodes') + '…', keep: true, run: function () { openPanel('episodes'); } });
+        items.push({ label: t('player.seriesPage'), keep: true, run: function () { openSeriesPage(); } });
+      }
+    } else if (kind === 'episodes') {
+      title = t('player.episodes');
+      items = S.list.map(function (ep, i) {
+        var code = IPTV.ui.epCode ? IPTV.ui.epCode(ep) : '';
+        var st = IPTV.watch.status(ep.id);
+        return { label: (st === 'done' ? '✓ ' : '') + code + (ep.name && ep.name.indexOf(code) < 0 ? ' · ' + ep.name : ''),
+          active: i === S.index, keep: true, run: function () { if (i !== S.index) playIndex(i); } };
+      });
     } else if (kind === 'audio') {
       title = t('player.audio');
       items = tr.audio.map(function (a) { return { label: a.label, active: a.active, run: function () { backend.setTrack('audio', a.index); } }; });
@@ -6423,6 +7133,8 @@ IPTV.VERSION = "1.2.13";
     }
     if (!items.length) items = [{ label: t('player.noTracks'), active: true, run: function () {} }];
     p.innerHTML = '';
+    p.setAttribute('data-scroll-y', ''); // longue liste (épisodes) : défile avec le focus
+    p.scrollTop = 0;
     p.appendChild(el('div.panel-title', { text: title }));
     var btns = items.map(function (it) {
       var b = el('div.panel-item' + (it.active ? '.active' : ''), { 'data-focus': true, text: it.label });
@@ -6547,6 +7259,13 @@ IPTV.VERSION = "1.2.13";
     S.index = i;
     var it = S.list[i];
     start(it, isLive() ? 0 : IPTV.watch.resumePos(it.id));
+  }
+
+  // Quitte la lecture et ouvre la fiche de la série (saisons, épisodes)
+  function openSeriesPage() {
+    var sid = S && S.item && S.item.seriesId;
+    close();
+    if (sid) IPTV.ui.show('detail', { id: sid });
   }
 
   /* ---------- Marquer comme vu (touche BLEUE, film/épisode) ---------- */
@@ -6839,7 +7558,12 @@ IPTV.VERSION = "1.2.13";
     if (opts.offline) ui.toast(t('offline'), 4000);
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
-    startData().then(function () { app.showProfiles(); });
+    IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
+    // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
+    var ready = false;
+    dataReady = startData().then(function () { ready = true; });
+    dataReady.isDone = function () { return ready; };
+    app.showProfiles();
   };
 
   // Fin de la première configuration
@@ -6861,7 +7585,14 @@ IPTV.VERSION = "1.2.13";
     app.showProfiles();
   };
 
+  var dataReady = null;
   app.enterProfile = function (id) {
+    // Catalogue encore en chargement (démarrage) : on l'attend avant l'accueil
+    if (dataReady && !dataReady.isDone()) {
+      var ld = ui.loading(t('source.loading'));
+      dataReady.then(function () { ld.close(); app.enterProfile(id); });
+      return;
+    }
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');
@@ -6954,6 +7685,57 @@ IPTV.VERSION = "1.2.13";
       if (!IPTV.store.importAll(s)) throw new Error(t('settings.importError'));
       return true;
     });
+  };
+
+  /* ---------- Quitter l'appli ----------
+   * Retour sur un écran racine (focus déjà dans le menu) : depuis l'accueil → confirmation puis fermeture ;
+   * depuis un autre écran du menu → retour à l'accueil.
+   */
+  var quitOpen = false;
+  app.quit = function () {
+    try { tizen.application.getCurrentApplication().exit(); } catch (e) { console.warn('[app] fermeture', e); }
+  };
+  IPTV.bus.on('ui:exit', function () {
+    if (quitOpen) return;
+    var cur = ui && ui.current();
+    if (cur && cur.name !== 'home' && IPTV.profiles.current()) { ui.show('home', null, { replace: true }); return; }
+    quitOpen = true;
+    ui.popup({
+      title: t('quit.title'), body: t('quit.body'),
+      buttons: [{ label: t('quit.yes'), value: true, primary: true }, { label: t('btn.cancel'), value: null }]
+    }).then(function (ok) { quitOpen = false; if (ok) app.quit(); });
+  });
+
+  /* ---------- Transfert entre TV du réseau local ----------
+   * L'envoi marche partout (XHR) ; la réception seulement sur Google TV (serveur de la coquille Android, port 8790).
+   * Une réception n'est acceptée que si l'écran « Recevoir » est ouvert (app.receiver), puis après confirmation.
+   */
+  app.TRANSFER_PORT = 8790;
+  app.canReceive = function () { return !!(window.AndroidApp && AndroidApp.setReceiving); };
+  app.sendTransfer = function (ip) {
+    var data = IPTV.store.exportAll();
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('POST', 'http://' + ip + ':' + app.TRANSFER_PORT + '/transfer', true);
+      x.timeout = 20000;
+      x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8'); // pas de pré-vérification CORS
+      x.onload = function () {
+        if (x.status === 200) resolve();
+        else reject(new Error(x.status === 409 ? t('transfer.unreachable', { ip: ip }) : 'HTTP ' + x.status));
+      };
+      x.onerror = function () { reject(new Error(t('transfer.unreachable', { ip: ip }))); };
+      x.ontimeout = function () { reject(new Error(t('transfer.unreachable', { ip: ip }))); };
+      x.send(data);
+    });
+  };
+  var receiver = null; // { onData(str, from) } posé par l'écran « Recevoir »
+  app.setReceiver = function (r) {
+    receiver = r || null;
+    try { if (window.AndroidApp && AndroidApp.setReceiving) AndroidApp.setReceiving(!!receiver); } catch (e) { /* ancienne coquille */ }
+  };
+  window.__transfer = function (str, from) {
+    var r = receiver;
+    if (r && typeof r.onData === 'function') r.onData(String(str || ''), String(from || ''));
   };
 
   IPTV.app = app;
