@@ -48,12 +48,30 @@
         burst.style.top = Math.round((ar.top + ar.height / 2 - hr.top) / k) + 'px';
         host.appendChild(burst);
         setTimeout(function () { burst.classList.add('go'); }, 260);
+        // L'onde remplit l'écran : la mascotte fait patienter pendant que l'accueil se prépare (catalogue, rangées)
+        var wait = ui.mascotWait(t('profiles.preparing'));
+        setTimeout(function () { host.appendChild(wait); }, 760);
         setTimeout(function () {
-          IPTV.app.enterProfile(p.id);
-          root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
-          burst.classList.add('out');
-          setTimeout(function () { if (burst.parentNode) burst.parentNode.removeChild(burst); }, 600);
-        }, 820);
+          // Deux images dessinées d'abord : la mascotte tourne déjà quand le calcul de l'accueil occupe la TV
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            var started = Date.now();
+            var done = function () {
+              root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
+              // Accueil prêt : son arrivée est rejouée au moment où l'onde s'efface
+              var cur = ui.current(), home = cur && cur.el;
+              if (home && home.classList.contains('home')) { home.classList.remove('arrive'); void home.offsetWidth; home.classList.add('arrive'); }
+              wait.classList.add('out'); burst.classList.add('out');
+              setTimeout(function () {
+                if (wait.parentNode) wait.parentNode.removeChild(wait);
+                if (burst.parentNode) burst.parentNode.removeChild(burst);
+              }, 700);
+            };
+            Promise.resolve(IPTV.app.enterProfile(p.id, { quiet: true })).then(function () {
+              // Toujours au moins un rebond complet de la mascotte (pas d'apparition éclair)
+              setTimeout(done, Math.max(0, 700 - (Date.now() - started)));
+            }, done);
+          }); });
+        }, 900);
       }
       function enter(p, tile) {
         if (p.pin) {

@@ -1,6 +1,6 @@
-/* IPTV 1.2.29 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.30 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.29";
+IPTV.VERSION = "1.2.30";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -257,6 +257,8 @@ IPTV.VERSION = "1.2.29";
     'offline': 'Hors ligne — version en cache',
 
     'profiles.who': 'Qui regarde ?',
+
+    'profiles.preparing': 'On prépare tes programmes',
     'profiles.add': 'Ajouter un profil',
     'profiles.edit': 'Modifier le profil',
     'profiles.manage': 'Gérer les profils',
@@ -4387,6 +4389,33 @@ IPTV.VERSION = "1.2.29";
   // =====================================================================
   // Chargement bloquant
   // =====================================================================
+  /* Mascotte (le téléviseur du logo, d'après shell/logo-src.html) en SVG pour animer ses parties :
+   * antennes qui gigotent, yeux qui clignent, sourire. Cadre en dégradé arc-en-ciel sans filtre (rapide à dessiner). */
+  var MASCOT_SVG = '<svg class="mascot-svg" viewBox="196 96 632 632" xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><linearGradient id="mRing" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#6CCB5F"/><stop offset=".22" stop-color="#F7D046"/><stop offset=".45" stop-color="#F28A3C"/>' +
+      '<stop offset=".65" stop-color="#EC5A6E"/><stop offset=".82" stop-color="#9A5BE0"/><stop offset="1" stop-color="#4C86F0"/></linearGradient>' +
+    '<linearGradient id="mSmile" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F7C948"/><stop offset=".55" stop-color="#F28A3C"/><stop offset="1" stop-color="#EA4F7C"/></linearGradient></defs>' +
+    '<g class="m-ant m-ant-l"><line x1="496" y1="236" x2="434" y2="150" stroke="#F2A13F" stroke-width="18" stroke-linecap="round"/><circle cx="428" cy="140" r="26" fill="#EE6A4D"/></g>' +
+    '<g class="m-ant m-ant-r"><line x1="528" y1="236" x2="604" y2="138" stroke="#58B4EA" stroke-width="18" stroke-linecap="round"/><circle cx="610" cy="128" r="26" fill="#58B4EA"/></g>' +
+    '<ellipse cx="512" cy="240" rx="64" ry="34" fill="#F5B942"/>' +
+    '<path d="M 392 640 L 470 640 L 404 712 Z" fill="#5B7BE8" stroke="#5B7BE8" stroke-width="16" stroke-linejoin="round"/>' +
+    '<path d="M 554 640 L 632 640 L 620 712 Z" fill="#E8507E" stroke="#E8507E" stroke-width="16" stroke-linejoin="round"/>' +
+    '<path fill="url(#mRing)" fill-rule="evenodd" d="M 360 236 H 664 A 136 136 0 0 1 800 372 V 520 A 136 136 0 0 1 664 656 H 360 A 136 136 0 0 1 224 520 V 372 A 136 136 0 0 1 360 236 Z M 384 304 H 640 A 86 86 0 0 1 726 390 V 502 A 86 86 0 0 1 640 588 H 384 A 86 86 0 0 1 298 502 V 390 A 86 86 0 0 1 384 304 Z"/>' +
+    '<path fill="#262B34" d="M 384 304 H 640 A 86 86 0 0 1 726 390 V 502 A 86 86 0 0 1 640 588 H 384 A 86 86 0 0 1 298 502 V 390 A 86 86 0 0 1 384 304 Z"/>' +
+    '<g class="m-eyes"><path d="M 392 432 Q 428 384 464 432" fill="none" stroke="#4FB2EC" stroke-width="24" stroke-linecap="round"/>' +
+    '<path d="M 560 432 Q 596 384 632 432" fill="none" stroke="#F7C948" stroke-width="24" stroke-linecap="round"/></g>' +
+    '<path class="m-smile" d="M 420 488 Q 512 572 604 488" fill="none" stroke="url(#mSmile)" stroke-width="26" stroke-linecap="round"/>' +
+    '</svg>';
+
+  // Attente animée : la mascotte rebondit (ombre au sol), texte avec points qui défilent
+  ui.mascotWait = function (text) {
+    return el('div.waiter', {}, [
+      el('div.waiter-bot', {}, [el('div.waiter-jump', { html: MASCOT_SVG }), el('div.waiter-shadow')]),
+      el('div.waiter-text', {}, [document.createTextNode(text || ''), el('span.waiter-dots', {}, [el('i', { text: '.' }), el('i', { text: '.' }), el('i', { text: '.' })])])
+    ]);
+  };
+
   ui.loading = function (text) {
     return openModal(el('div.popup.loading-popup', {}, [el('div.spinner'), el('div.popup-title', { text: text || '' })]), {
       onKey: function () { return true; },
@@ -4715,12 +4744,30 @@ IPTV.VERSION = "1.2.29";
         burst.style.top = Math.round((ar.top + ar.height / 2 - hr.top) / k) + 'px';
         host.appendChild(burst);
         setTimeout(function () { burst.classList.add('go'); }, 260);
+        // L'onde remplit l'écran : la mascotte fait patienter pendant que l'accueil se prépare (catalogue, rangées)
+        var wait = ui.mascotWait(t('profiles.preparing'));
+        setTimeout(function () { host.appendChild(wait); }, 760);
         setTimeout(function () {
-          IPTV.app.enterProfile(p.id);
-          root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
-          burst.classList.add('out');
-          setTimeout(function () { if (burst.parentNode) burst.parentNode.removeChild(burst); }, 600);
-        }, 820);
+          // Deux images dessinées d'abord : la mascotte tourne déjà quand le calcul de l'accueil occupe la TV
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            var started = Date.now();
+            var done = function () {
+              root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
+              // Accueil prêt : son arrivée est rejouée au moment où l'onde s'efface
+              var cur = ui.current(), home = cur && cur.el;
+              if (home && home.classList.contains('home')) { home.classList.remove('arrive'); void home.offsetWidth; home.classList.add('arrive'); }
+              wait.classList.add('out'); burst.classList.add('out');
+              setTimeout(function () {
+                if (wait.parentNode) wait.parentNode.removeChild(wait);
+                if (burst.parentNode) burst.parentNode.removeChild(burst);
+              }, 700);
+            };
+            Promise.resolve(IPTV.app.enterProfile(p.id, { quiet: true })).then(function () {
+              // Toujours au moins un rebond complet de la mascotte (pas d'apparition éclair)
+              setTimeout(done, Math.max(0, 700 - (Date.now() - started)));
+            }, done);
+          }); });
+        }, 900);
       }
       function enter(p, tile) {
         if (p.pin) {
@@ -8186,20 +8233,23 @@ IPTV.VERSION = "1.2.29";
   };
 
   var dataReady = null;
-  app.enterProfile = function (id) {
+  /* Entrée dans un profil. Renvoie une promesse tenue quand l'accueil est affiché (dessiné).
+   * o.quiet : pas de fenêtre « Chargement » (la transition du choix du profil affiche sa propre attente). */
+  app.enterProfile = function (id, o) {
+    o = o || {};
     // Catalogue encore en chargement (démarrage) : on l'attend avant l'accueil
     if (dataReady && !dataReady.isDone()) {
-      var ld = ui.loading(t('source.loading'));
-      dataReady.then(function () { ld.close(); app.enterProfile(id); });
-      return;
+      var ld = o.quiet ? null : ui.loading(t('source.loading'));
+      return dataReady.then(function () { if (ld) ld.close(); return app.enterProfile(id, o); });
     }
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');
     // Arrivée sur l'accueil après le choix du profil (CSS .arrive)
     var cur = ui.current(), home = cur && cur.el;
-    if (home) { home.classList.add('arrive'); setTimeout(function () { home.classList.remove('arrive'); }, 1200); }
+    if (home) { home.classList.add('arrive'); setTimeout(function () { home.classList.remove('arrive'); }, 1500); }
     app.checkNewContent();
+    return new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
   };
 
   // Analyse des nouvelles saisons/épisodes puis pop-up groupée

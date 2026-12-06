@@ -170,20 +170,23 @@
   };
 
   var dataReady = null;
-  app.enterProfile = function (id) {
+  /* Entrée dans un profil. Renvoie une promesse tenue quand l'accueil est affiché (dessiné).
+   * o.quiet : pas de fenêtre « Chargement » (la transition du choix du profil affiche sa propre attente). */
+  app.enterProfile = function (id, o) {
+    o = o || {};
     // Catalogue encore en chargement (démarrage) : on l'attend avant l'accueil
     if (dataReady && !dataReady.isDone()) {
-      var ld = ui.loading(t('source.loading'));
-      dataReady.then(function () { ld.close(); app.enterProfile(id); });
-      return;
+      var ld = o.quiet ? null : ui.loading(t('source.loading'));
+      return dataReady.then(function () { if (ld) ld.close(); return app.enterProfile(id, o); });
     }
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');
     // Arrivée sur l'accueil après le choix du profil (CSS .arrive)
     var cur = ui.current(), home = cur && cur.el;
-    if (home) { home.classList.add('arrive'); setTimeout(function () { home.classList.remove('arrive'); }, 1200); }
+    if (home) { home.classList.add('arrive'); setTimeout(function () { home.classList.remove('arrive'); }, 1500); }
     app.checkNewContent();
+    return new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
   };
 
   // Analyse des nouvelles saisons/épisodes puis pop-up groupée

@@ -10,6 +10,8 @@
     'offline': 'Hors ligne — version en cache',
 
     'profiles.who': 'Qui regarde ?',
+
+    'profiles.preparing': 'On prépare tes programmes',
     'profiles.add': 'Ajouter un profil',
     'profiles.edit': 'Modifier le profil',
     'profiles.manage': 'Gérer les profils',
