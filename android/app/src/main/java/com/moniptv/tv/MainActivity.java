@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private PlayerView view;
     private ExoPlayer player;
+    private volatile float playerVol = 1f; // volume du lecteur quand celui de l'appareil est fixe
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     // État lu par JS de façon synchrone (fils du pont JS) ; mis à jour sur le fil principal
@@ -329,7 +330,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int volume(int dir) {
             try {
                 android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir > 0 ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, 0);
+                int before = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+                if (!am.isVolumeFixed() && playerVol >= 1f) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir > 0 ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, 0);
+                // Niveau de l'appareil inchangé (Google TV en HDMI : la télécommande règle la TV) : volume du lecteur
+                if (am.isVolumeFixed() || playerVol < 1f || am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == before) {
+                    playerVol = Math.max(0f, Math.min(1f, Math.round((playerVol + (dir > 0 ? .05f : -.05f)) * 20) / 20f));
+                    final float v = playerVol;
+                    onUi(new Runnable() { @Override public void run() { if (player != null) player.setVolume(v); } });
+                    return Math.round(v * 100);
+                }
                 int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
                 return max > 0 ? Math.round(100f * am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / max) : -1;
             } catch (Exception e) { return -1; }
