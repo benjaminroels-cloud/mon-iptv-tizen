@@ -528,12 +528,11 @@
   // Affiche une image dans `box`. isRetry = l'URL vient d'artwork : en cas d'échec, simple carte de secours.
   // `old` = élément à remplacer (sinon ajout).
   function setPosterImage(box, item, url, isRetry, old) {
-    var img = el('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' });
-    if (old) {
-      img.style.opacity = '0';
-      img.style.transition = 'opacity .3s';
-      img.addEventListener('load', function () { img.style.opacity = '1'; });
-    }
+    var img = el('img.fade', { alt: '', loading: 'lazy', decoding: 'async' });
+    // Apparition en fondu une fois chargée (polish.css : img.in) ; déjà en cache → tout de suite
+    img.addEventListener('load', function () { img.classList.add('in'); });
+    img.src = url;
+    if (img.complete && img.naturalWidth) img.classList.add('in');
     img.addEventListener('error', function () {
       if (img.parentNode !== box) return;
       var fb = fallbackCard(item);

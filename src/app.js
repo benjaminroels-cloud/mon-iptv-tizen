@@ -85,10 +85,21 @@
     app._boot(o);
   };
 
+  // Police de l'interface (Manrope, Google Fonts) ; hors ligne : police du système (voir --font dans polish.css)
+  function loadFont() {
+    if (document.getElementById('ui-font')) return;
+    var l = document.createElement('link');
+    l.id = 'ui-font';
+    l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap';
+    document.head.appendChild(l);
+  }
+
   app._boot = function (o) {
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
+    loadFont();
     IPTV.artwork.init(); // affiches de secours mémorisées (IndexedDB)
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));

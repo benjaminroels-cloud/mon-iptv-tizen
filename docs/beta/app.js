@@ -1,6 +1,6 @@
-/* IPTV 1.2.22-test.12061847 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.26-test.12061933 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.22-test.12061847";
+IPTV.VERSION = "1.2.26-test.12061933";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -357,8 +357,8 @@ IPTV.BETA = true;
     'player.episodes': 'Choisir un épisode',
     'player.seriesPage': 'Fiche de la série',
     'player.longOk': 'OK long : options',
-    'player.prevShort': 'Précédent',
-    'player.nextShort': 'Suivant',
+    'player.back10': 'Reculer de 10 s',
+    'player.fwd10': 'Avancer de 10 s',
     'player.play': 'Lecture',
     'player.pause': 'Pause',
     'player.on': 'oui',
@@ -3393,7 +3393,34 @@ IPTV.BETA = true;
     return pick;
   };
 
+  /* Défilement fluide (rangées, grilles) : courbe douce de 220 ms. Un nouveau déplacement termine d'abord le précédent
+   * (touche maintenue : pas de retard). Seule la position change pendant l'animation. */
+  var SMOOTH_MS = 220;
+  function finishScroll(box, prop) {
+    var a = box['_sa' + prop];
+    if (!a) return;
+    cancelAnimationFrame(a.raf);
+    box[prop] = a.to;
+    box['_sa' + prop] = null;
+  }
+  function smoothScroll(box, prop, delta) {
+    var from = box[prop];
+    var max = prop === 'scrollLeft' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
+    var to = Math.max(0, Math.min(max, from + delta));
+    if (Math.abs(to - from) < 2 || !window.requestAnimationFrame) { box[prop] = to; return; }
+    var t0 = 0, a = { to: to, raf: 0 };
+    box['_sa' + prop] = a;
+    function step(now) {
+      if (!t0) t0 = now;
+      var p = Math.min(1, (now - t0) / SMOOTH_MS), e = 1 - Math.pow(1 - p, 3);
+      box[prop] = from + (to - from) * e;
+      if (p < 1) a.raf = requestAnimationFrame(step); else box['_sa' + prop] = null;
+    }
+    a.raf = requestAnimationFrame(step);
+  }
+
   function scrollAxis(box, el, horiz) {
+    finishScroll(box, horiz ? 'scrollLeft' : 'scrollTop'); // mesures sur la position finale du déplacement en cours
     var b = box.getBoundingClientRect();
     var target = el;
     if (!horiz) {
@@ -3410,7 +3437,7 @@ IPTV.BETA = true;
     if (e > hi - MARGIN) delta = e - (hi - MARGIN);
     if (s - delta < lo + MARGIN) delta = s - (lo + MARGIN);
     if (!delta) return;
-    if (horiz) box.scrollLeft += delta; else box.scrollTop += delta;
+    smoothScroll(box, horiz ? 'scrollLeft' : 'scrollTop', delta);
   }
 
   function ensureVisible(el) {
@@ -4139,12 +4166,11 @@ IPTV.BETA = true;
   // Affiche une image dans `box`. isRetry = l'URL vient d'artwork : en cas d'échec, simple carte de secours.
   // `old` = élément à remplacer (sinon ajout).
   function setPosterImage(box, item, url, isRetry, old) {
-    var img = el('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' });
-    if (old) {
-      img.style.opacity = '0';
-      img.style.transition = 'opacity .3s';
-      img.addEventListener('load', function () { img.style.opacity = '1'; });
-    }
+    var img = el('img.fade', { alt: '', loading: 'lazy', decoding: 'async' });
+    // Apparition en fondu une fois chargée (polish.css : img.in) ; déjà en cache → tout de suite
+    img.addEventListener('load', function () { img.classList.add('in'); });
+    img.src = url;
+    if (img.complete && img.naturalWidth) img.classList.add('in');
     img.addEventListener('error', function () {
       if (img.parentNode !== box) return;
       var fb = fallbackCard(item);
@@ -5106,11 +5132,13 @@ IPTV.BETA = true;
     keepAlive: true,
     render: function () {
       var kid = IPTV.kids.active();
-      var heroImg = el('div.hero-img');
+      // Deux calques d'image : fondu enchaîné quand l'affiche choisie change
+      var heroImgs = [el('div.hero-img'), el('div.hero-img')], heroCur = 0;
       var heroTitle = el('div.hero-title');
       var heroMeta = el('div.hero-meta');
       var heroPlot = el('div.hero-plot');
-      var hero = el('div.hero', {}, [heroImg, el('div.hero-shade'), el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot])]);
+      var heroText = el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot]);
+      var hero = el('div.hero', {}, [heroImgs[0], heroImgs[1], el('div.hero-shade'), heroText]);
       var rowsBox = el('div.home-rows', { 'data-scroll-y': '' });
       var empty = el('div.home-empty', { text: t('home.empty') });
       var refreshBtn = el('button.home-refresh', { 'data-focus': '', type: 'button' }, [
@@ -5129,8 +5157,9 @@ IPTV.BETA = true;
         if (!item || item === curHero) return;
         curHero = item;
         var img = item.backdrop || item.cover || item.logo || '';
-        heroImg.style.backgroundImage = img ? 'url("' + String(img).replace(/"/g, '%22') + '")' : 'none';
-        heroImg.classList.toggle('contain', item.kind === 'live');
+        showHeroImage(img, item.kind === 'live', item);
+        // Texte : petite entrée en glissé (animation relancée)
+        heroText.classList.remove('swap'); void heroText.offsetWidth; heroText.classList.add('swap');
         heroTitle.textContent = item.name || '';
         var meta = [];
         if (item.kind === 'live') {
@@ -5143,6 +5172,23 @@ IPTV.BETA = true;
         }
         heroMeta.textContent = meta.join('  ·  ');
         heroPlot.textContent = item.plot || '';
+      }
+
+      // L'image est chargée avant d'être montrée : le nouveau calque apparaît par-dessus l'ancien
+      function showHeroImage(url, contain, item) {
+        var next = heroImgs[1 - heroCur];
+        function swap() {
+          if (curHero !== item) return;
+          next.style.backgroundImage = url ? 'url("' + String(url).replace(/"/g, '%22') + '")' : 'none';
+          next.classList.toggle('contain', contain);
+          next.classList.add('show');
+          heroImgs[heroCur].classList.remove('show');
+          heroCur = 1 - heroCur;
+        }
+        if (!url) { swap(); return; }
+        var pre = new Image();
+        pre.onload = pre.onerror = swap;
+        pre.src = url;
       }
 
       var heroTimer = null;
@@ -7443,8 +7489,8 @@ IPTV.BETA = true;
       var cs = controls();
       if (S.ctrl >= cs.length) S.ctrl = cs.length - 1;
       rows.push(el('div.osd-ctrls', {}, cs.map(function (c, i) {
-        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { text: c.label });
-      })));
+        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { 'data-id': c.id, html: svg(c.icon) + (c.badge ? '<b>' + c.badge + '</b>' : '') });
+      }).concat([el('span.osd-cap', { text: S.ctrl >= 0 && cs[S.ctrl] ? cs[S.ctrl].label : '' })])));
     }
     // Touches de couleur toujours actives, mais plus affichées : tout passe par OK et la barre / le menu
     rows.push(el('div.osd-hints', {}, [el('span.osd-hint', { text: isLive() ? t('player.longOk') : (S.ctrl >= 0 ? t('player.ctrlHint') : t('player.vodHint')) })]));
@@ -7454,15 +7500,15 @@ IPTV.BETA = true;
   /* ---------- Barre de commandes (films, épisodes) : ◀ ▶ pour choisir, OK pour valider ---------- */
   function controls() {
     var list = [], ep = !!(S.list && S.list.length > 1);
-    if (ep && S.index > 0) list.push({ id: 'prev', label: '⏮ ' + t('player.prevShort'), run: function () { playIndex(S.index - 1); } });
-    list.push({ id: 'back', label: '−10 s', run: function () { seekBy(-10); } });
-    list.push({ id: 'play', label: backend.paused() ? '▶ ' + t('player.play') : '❚❚ ' + t('player.pause'), run: function () { togglePause(); saveProgress(); } });
-    list.push({ id: 'fwd', label: '+10 s', run: function () { seekBy(10); } });
-    if (hasNext()) list.push({ id: 'next', label: t('player.nextShort') + ' ⏭', run: function () { playIndex(S.index + 1); } });
-    list.push({ id: 'subs', on: subsOn, label: t('player.subs') + ' : ' + t(subsOn ? 'player.on' : 'player.off'), run: toggleSubs });
-    list.push({ id: 'speed', on: curSpeed !== 1, label: t('player.speed') + ' ' + fmtSpeed(curSpeed), run: function () { openPanel('speed'); } });
-    list.push({ id: 'sleep', on: !!sleepAt, label: sleepAt ? t('player.sleepLeft', { m: sleepLeftMin() }) : t('player.sleep'), run: function () { openPanel('sleep'); } });
-    list.push({ id: 'more', label: t('player.options') + '…', run: function () { openPanel('menu'); } });
+    if (ep && S.index > 0) list.push({ id: 'prev', icon: 'prev', label: t('player.prevEp'), run: function () { playIndex(S.index - 1); } });
+    list.push({ id: 'back', icon: 'back', label: t('player.back10'), run: function () { seekBy(-10); } });
+    list.push({ id: 'play', icon: backend.paused() ? 'play' : 'pause', label: t(backend.paused() ? 'player.play' : 'player.pause'), run: function () { togglePause(); saveProgress(); } });
+    list.push({ id: 'fwd', icon: 'fwd', label: t('player.fwd10'), run: function () { seekBy(10); } });
+    if (hasNext()) list.push({ id: 'next', icon: 'next', label: t('player.nextEp'), run: function () { playIndex(S.index + 1); } });
+    list.push({ id: 'subs', icon: 'subs', on: subsOn, label: t('player.subs') + ' : ' + t(subsOn ? 'player.on' : 'player.off'), run: toggleSubs });
+    list.push({ id: 'speed', icon: 'speed', badge: curSpeed !== 1 ? fmtSpeed(curSpeed) : '', on: curSpeed !== 1, label: t('player.speed') + ' ' + fmtSpeed(curSpeed), run: function () { openPanel('speed'); } });
+    list.push({ id: 'sleep', icon: 'sleep', badge: sleepAt ? sleepLeftMin() + ' min' : '', on: !!sleepAt, label: sleepAt ? t('player.sleepLeft', { m: sleepLeftMin() }) : t('player.sleep'), run: function () { openPanel('sleep'); } });
+    list.push({ id: 'more', icon: 'more', label: t('player.options') + '…', run: function () { openPanel('menu'); } });
     return list;
   }
   /* ---------- Mise en veille : arrête la lecture et ferme l'appli au bout de la durée choisie ----------
@@ -7479,9 +7525,17 @@ IPTV.BETA = true;
   }
   function sleepTick() {
     var left = Math.round((sleepAt - Date.now()) / 1000);
+    // Bandeau affiché : temps restant mis à jour (badge du bouton et nom du bouton choisi)
+    var b = S && root.querySelector('.osd-btn[data-id="sleep"]');
+    if (b && left > 0) {
+      b.innerHTML = svg('sleep') + '<b>' + sleepLeftMin() + ' min</b>';
+      if (b.classList.contains('sel')) q('.osd-cap').textContent = t('player.sleepLeft', { m: sleepLeftMin() });
+    }
     if (left <= 0) {
       setSleep(0);
       if (S) close();
+      // Chromecast autorisé (administrateur ou accessibilité) : vraie mise en veille de l'appareil ; sinon on ferme l'appli
+      try { if (window.AndroidApp && AndroidApp.sleep) AndroidApp.sleep(); } catch (e) { /* ancienne coquille */ }
       if (IPTV.app.quit) IPTV.app.quit();
       return;
     }
@@ -7492,6 +7546,21 @@ IPTV.BETA = true;
       box.classList.toggle('show', !!S);
       if (!S && left === 60) IPTV.ui.toast(t('player.sleepWarn', { s: 60 }), 8000);
     }
+  }
+  var ICONS = {
+    prev: '<path d="M6 5v14"/><path d="M19 5 9 12l10 7z" fill="currentColor"/>',
+    next: '<path d="M18 5v14"/><path d="M5 5l10 7-10 7z" fill="currentColor"/>',
+    back: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 3v4.5h4.5"/><text x="12.5" y="15.3" font-size="7.5" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">10</text>',
+    fwd: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3v4.5h-4.5"/><text x="11.5" y="15.3" font-size="7.5" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">10</text>',
+    play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
+    pause: '<path d="M7 4.5v15M17 4.5v15" stroke-width="4"/>',
+    subs: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17.5 10.2a2.3 2.3 0 1 0 0 3.6"/>',
+    speed: '<path d="M4 18.5a9 9 0 1 1 16 0"/><path d="M12 14.5l4.5-5"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor"/>',
+    sleep: '<path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.6 6.6 0 0 0 10 10z"/>',
+    more: '<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>'
+  };
+  function svg(name) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
   }
   function fmtSpeed(r) { return String(r).replace('.', ',') + '×'; }
   function ctrlIndex(id) { var cs = controls(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return i; return 0; }
@@ -8056,10 +8125,21 @@ IPTV.BETA = true;
     app._boot(o);
   };
 
+  // Police de l'interface (Manrope, Google Fonts) ; hors ligne : police du système (voir --font dans polish.css)
+  function loadFont() {
+    if (document.getElementById('ui-font')) return;
+    var l = document.createElement('link');
+    l.id = 'ui-font';
+    l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap';
+    document.head.appendChild(l);
+  }
+
   app._boot = function (o) {
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
+    loadFont();
     IPTV.artwork.init(); // affiches de secours mémorisées (IndexedDB)
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
