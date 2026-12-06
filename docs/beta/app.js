@@ -1,6 +1,6 @@
-/* IPTV 1.2.19-test.12061705 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.20-test.12061747 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.19-test.12061705";
+IPTV.VERSION = "1.2.20-test.12061747";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -1459,10 +1459,21 @@ IPTV.BETA = true;
   };
 
   /** Autres copies du même film / de la même série dans la playlist affichée (ex. « FR » et « MULTI ») */
+  // Année d'un film / d'une série : champ year, sinon « (1984) » dans le nom
+  function yearOf(it) {
+    var m = /[([]\s*((?:19|20)\d{2})\s*[)\]]|\s((?:19|20)\d{2})\s*$/.exec(String(it.name || ''));
+    return +it.year || (m ? +(m[1] || m[2]) : 0);
+  }
   catalog.copies = function (it) {
     var k = it && (it.kind === 'movie' || it.kind === 'series') ? contentKey(it) : '';
     if (!k) return [];
-    return data[it.kind].filter(function (x) { return x !== it && x.id !== it.id && contentKey(x) === k; });
+    // Même titre mais autre année (« Lucky Luke (1984) » ≠ « Lucky Luke (2026) ») : ce n'est pas une copie
+    var y = yearOf(it);
+    return data[it.kind].filter(function (x) {
+      if (x === it || x.id === it.id || contentKey(x) !== k) return false;
+      var yx = yearOf(x);
+      return !y || !yx || Math.abs(y - yx) <= 1;
+    });
   };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
@@ -4225,6 +4236,15 @@ IPTV.BETA = true;
   };
 
   ui.chooseSource = function () {
+    // Profil Enfant : changer de playlist donne accès à tout son contenu → code parent
+    var prof = IPTV.profiles.current();
+    if (prof && prof.type === 'kid' && !ui._sourceOk) {
+      return ui.requireParent().then(function (ok) {
+        if (!ok) return;
+        ui._sourceOk = true;
+        try { return ui.chooseSource(); } finally { ui._sourceOk = false; }
+      });
+    }
     var C = IPTV.catalog, cur = C.activeId();
     var list = C.sources().map(function (s) {
       return { label: (s.id === cur ? '✓ ' : '') + s.name, sub: t(s.type === 'xtream' ? 'source.xtream' : 'source.m3u'), value: s.id };

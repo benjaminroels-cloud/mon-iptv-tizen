@@ -137,10 +137,21 @@
   };
 
   /** Autres copies du même film / de la même série dans la playlist affichée (ex. « FR » et « MULTI ») */
+  // Année d'un film / d'une série : champ year, sinon « (1984) » dans le nom
+  function yearOf(it) {
+    var m = /[([]\s*((?:19|20)\d{2})\s*[)\]]|\s((?:19|20)\d{2})\s*$/.exec(String(it.name || ''));
+    return +it.year || (m ? +(m[1] || m[2]) : 0);
+  }
   catalog.copies = function (it) {
     var k = it && (it.kind === 'movie' || it.kind === 'series') ? contentKey(it) : '';
     if (!k) return [];
-    return data[it.kind].filter(function (x) { return x !== it && x.id !== it.id && contentKey(x) === k; });
+    // Même titre mais autre année (« Lucky Luke (1984) » ≠ « Lucky Luke (2026) ») : ce n'est pas une copie
+    var y = yearOf(it);
+    return data[it.kind].filter(function (x) {
+      if (x === it || x.id === it.id || contentKey(x) !== k) return false;
+      var yx = yearOf(x);
+      return !y || !yx || Math.abs(y - yx) <= 1;
+    });
   };
 
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes

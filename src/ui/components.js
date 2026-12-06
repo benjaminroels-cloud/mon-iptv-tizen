@@ -700,6 +700,15 @@
   };
 
   ui.chooseSource = function () {
+    // Profil Enfant : changer de playlist donne accès à tout son contenu → code parent
+    var prof = IPTV.profiles.current();
+    if (prof && prof.type === 'kid' && !ui._sourceOk) {
+      return ui.requireParent().then(function (ok) {
+        if (!ok) return;
+        ui._sourceOk = true;
+        try { return ui.chooseSource(); } finally { ui._sourceOk = false; }
+      });
+    }
     var C = IPTV.catalog, cur = C.activeId();
     var list = C.sources().map(function (s) {
       return { label: (s.id === cur ? '✓ ' : '') + s.name, sub: t(s.type === 'xtream' ? 'source.xtream' : 'source.m3u'), value: s.id };

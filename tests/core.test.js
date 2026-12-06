@@ -1139,3 +1139,15 @@ test('licence : essai de 7 jours, code appareil, clés lic.* hors sauvegarde', (
   IPTV.store.importAll(JSON.stringify({ app: 'iptv-tizen', schema: 2, data: { 'lic.paid': true } }));
   assert.equal(L.paid(), false);
 });
+
+test('catalog.copies : même titre, autre année = pas une copie', () => {
+  const I = H.fresh();
+  const s = (id, name, year) => ({ id, kind: 'series', name, year, categoryId: 'c' });
+  const a = s('a', 'FR - Lucky Luke (1984)'), b = s('b', 'MULTI - Lucky Luke (1984)'), c = s('c', 'Lucky Luke (2026)'), d = s('d', 'Lucky Luke');
+  I.catalog._setData({ live: [], movie: [], series: [a, b, c, d], categories: [], epgUrls: [], loadedAt: Date.now() });
+  assert.deepEqual(I.catalog.copies(a).map((x) => x.id), ['b', 'd']);
+  assert.deepEqual(I.catalog.copies(c).map((x) => x.id), ['d']);
+  const e = s('e', 'Lucky Luke', 1984);
+  I.catalog._setData({ live: [], movie: [], series: [e, c], categories: [], epgUrls: [], loadedAt: Date.now() });
+  assert.deepEqual(I.catalog.copies(e), []);
+});

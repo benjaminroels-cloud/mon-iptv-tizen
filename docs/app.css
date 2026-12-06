@@ -523,6 +523,18 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 
 .dt-plot.empty { color: #7C84A6; font-size: 24px; font-style: italic; }
 
+/* ---------- Licence (version publique) ---------- */
+.lic-screen { display: flex; align-items: center; justify-content: center; }
+.lic-card { display: flex; align-items: center; gap: 80px; width: 1500px; padding: 70px 80px; border-radius: 36px; background: var(--card); box-shadow: 0 20px 80px rgba(0, 0, 0, .6); }
+.lic-text { flex: 1; font-size: 32px; line-height: 1.4; }
+.lic-text p { margin: 0 0 20px; }
+.lic-text .dim { color: var(--text2); }
+.lic-title { font-size: 52px; margin: 0 0 30px; }
+.lic-code { font-size: 36px; font-weight: 800; letter-spacing: 3px; }
+.lic-btns { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 30px; }
+.lic-status { min-height: 44px; margin-top: 20px; color: #FFD54F; }
+.lic-qr { width: 420px; height: 420px; flex: 0 0 auto; border-radius: 24px; background: #fff; padding: 16px; }
+
 
 /* ---- css/player.css ---- */
 /* player.css — lecteur */
