@@ -260,3 +260,34 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .lic-btns { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 30px; }
 .lic-status { min-height: 44px; margin-top: 20px; color: #FFD54F; }
 .lic-qr { width: 420px; height: 420px; flex: 0 0 auto; border-radius: 24px; background: #fff; padding: 16px; }
+
+/* ---------- Transitions : ouverture de l'appli et choix du profil (transform / opacity seulement) ---------- */
+/* Ouverture : calque reprenant le logo de l'écran de chargement, qui vole vers sa place sur l'écran des profils */
+.intro { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 400; pointer-events: none; transition: opacity 400ms ease; }
+.intro::before { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--bg); transition: opacity 550ms ease 120ms; }
+.intro-logo { position: absolute; left: 780px; top: 300px; width: 360px; height: 360px; border-radius: 48px; transform-origin: 0 0;
+  transition: transform 760ms cubic-bezier(.65, 0, .35, 1); }
+.intro.fly::before { opacity: 0; }
+.intro.fly .intro-logo { transform: translate(-720px, -260px) scale(.4167); } /* → .prof-logo : 60×40, 150 px */
+.intro.out { opacity: 0; }
+@keyframes introDown { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes introRise { from { opacity: 0; transform: translateY(40px) scale(.94); } }
+@keyframes introFade { from { opacity: 0; } }
+.prof-screen.intro-in .prof-logo { opacity: 0; }
+.prof-screen.intro-in .prof-title { animation: introDown 600ms cubic-bezier(.16, 1, .3, 1) 320ms backwards; }
+.prof-screen.intro-in .prof-tile { animation: introRise 620ms cubic-bezier(.16, 1, .3, 1) 420ms backwards; }
+.prof-screen.intro-in .prof-tile:nth-child(2) { animation-delay: 490ms; }
+.prof-screen.intro-in .prof-tile:nth-child(3) { animation-delay: 560ms; }
+.prof-screen.intro-in .prof-tile:nth-child(4) { animation-delay: 630ms; }
+.prof-screen.intro-in .prof-tile:nth-child(n+5) { animation-delay: 700ms; }
+.prof-screen.intro-in .prof-foot { animation: introFade 500ms ease 800ms backwards; }
+
+/* Choix du profil : l'avatar choisi grossit, le reste s'efface… */
+.prof-screen.leaving .prof-title, .prof-screen.leaving .prof-foot, .prof-screen.leaving .prof-logo,
+.prof-screen.leaving .prof-tile:not(.chosen) { opacity: 0; transform: scale(.94); transition: opacity 280ms ease, transform 320ms ease; }
+.prof-tile.chosen .prof-avatar { transform: scale(1.12); transition: transform 400ms cubic-bezier(.2, .8, .2, 1); }
+/* … puis l'accueil arrive : fond et image en fondu, rangées qui montent */
+@keyframes arriveUp { from { opacity: 0; transform: translateY(48px); } }
+.home.arrive .hero, .home.arrive .home-refresh { animation: introFade 600ms ease backwards; }
+.home.arrive .home-rows { animation: arriveUp 650ms cubic-bezier(.16, 1, .3, 1) 90ms backwards; }
+.home.arrive .menu { animation: introFade 500ms ease 160ms backwards; }

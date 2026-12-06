@@ -1,6 +1,6 @@
-/* IPTV 1.2.27 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.28 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.27";
+IPTV.VERSION = "1.2.28";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3392,34 +3392,7 @@ IPTV.VERSION = "1.2.27";
     return pick;
   };
 
-  /* Défilement fluide (rangées, grilles) : courbe douce de 220 ms. Un nouveau déplacement termine d'abord le précédent
-   * (touche maintenue : pas de retard). Seule la position change pendant l'animation. */
-  var SMOOTH_MS = 220;
-  function finishScroll(box, prop) {
-    var a = box['_sa' + prop];
-    if (!a) return;
-    cancelAnimationFrame(a.raf);
-    box[prop] = a.to;
-    box['_sa' + prop] = null;
-  }
-  function smoothScroll(box, prop, delta) {
-    var from = box[prop];
-    var max = prop === 'scrollLeft' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
-    var to = Math.max(0, Math.min(max, from + delta));
-    if (Math.abs(to - from) < 2 || !window.requestAnimationFrame) { box[prop] = to; return; }
-    var t0 = 0, a = { to: to, raf: 0 };
-    box['_sa' + prop] = a;
-    function step(now) {
-      if (!t0) t0 = now;
-      var p = Math.min(1, (now - t0) / SMOOTH_MS), e = 1 - Math.pow(1 - p, 3);
-      box[prop] = from + (to - from) * e;
-      if (p < 1) a.raf = requestAnimationFrame(step); else box['_sa' + prop] = null;
-    }
-    a.raf = requestAnimationFrame(step);
-  }
-
   function scrollAxis(box, el, horiz) {
-    finishScroll(box, horiz ? 'scrollLeft' : 'scrollTop'); // mesures sur la position finale du déplacement en cours
     var b = box.getBoundingClientRect();
     var target = el;
     if (!horiz) {
@@ -3436,7 +3409,7 @@ IPTV.VERSION = "1.2.27";
     if (e > hi - MARGIN) delta = e - (hi - MARGIN);
     if (s - delta < lo + MARGIN) delta = s - (lo + MARGIN);
     if (!delta) return;
-    smoothScroll(box, horiz ? 'scrollLeft' : 'scrollTop', delta);
+    if (horiz) box.scrollLeft += delta; else box.scrollTop += delta;
   }
 
   function ensureVisible(el) {
@@ -4165,11 +4138,12 @@ IPTV.VERSION = "1.2.27";
   // Affiche une image dans `box`. isRetry = l'URL vient d'artwork : en cas d'échec, simple carte de secours.
   // `old` = élément à remplacer (sinon ajout).
   function setPosterImage(box, item, url, isRetry, old) {
-    var img = el('img.fade', { alt: '', loading: 'lazy', decoding: 'async' });
-    // Apparition en fondu une fois chargée (polish.css : img.in) ; déjà en cache → tout de suite
-    img.addEventListener('load', function () { img.classList.add('in'); });
-    img.src = url;
-    if (img.complete && img.naturalWidth) img.classList.add('in');
+    var img = el('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' });
+    if (old) {
+      img.style.opacity = '0';
+      img.style.transition = 'opacity .3s';
+      img.addEventListener('load', function () { img.style.opacity = '1'; });
+    }
     img.addEventListener('error', function () {
       if (img.parentNode !== box) return;
       var fb = fallbackCard(item);
@@ -4725,12 +4699,24 @@ IPTV.VERSION = "1.2.27";
         manageBtn.textContent = t(manage ? 'profiles.done' : 'profiles.manage');
       });
 
-      function enter(p) {
+      // Profil choisi : son avatar grossit, le reste s'efface, puis l'accueil arrive (CSS .leaving / .chosen)
+      var leaving = false;
+      function go(p, tile) {
+        if (leaving) return;
+        leaving = true;
+        tile.classList.add('chosen');
+        root.classList.add('leaving');
+        setTimeout(function () {
+          IPTV.app.enterProfile(p.id);
+          root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
+        }, 420);
+      }
+      function enter(p, tile) {
         if (p.pin) {
           ui.pinPrompt(t('pin.enter'), { check: function (pin) { return IPTV.profiles.checkPin(p.id, pin); } }).then(function (pin) {
-            if (pin !== null) IPTV.app.enterProfile(p.id);
+            if (pin !== null) go(p, tile);
           });
-        } else IPTV.app.enterProfile(p.id);
+        } else go(p, tile);
       }
 
       list.forEach(function (p) {
@@ -4745,7 +4731,7 @@ IPTV.VERSION = "1.2.27";
         b.addEventListener('click', function () {
           if (manage) {
             ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', { id: p.id }); });
-          } else enter(p);
+          } else enter(p, b);
         });
         tiles.appendChild(b);
       });
@@ -5131,13 +5117,11 @@ IPTV.VERSION = "1.2.27";
     keepAlive: true,
     render: function () {
       var kid = IPTV.kids.active();
-      // Deux calques d'image : fondu enchaîné quand l'affiche choisie change
-      var heroImgs = [el('div.hero-img'), el('div.hero-img')], heroCur = 0;
+      var heroImg = el('div.hero-img');
       var heroTitle = el('div.hero-title');
       var heroMeta = el('div.hero-meta');
       var heroPlot = el('div.hero-plot');
-      var heroText = el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot]);
-      var hero = el('div.hero', {}, [heroImgs[0], heroImgs[1], el('div.hero-shade'), heroText]);
+      var hero = el('div.hero', {}, [heroImg, el('div.hero-shade'), el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot])]);
       var rowsBox = el('div.home-rows', { 'data-scroll-y': '' });
       var empty = el('div.home-empty', { text: t('home.empty') });
       var refreshBtn = el('button.home-refresh', { 'data-focus': '', type: 'button' }, [
@@ -5156,9 +5140,8 @@ IPTV.VERSION = "1.2.27";
         if (!item || item === curHero) return;
         curHero = item;
         var img = item.backdrop || item.cover || item.logo || '';
-        showHeroImage(img, item.kind === 'live', item);
-        // Texte : petite entrée en glissé (animation relancée)
-        heroText.classList.remove('swap'); void heroText.offsetWidth; heroText.classList.add('swap');
+        heroImg.style.backgroundImage = img ? 'url("' + String(img).replace(/"/g, '%22') + '")' : 'none';
+        heroImg.classList.toggle('contain', item.kind === 'live');
         heroTitle.textContent = item.name || '';
         var meta = [];
         if (item.kind === 'live') {
@@ -5171,23 +5154,6 @@ IPTV.VERSION = "1.2.27";
         }
         heroMeta.textContent = meta.join('  ·  ');
         heroPlot.textContent = item.plot || '';
-      }
-
-      // L'image est chargée avant d'être montrée : le nouveau calque apparaît par-dessus l'ancien
-      function showHeroImage(url, contain, item) {
-        var next = heroImgs[1 - heroCur];
-        function swap() {
-          if (curHero !== item) return;
-          next.style.backgroundImage = url ? 'url("' + String(url).replace(/"/g, '%22') + '")' : 'none';
-          next.classList.toggle('contain', contain);
-          next.classList.add('show');
-          heroImgs[heroCur].classList.remove('show');
-          heroCur = 1 - heroCur;
-        }
-        if (!url) { swap(); return; }
-        var pre = new Image();
-        pre.onload = pre.onerror = swap;
-        pre.src = url;
       }
 
       var heroTimer = null;
@@ -8124,24 +8090,14 @@ IPTV.VERSION = "1.2.27";
     app._boot(o);
   };
 
-  // Police de l'interface (Manrope, Google Fonts) ; hors ligne : police du système (voir --font dans polish.css)
-  function loadFont() {
-    if (document.getElementById('ui-font')) return;
-    var l = document.createElement('link');
-    l.id = 'ui-font';
-    l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap';
-    document.head.appendChild(l);
-  }
-
   app._boot = function (o) {
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
-    loadFont();
     IPTV.artwork.init(); // affiches de secours mémorisées (IndexedDB)
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
+    introStart();
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);
     // « Hors ligne » de la coquille = réseau lent au démarrage (> 4 s) le plus souvent : message seulement si vraiment injoignable
     if (opts.offline) {
@@ -8152,7 +8108,7 @@ IPTV.VERSION = "1.2.27";
     var L = IPTV.license;
     if (L.required() && !L.paid()) {
       var left = L.trialLeft();
-      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); return; }
+      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
       L.check().then(null, function () { /* hors ligne : on réessaiera */ });
       ui.toast(t('lic.trialToast', { n: left }), 5000);
     }
@@ -8160,13 +8116,42 @@ IPTV.VERSION = "1.2.27";
   };
 
   function continueBoot() {
-    if (needsSetup()) { ui.reset('setup'); return; }
+    if (needsSetup()) { ui.reset('setup'); introEnd(false); return; }
     try { IPTV.sync.start(); } catch (e) { console.warn('[sync]', e); } // synchronisation avec l'autre TV (si activée) ; ne bloque jamais l'accueil
     // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
     var ready = false;
     dataReady = startData().then(function () { ready = true; });
     dataReady.isDone = function () { return ready; };
     app.showProfiles();
+    introEnd(true);
+  }
+
+  /* ---------- Ouverture : le logo de chargement de la coquille ne disparaît pas ----------
+   * Un calque reprend le logo au même endroit que l'écran de chargement (pas d'écran vide), puis le logo glisse
+   * et rétrécit jusqu'à sa place sur l'écran des profils pendant que celui-ci apparaît en cascade (CSS .intro).
+   * Seulement transform / opacity : fluide sur les TV.
+   */
+  var intro = null;
+  function introStart() {
+    if (intro || !ui.root) return;
+    var el = IPTV.util.el;
+    var img = el('img.intro-logo', { src: 'logo.png', alt: '' }); // logo de la coquille, déjà en mémoire
+    img.addEventListener('error', function () { img.src = app.remoteBase() + 'logo.png'; });
+    intro = IPTV.util.el('div.intro', {}, img);
+    ui.root.appendChild(intro);
+  }
+  // toProfiles : vol du logo vers l'écran des profils ; sinon simple fondu
+  function introEnd(toProfiles) {
+    var box = intro;
+    if (!box) return;
+    intro = null;
+    var scr = toProfiles && ui.current() && ui.current().el;
+    if (scr && scr.classList.contains('prof-screen')) scr.classList.add('intro-in');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add(scr ? 'fly' : 'out'); }); });
+    setTimeout(function () {
+      if (box.parentNode) box.parentNode.removeChild(box);
+      if (scr) scr.classList.remove('intro-in');
+    }, 1400);
   }
 
   // Fin de la première configuration
@@ -8199,6 +8184,9 @@ IPTV.VERSION = "1.2.27";
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');
+    // Arrivée sur l'accueil après le choix du profil (CSS .arrive)
+    var cur = ui.current(), home = cur && cur.el;
+    if (home) { home.classList.add('arrive'); setTimeout(function () { home.classList.remove('arrive'); }, 1200); }
     app.checkNewContent();
   };
 

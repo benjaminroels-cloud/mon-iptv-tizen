@@ -98,34 +98,7 @@
     return pick;
   };
 
-  /* Défilement fluide (rangées, grilles) : courbe douce de 220 ms. Un nouveau déplacement termine d'abord le précédent
-   * (touche maintenue : pas de retard). Seule la position change pendant l'animation. */
-  var SMOOTH_MS = 220;
-  function finishScroll(box, prop) {
-    var a = box['_sa' + prop];
-    if (!a) return;
-    cancelAnimationFrame(a.raf);
-    box[prop] = a.to;
-    box['_sa' + prop] = null;
-  }
-  function smoothScroll(box, prop, delta) {
-    var from = box[prop];
-    var max = prop === 'scrollLeft' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
-    var to = Math.max(0, Math.min(max, from + delta));
-    if (Math.abs(to - from) < 2 || !window.requestAnimationFrame) { box[prop] = to; return; }
-    var t0 = 0, a = { to: to, raf: 0 };
-    box['_sa' + prop] = a;
-    function step(now) {
-      if (!t0) t0 = now;
-      var p = Math.min(1, (now - t0) / SMOOTH_MS), e = 1 - Math.pow(1 - p, 3);
-      box[prop] = from + (to - from) * e;
-      if (p < 1) a.raf = requestAnimationFrame(step); else box['_sa' + prop] = null;
-    }
-    a.raf = requestAnimationFrame(step);
-  }
-
   function scrollAxis(box, el, horiz) {
-    finishScroll(box, horiz ? 'scrollLeft' : 'scrollTop'); // mesures sur la position finale du déplacement en cours
     var b = box.getBoundingClientRect();
     var target = el;
     if (!horiz) {
@@ -142,7 +115,7 @@
     if (e > hi - MARGIN) delta = e - (hi - MARGIN);
     if (s - delta < lo + MARGIN) delta = s - (lo + MARGIN);
     if (!delta) return;
-    smoothScroll(box, horiz ? 'scrollLeft' : 'scrollTop', delta);
+    if (horiz) box.scrollLeft += delta; else box.scrollTop += delta;
   }
 
   function ensureVisible(el) {

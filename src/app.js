@@ -85,24 +85,14 @@
     app._boot(o);
   };
 
-  // Police de l'interface (Manrope, Google Fonts) ; hors ligne : police du système (voir --font dans polish.css)
-  function loadFont() {
-    if (document.getElementById('ui-font')) return;
-    var l = document.createElement('link');
-    l.id = 'ui-font';
-    l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap';
-    document.head.appendChild(l);
-  }
-
   app._boot = function (o) {
     opts = o || {};
     ui = IPTV.ui;
     IPTV.store.migrate();
-    loadFont();
     IPTV.artwork.init(); // affiches de secours mémorisées (IndexedDB)
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
+    introStart();
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);
     // « Hors ligne » de la coquille = réseau lent au démarrage (> 4 s) le plus souvent : message seulement si vraiment injoignable
     if (opts.offline) {
@@ -113,7 +103,7 @@
     var L = IPTV.license;
     if (L.required() && !L.paid()) {
       var left = L.trialLeft();
-      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); return; }
+      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
       L.check().then(null, function () { /* hors ligne : on réessaiera */ });
       ui.toast(t('lic.trialToast', { n: left }), 5000);
     }
@@ -121,13 +111,42 @@
   };
 
   function continueBoot() {
-    if (needsSetup()) { ui.reset('setup'); return; }
+    if (needsSetup()) { ui.reset('setup'); introEnd(false); return; }
     try { IPTV.sync.start(); } catch (e) { console.warn('[sync]', e); } // synchronisation avec l'autre TV (si activée) ; ne bloque jamais l'accueil
     // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
     var ready = false;
     dataReady = startData().then(function () { ready = true; });
     dataReady.isDone = function () { return ready; };
     app.showProfiles();
+    introEnd(true);
+  }
+
+  /* ---------- Ouverture : le logo de chargement de la coquille ne disparaît pas ----------
+   * Un calque reprend le logo au même endroit que l'écran de chargement (pas d'écran vide), puis le logo glisse
+   * et rétrécit jusqu'à sa place sur l'écran des profils pendant que celui-ci apparaît en cascade (CSS .intro).
+   * Seulement transform / opacity : fluide sur les TV.
+   */
+  var intro = null;
+  function introStart() {
+    if (intro || !ui.root) return;
+    var el = IPTV.util.el;
+    var img = el('img.intro-logo', { src: 'logo.png', alt: '' }); // logo de la coquille, déjà en mémoire
+    img.addEventListener('error', function () { img.src = app.remoteBase() + 'logo.png'; });
+    intro = IPTV.util.el('div.intro', {}, img);
+    ui.root.appendChild(intro);
+  }
+  // toProfiles : vol du logo vers l'écran des profils ; sinon simple fondu
+  function introEnd(toProfiles) {
+    var box = intro;
+    if (!box) return;
+    intro = null;
+    var scr = toProfiles && ui.current() && ui.current().el;
+    if (scr && scr.classList.contains('prof-screen')) scr.classList.add('intro-in');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add(scr ? 'fly' : 'out'); }); });
+    setTimeout(function () {
+      if (box.parentNode) box.parentNode.removeChild(box);
+      if (scr) scr.classList.remove('intro-in');
+    }, 1400);
   }
 
   // Fin de la première configuration
@@ -160,6 +179,9 @@
     IPTV.profiles.select(id);
     ui.applyTheme();
     ui.reset('home');
+    // Arrivée sur l'accueil après le choix du profil (CSS .arrive)
+    var cur = ui.current(), home = cur && cur.el;
+    if (home) { home.classList.add('arrive'); setTimeout(function () { home.classList.remove('arrive'); }, 1200); }
     app.checkNewContent();
   };
 

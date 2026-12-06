@@ -70,13 +70,11 @@
     keepAlive: true,
     render: function () {
       var kid = IPTV.kids.active();
-      // Deux calques d'image : fondu enchaîné quand l'affiche choisie change
-      var heroImgs = [el('div.hero-img'), el('div.hero-img')], heroCur = 0;
+      var heroImg = el('div.hero-img');
       var heroTitle = el('div.hero-title');
       var heroMeta = el('div.hero-meta');
       var heroPlot = el('div.hero-plot');
-      var heroText = el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot]);
-      var hero = el('div.hero', {}, [heroImgs[0], heroImgs[1], el('div.hero-shade'), heroText]);
+      var hero = el('div.hero', {}, [heroImg, el('div.hero-shade'), el('div.hero-text', {}, [heroTitle, heroMeta, heroPlot])]);
       var rowsBox = el('div.home-rows', { 'data-scroll-y': '' });
       var empty = el('div.home-empty', { text: t('home.empty') });
       var refreshBtn = el('button.home-refresh', { 'data-focus': '', type: 'button' }, [
@@ -95,9 +93,8 @@
         if (!item || item === curHero) return;
         curHero = item;
         var img = item.backdrop || item.cover || item.logo || '';
-        showHeroImage(img, item.kind === 'live', item);
-        // Texte : petite entrée en glissé (animation relancée)
-        heroText.classList.remove('swap'); void heroText.offsetWidth; heroText.classList.add('swap');
+        heroImg.style.backgroundImage = img ? 'url("' + String(img).replace(/"/g, '%22') + '")' : 'none';
+        heroImg.classList.toggle('contain', item.kind === 'live');
         heroTitle.textContent = item.name || '';
         var meta = [];
         if (item.kind === 'live') {
@@ -110,23 +107,6 @@
         }
         heroMeta.textContent = meta.join('  ·  ');
         heroPlot.textContent = item.plot || '';
-      }
-
-      // L'image est chargée avant d'être montrée : le nouveau calque apparaît par-dessus l'ancien
-      function showHeroImage(url, contain, item) {
-        var next = heroImgs[1 - heroCur];
-        function swap() {
-          if (curHero !== item) return;
-          next.style.backgroundImage = url ? 'url("' + String(url).replace(/"/g, '%22') + '")' : 'none';
-          next.classList.toggle('contain', contain);
-          next.classList.add('show');
-          heroImgs[heroCur].classList.remove('show');
-          heroCur = 1 - heroCur;
-        }
-        if (!url) { swap(); return; }
-        var pre = new Image();
-        pre.onload = pre.onerror = swap;
-        pre.src = url;
       }
 
       var heroTimer = null;

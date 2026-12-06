@@ -39,7 +39,6 @@
     "css/base.css",
     "css/components.css",
     "css/screens.css",
-    "css/player.css",
-    "css/polish.css"
+    "css/player.css"
   ]
 }

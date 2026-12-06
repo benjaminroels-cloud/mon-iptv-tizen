@@ -32,12 +32,24 @@
         manageBtn.textContent = t(manage ? 'profiles.done' : 'profiles.manage');
       });
 
-      function enter(p) {
+      // Profil choisi : son avatar grossit, le reste s'efface, puis l'accueil arrive (CSS .leaving / .chosen)
+      var leaving = false;
+      function go(p, tile) {
+        if (leaving) return;
+        leaving = true;
+        tile.classList.add('chosen');
+        root.classList.add('leaving');
+        setTimeout(function () {
+          IPTV.app.enterProfile(p.id);
+          root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
+        }, 420);
+      }
+      function enter(p, tile) {
         if (p.pin) {
           ui.pinPrompt(t('pin.enter'), { check: function (pin) { return IPTV.profiles.checkPin(p.id, pin); } }).then(function (pin) {
-            if (pin !== null) IPTV.app.enterProfile(p.id);
+            if (pin !== null) go(p, tile);
           });
-        } else IPTV.app.enterProfile(p.id);
+        } else go(p, tile);
       }
 
       list.forEach(function (p) {
@@ -52,7 +64,7 @@
         b.addEventListener('click', function () {
           if (manage) {
             ui.requireParent().then(function (ok) { if (ok) ui.show('profileEdit', { id: p.id }); });
-          } else enter(p);
+          } else enter(p, b);
         });
         tiles.appendChild(b);
       });
