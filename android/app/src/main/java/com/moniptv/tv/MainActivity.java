@@ -325,6 +325,15 @@ public class MainActivity extends Activity {
     }
 
     class AppBridge {
+        // Volume du Chromecast (▲ ▼ / ◀ ▶ du lecteur) : un cran, renvoie le niveau en % (-1 si impossible)
+        @JavascriptInterface public int volume(int dir) {
+            try {
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir > 0 ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, 0);
+                int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                return max > 0 ? Math.round(100f * am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / max) : -1;
+            } catch (Exception e) { return -1; }
+        }
         // Minuteur : met le Chromecast en veille (administrateur « verrouiller », sinon accessibilité) ; false si aucune autorisation
         @JavascriptInterface public boolean sleep() {
             try {
