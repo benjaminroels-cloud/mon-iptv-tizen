@@ -1,6 +1,6 @@
-/* IPTV 1.2.32 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.33 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.32";
+IPTV.VERSION = "1.2.33";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -7496,7 +7496,7 @@ IPTV.VERSION = "1.2.32";
         ]));
       }
     } else {
-      var pos = backend.time(), dur = backend.duration() || it.dur || 0;
+      var pos = S.scrub ? S.scrub.target : backend.time(), dur = backend.duration() || it.dur || 0;
       var title = it.kind === 'episode' && S.seriesName
         ? S.seriesName + ' — S' + util.pad(it.season) + 'E' + util.pad(it.episode) + (it.name && !/^S\d/i.test(it.name) ? ' · ' + it.name : '')
         : it.name;
@@ -7506,7 +7506,11 @@ IPTV.VERSION = "1.2.32";
       ]));
       rows.push(el('div.osd-timeline', {}, [
         el('span.osd-time', { text: util.fmtTime(pos) }),
-        el('div.osd-bar', {}, el('div.osd-fill', { style: { width: (dur ? pos / dur * 100 : 0) + '%' } })),
+        el('div.osd-barbox', {}, [
+          el('div.osd-bar', {}, el('div.osd-fill', { style: { width: (dur ? pos / dur * 100 : 0) + '%' } })),
+          // Avance / retour rapide : bulle avec l'heure visée au-dessus de la barre
+          S.scrub ? el('div.osd-bubble', { style: { left: (dur ? pos / dur * 100 : 0) + '%' }, text: util.fmtTime(pos) }) : null
+        ]),
         el('span.osd-time', { text: dur ? '-' + util.fmtTime(dur - pos) : '' })
       ]));
       if (backend.paused()) rows.push(el('div.osd-paused', { text: '❚❚' }));
@@ -7738,7 +7742,7 @@ IPTV.VERSION = "1.2.32";
     if (!S || isLive() || !S.started) return;
     if (osdVisible() && !S.panel) {
       // Rafraîchit la barre de temps sans reconstruire le focus
-      var pos = backend.time(), dur = backend.duration();
+      var pos = S.scrub ? S.scrub.target : backend.time(), dur = backend.duration();
       var fill = q('.osd-timeline .osd-fill'), times = root.querySelectorAll('.osd-timeline .osd-time');
       if (fill && dur) fill.style.width = (pos / dur * 100) + '%';
       if (times.length === 2) { times[0].textContent = util.fmtTime(pos); times[1].textContent = dur ? '-' + util.fmtTime(dur - pos) : ''; }
@@ -7757,6 +7761,7 @@ IPTV.VERSION = "1.2.32";
     S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
     if (S.variant) S.tried[S.variant.id] = true;
     S.started = false;
+    S.scrub = null;
     S.ctrl = -1; // nouvel épisode : la barre repart fermée (ses boutons changent)
     q('.player-error').classList.remove('show');
     q('.player-subs').textContent = '';
@@ -7958,10 +7963,7 @@ IPTV.VERSION = "1.2.32";
       if (code === K.RIGHT) step = 10; else if (code === K.LEFT) step = -10;
       else if (code === K.FF) step = 60; else if (code === K.RW) step = -60;
       else if (code === K.UP) step = 300; else if (code === K.DOWN) step = -300;
-      if (step) {
-        var d = backend.duration(), p = Math.max(0, Math.min(d ? d - 3 : 1e9, backend.time() + step));
-        backend.seek(p); showOsd(); setTimeout(onTick, 300); return true;
-      }
+      if (step) { scrub(step); return true; }
       if (code === K.PLAYPAUSE || code === K.PLAY || code === K.PAUSE) {
         if (code === K.PLAY) backend.play();
         else if (code === K.PAUSE) backend.pause();
@@ -7981,6 +7983,41 @@ IPTV.VERSION = "1.2.32";
     return true; // le lecteur capture toutes les touches
   }
 
+  /* ---------- Avance / retour rapide ----------
+   * La lecture se met en pause, la bulle suit l'heure visée ; touche maintenue = pas qui accélèrent (×1, ×3, ×6, ×12).
+   * 0,6 s sans appui : on va à l'heure visée, l'image de cet endroit s'affiche (vidéo en pause) ; reprise 2,5 s plus tard
+   * ou tout de suite avec OK. Pas de 2e connexion au fournisseur (comptes limités à 1 connexion). */
+  function scrub(step) {
+    var now = Date.now(), sc = S.scrub;
+    if (!sc) {
+      sc = S.scrub = { target: backend.time(), wasPaused: backend.paused(), last: 0, n: 0 };
+      backend.pause();
+    }
+    clearTimeout(sc.commitT); clearTimeout(sc.resumeT);
+    sc.n = now - sc.last < 450 && (step > 0) === (sc.dir > 0) ? sc.n + 1 : 0;
+    sc.last = now; sc.dir = step;
+    var mult = Math.abs(step) >= 60 ? 1 : (sc.n >= 20 ? 12 : sc.n >= 10 ? 6 : sc.n >= 4 ? 3 : 1);
+    var d = backend.duration();
+    sc.target = Math.max(0, Math.min(d ? d - 3 : 1e9, sc.target + step * mult));
+    S.ctrl = -1;
+    showOsd(0);
+    sc.commitT = setTimeout(function () { scrubCommit(false); }, 600);
+  }
+  function scrubCommit(playNow) {
+    var sc = S && S.scrub;
+    if (!sc) return;
+    clearTimeout(sc.commitT); clearTimeout(sc.resumeT);
+    if (Math.abs(backend.time() - sc.target) > 1) backend.seek(sc.target);
+    function resume() {
+      if (!S || S.scrub !== sc) return;
+      S.scrub = null;
+      if (!sc.wasPaused) backend.play();
+      saveProgress();
+      showOsd(backend.paused() ? 0 : 3000);
+    }
+    if (playNow) resume(); else { showOsd(0); sc.resumeT = setTimeout(resume, 2500); }
+  }
+
   function togglePause() { if (backend.paused()) backend.play(); else backend.pause(); }
 
   // Relâchement de OK : action courte (pause / bandeau / qualité) si l'appui long n'a pas ouvert le menu
@@ -7990,6 +8027,7 @@ IPTV.VERSION = "1.2.32";
       clearTimeout(S.okTimer); S.okTimer = null;
       if (S.panel) return false;
       if (isLive()) { if (S.variant) qualityKey(K.ENTER); else showOsd(); }
+      else if (S.scrub) scrubCommit(true); // avance rapide : OK = aller là et reprendre tout de suite
       else if (S.ctrl >= 0 && osdVisible()) {
         // Bouton choisi dans la barre
         controls()[S.ctrl].run();

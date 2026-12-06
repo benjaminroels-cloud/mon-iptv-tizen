@@ -754,3 +754,10 @@ body.playing .toasts { visibility: visible; }
 .player-sleep { position: absolute; top: 60px; right: 90px; padding: 22px 36px; border-radius: 20px; background: rgba(11, 15, 26, .92); border: 3px solid #FFD54F; font-size: 32px; font-weight: 700; color: #fff; display: none; }
 .player-sleep.show { display: block; }
 
+/* Avance / retour rapide : bulle avec l'heure visée */
+.osd-barbox { position: relative; flex: 1 1 auto; display: flex; align-items: center; }
+.osd-barbox .osd-bar { width: 100%; }
+.osd-bubble { position: absolute; bottom: 30px; transform: translateX(-50%); padding: 8px 20px; border-radius: 14px; background: #fff; color: #0B0F1A;
+  font-size: 32px; font-weight: 800; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.osd-bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -10px; border: 10px solid transparent; border-bottom: 0; border-top-color: #fff; }
+
