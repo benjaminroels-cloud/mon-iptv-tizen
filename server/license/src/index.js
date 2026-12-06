@@ -74,7 +74,7 @@ export default {
           client_reference_id: code,
           'line_items[0][quantity]': '1',
           'line_items[0][price_data][currency]': 'eur',
-          'line_items[0][price_data][unit_amount]': String(env.PRICE_CENTS || 999),
+          'line_items[0][price_data][unit_amount]': String(env.PRICE_CENTS || 600),
           'line_items[0][price_data][product_data][name]': 'Mon IPTV : licence à vie (1 TV)',
           success_url: url.origin + '/merci?d=' + code,
           cancel_url: url.origin + '/annule?d=' + code,

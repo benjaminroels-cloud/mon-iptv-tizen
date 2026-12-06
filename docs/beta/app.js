@@ -1,6 +1,6 @@
-/* IPTV 1.2.22-test.12061813 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.22-test.12061826 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.22-test.12061813";
+IPTV.VERSION = "1.2.22-test.12061826";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -424,7 +424,7 @@ IPTV.BETA = true;
     'recoLang.fr': 'Français uniquement : activé',
     'recoLang.all': 'Français uniquement : désactivé (toutes langues)',
     'lic.section': 'Licence',
-    'lic.price': '9,99 €',
+    'lic.price': '6 €',
     'lic.titleEnd': 'Votre essai gratuit est terminé',
     'lic.titleTrial': 'Essai gratuit : {n} jour(s) restant(s)',
     'lic.intro': 'Débloquez Mon IPTV à vie sur cette TV pour {price}, en une seule fois.',

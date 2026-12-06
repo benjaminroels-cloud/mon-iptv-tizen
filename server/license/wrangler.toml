@@ -5,7 +5,7 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-PRICE_CENTS = "999"   # prix de la licence à vie, en centimes d'euro
+PRICE_CENTS = "600"   # prix de la licence à vie, en centimes d'euro
 
 [[kv_namespaces]]
 binding = "LIC"

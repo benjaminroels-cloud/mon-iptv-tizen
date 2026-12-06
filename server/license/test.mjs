@@ -6,7 +6,7 @@ import worker from './src/index.js';
 function env() {
   const m = new Map();
   return {
-    PRICE_CENTS: '999', STRIPE_SECRET_KEY: 'sk_test_x',
+    PRICE_CENTS: '600', STRIPE_SECRET_KEY: 'sk_test_x',
     LIC: { get: async (k) => (m.has(k) ? m.get(k) : null), put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } },
     _m: m
   };
@@ -36,7 +36,7 @@ test('achat → débloqué ; réinstallation par e-mail ; 2 appareils au plus', 
   const r = await call(e, '/buy?d=ABCD2345');
   assert.equal(r.status, 303);
   const id = r.headers.get('Location').split('/').pop();
-  assert.equal(sessions[id].amount, '999');
+  assert.equal(sessions[id].amount, '600');
   assert.deepEqual(await body(await call(e, '/status?d=ABCD2345')), { paid: false });
   sessions[id].payment_status = 'paid';
   sessions[id].customer_details = { email: 'Client@Ex.com' };
