@@ -1,6 +1,6 @@
-/* IPTV 1.2.24 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.25 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.24";
+IPTV.VERSION = "1.2.25";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -7442,7 +7442,7 @@ IPTV.VERSION = "1.2.24";
       var cs = controls();
       if (S.ctrl >= cs.length) S.ctrl = cs.length - 1;
       rows.push(el('div.osd-ctrls', {}, cs.map(function (c, i) {
-        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { html: svg(c.icon) + (c.badge ? '<b>' + c.badge + '</b>' : '') });
+        return el('span.osd-btn' + (i === S.ctrl ? '.sel' : '') + (c.on ? '.on' : ''), { 'data-id': c.id, html: svg(c.icon) + (c.badge ? '<b>' + c.badge + '</b>' : '') });
       }).concat([el('span.osd-cap', { text: S.ctrl >= 0 && cs[S.ctrl] ? cs[S.ctrl].label : '' })])));
     }
     // Touches de couleur toujours actives, mais plus affichées : tout passe par OK et la barre / le menu
@@ -7478,6 +7478,12 @@ IPTV.VERSION = "1.2.24";
   }
   function sleepTick() {
     var left = Math.round((sleepAt - Date.now()) / 1000);
+    // Bandeau affiché : temps restant mis à jour (badge du bouton et nom du bouton choisi)
+    var b = S && root.querySelector('.osd-btn[data-id="sleep"]');
+    if (b && left > 0) {
+      b.innerHTML = svg('sleep') + '<b>' + sleepLeftMin() + ' min</b>';
+      if (b.classList.contains('sel')) q('.osd-cap').textContent = t('player.sleepLeft', { m: sleepLeftMin() });
+    }
     if (left <= 0) {
       setSleep(0);
       if (S) close();
