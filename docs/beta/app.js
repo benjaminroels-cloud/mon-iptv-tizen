@@ -1,6 +1,6 @@
-/* IPTV 1.2.14-test.12061122 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.14-test.12061130 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.14-test.12061122";
+IPTV.VERSION = "1.2.14-test.12061130";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -7658,7 +7658,8 @@ IPTV.BETA = true;
 
   app.boot = function (o) {
     o = o || {};
-    if (!o.beta && !IPTV.BETA && app.betaWanted() && !o.offline) {
+    // Démarrage « hors ligne » (souvent un réseau lent) : on tente quand même la version de test, repli sur la publiée
+    if (!o.beta && !IPTV.BETA && app.betaWanted()) {
       var stable = IPTV;
       loadBeta(o).catch(function (e) {
         console.warn('[beta]', e);
@@ -7679,7 +7680,10 @@ IPTV.BETA = true;
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);
-    if (opts.offline) ui.toast(t('offline'), 4000);
+    // « Hors ligne » de la coquille = réseau lent au démarrage (> 4 s) le plus souvent : message seulement si vraiment injoignable
+    if (opts.offline) {
+      IPTV.util.fetchText(app.remoteBase() + 'version.json?t=' + Date.now(), 15000).then(null, function () { ui.toast(t('offline'), 4000); });
+    }
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
     IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)

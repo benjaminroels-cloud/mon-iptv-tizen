@@ -29,6 +29,7 @@ import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
@@ -118,7 +119,11 @@ public class MainActivity extends Activity {
     private void createPlayer() {
         // Tampon plus large que par défaut : flux IPTV souvent irréguliers
         DefaultLoadControl lc = new DefaultLoadControl.Builder().setBufferDurationsMs(15000, 50000, 2000, 4000).build();
-        player = new ExoPlayer.Builder(this).setLoadControl(lc).build();
+        // Décodeurs audio FFmpeg en priorité : le décodeur MP3 du Chromecast échoue sur le son de nombreux .avi
+        DefaultRenderersFactory rf = new DefaultRenderersFactory(this)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+                .setEnableDecoderFallback(true);
+        player = new ExoPlayer.Builder(this, rf).setLoadControl(lc).build();
         view.setPlayer(player);
         player.addListener(new Player.Listener() {
             @Override public void onPlaybackStateChanged(int s) {
