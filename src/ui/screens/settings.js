@@ -558,6 +558,7 @@
       }
 
       SECTIONS.forEach(function (s) {
+        if (s.id === 'tmdb' && IPTV.license.required()) return; // version publique : pas de TMDB
         var b = el('button.st-sec' + (s.id === st.sec ? '.sel' : ''), { 'data-focus': '', type: 'button', 'data-sec': s.id, text: t(s.label) });
         b.addEventListener('click', function () {
           selectSection(s.id);

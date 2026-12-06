@@ -1,6 +1,6 @@
-/* IPTV 1.2.36 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.37 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.36";
+IPTV.VERSION = "1.2.37";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -449,6 +449,7 @@ IPTV.VERSION = "1.2.36";
     'lic.titleTrial': 'Essai gratuit : {n} jour(s) restant(s)',
     'lic.intro': 'Débloquez Mon IPTV à vie sur cette TV pour {price}, en une seule fois.',
     'lic.how': 'Scannez le QR code avec votre téléphone et payez : la TV se débloque toute seule.',
+    'lic.legal': 'En payant, vous demandez l’accès immédiat et renoncez au droit de rétractation (art. VI.53 CDE). Conditions : benjaminroels-cloud.github.io/mon-iptv-tizen/legal.html',
     'lic.code': 'Code de cette TV : {code}',
     'lic.check': 'J\'ai payé : vérifier',
     'lic.restore': 'Déjà acheté ? Récupérer avec mon e-mail',
@@ -1865,8 +1866,10 @@ IPTV.VERSION = "1.2.36";
   }
 
   // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
+  // Version publique (vendue) : jamais TMDB (usage commercial interdit sans licence TMDB)
+  function tmdbKey() { return IPTV.license && IPTV.license.required() ? '' : (settings().tmdbKey || '').trim(); }
   function tmdbGet(path, query) {
-    var key = (settings().tmdbKey || '').trim();
+    var key = tmdbKey();
     if (!key) return Promise.reject(new Error('pas de clé'));
     var v4 = key.length > 40;
     return getJSON('https://api.themoviedb.org/3/' + path + '?' + query + (v4 ? '' : '&api_key=' + encodeURIComponent(key)), v4 ? key : null);
@@ -1874,7 +1877,7 @@ IPTV.VERSION = "1.2.36";
 
   // Recherche titre (+ année) → meilleur résultat TMDB (avec affiche de préférence)
   function tmdbSearch(item) {
-    if (!(settings().tmdbKey || '').trim()) return Promise.resolve(null);
+    if (!tmdbKey()) return Promise.resolve(null);
     var c = clean(item.name);
     if (!c.title) return Promise.resolve(null);
     var tv = item.kind === 'series', year = item.year || c.year;
@@ -7121,6 +7124,7 @@ IPTV.VERSION = "1.2.36";
       }
 
       SECTIONS.forEach(function (s) {
+        if (s.id === 'tmdb' && IPTV.license.required()) return; // version publique : pas de TMDB
         var b = el('button.st-sec' + (s.id === st.sec ? '.sel' : ''), { 'data-focus': '', type: 'button', 'data-sec': s.id, text: t(s.label) });
         b.addEventListener('click', function () {
           selectSection(s.id);
@@ -7257,6 +7261,7 @@ IPTV.VERSION = "1.2.36";
             el('p', { text: t('lic.intro', { price: t('lic.price') }) }),
             el('p.dim', { text: t('lic.how') }),
             el('p.lic-code', { text: t('lic.code', { code: code.slice(0, 4) + '-' + code.slice(4) }) }),
+            el('p.lic-legal', { text: t('lic.legal') }),
             el('div.lic-btns', {}, btns),
             status
           ]),

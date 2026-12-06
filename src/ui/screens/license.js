@@ -62,6 +62,7 @@
             el('p', { text: t('lic.intro', { price: t('lic.price') }) }),
             el('p.dim', { text: t('lic.how') }),
             el('p.lic-code', { text: t('lic.code', { code: code.slice(0, 4) + '-' + code.slice(4) }) }),
+            el('p.lic-legal', { text: t('lic.legal') }),
             el('div.lic-btns', {}, btns),
             status
           ]),

@@ -202,6 +202,7 @@
     'lic.titleTrial': 'Essai gratuit : {n} jour(s) restant(s)',
     'lic.intro': 'Débloquez Mon IPTV à vie sur cette TV pour {price}, en une seule fois.',
     'lic.how': 'Scannez le QR code avec votre téléphone et payez : la TV se débloque toute seule.',
+    'lic.legal': 'En payant, vous demandez l’accès immédiat et renoncez au droit de rétractation (art. VI.53 CDE). Conditions : benjaminroels-cloud.github.io/mon-iptv-tizen/legal.html',
     'lic.code': 'Code de cette TV : {code}',
     'lic.check': 'J\'ai payé : vérifier',
     'lic.restore': 'Déjà acheté ? Récupérer avec mon e-mail',

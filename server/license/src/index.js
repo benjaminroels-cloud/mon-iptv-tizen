@@ -13,6 +13,7 @@
 import qrcode from 'qrcode-generator';
 
 const MAX_DEVICES = 2;
+const LEGAL = 'https://benjaminroels-cloud.github.io/mon-iptv-tizen/legal.html';
 const CODE_RE = /^[A-Z2-9]{8}$/; // code appareil généré par la TV (sans 0/O/1/I)
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
@@ -76,6 +77,10 @@ export default {
           'line_items[0][price_data][currency]': 'eur',
           'line_items[0][price_data][unit_amount]': String(env.PRICE_CENTS || 600),
           'line_items[0][price_data][product_data][name]': 'Mon IPTV : licence à vie (1 TV)',
+          // Accès immédiat demandé, renonciation au droit de rétractation (art. VI.53, 13° CDE) : rappelé au-dessus du bouton Payer
+          'custom_text[submit][message]': 'En payant, je demande l’accès immédiat à la licence et je reconnais perdre mon droit de rétractation une fois la licence activée. Conditions : ' + LEGAL,
+          // Case à cocher des conditions : seulement si l'URL des conditions est renseignée dans Stripe (Paramètres → Détails publics)
+          ...(env.TOS_CONSENT === '1' ? { 'consent_collection[terms_of_service]': 'required' } : {}),
           success_url: url.origin + '/merci?d=' + code,
           cancel_url: url.origin + '/annule?d=' + code,
           locale: 'fr'
@@ -86,7 +91,7 @@ export default {
         return Response.redirect(s.url, 303);
       }
 
-      if (url.pathname === '/merci') return html('<h1>✅ Merci !</h1><p>Le paiement est validé. La TV se débloque toute seule dans quelques secondes.</p>');
+      if (url.pathname === '/merci') return html('<h1>✅ Merci !</h1><p>Le paiement est validé. La TV se débloque toute seule dans quelques secondes.</p><p style="font-size:14px;color:#666"><a href="' + LEGAL + '">Conditions de vente et confidentialité</a></p>');
       if (url.pathname === '/annule') return html('<h1>Paiement annulé</h1><p>Rien n\'a été débité. Rescannez le QR code de la TV pour recommencer.</p>');
 
       // La TV demande si elle est débloquée

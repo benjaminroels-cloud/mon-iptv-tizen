@@ -53,8 +53,10 @@
   }
 
   // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
+  // Version publique (vendue) : jamais TMDB (usage commercial interdit sans licence TMDB)
+  function tmdbKey() { return IPTV.license && IPTV.license.required() ? '' : (settings().tmdbKey || '').trim(); }
   function tmdbGet(path, query) {
-    var key = (settings().tmdbKey || '').trim();
+    var key = tmdbKey();
     if (!key) return Promise.reject(new Error('pas de clé'));
     var v4 = key.length > 40;
     return getJSON('https://api.themoviedb.org/3/' + path + '?' + query + (v4 ? '' : '&api_key=' + encodeURIComponent(key)), v4 ? key : null);
@@ -62,7 +64,7 @@
 
   // Recherche titre (+ année) → meilleur résultat TMDB (avec affiche de préférence)
   function tmdbSearch(item) {
-    if (!(settings().tmdbKey || '').trim()) return Promise.resolve(null);
+    if (!tmdbKey()) return Promise.resolve(null);
     var c = clean(item.name);
     if (!c.title) return Promise.resolve(null);
     var tv = item.kind === 'series', year = item.year || c.year;
