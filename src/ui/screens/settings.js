@@ -89,6 +89,13 @@
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Version publique : état de la licence, achat possible pendant l'essai
+        var L = IPTV.license;
+        if (L.required()) {
+          panel.appendChild(head(t('lic.section')));
+          panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
+          if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
+        }
         // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
         var beta = IPTV.app.betaWanted();
         panel.appendChild(head(t('beta.title')));

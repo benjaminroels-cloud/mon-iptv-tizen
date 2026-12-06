@@ -1,6 +1,6 @@
-/* IPTV 1.2.14-test.12061130 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.19-test.12061705 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.14-test.12061130";
+IPTV.VERSION = "1.2.19-test.12061705";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */
@@ -196,7 +196,8 @@ IPTV.BETA = true;
     exportAll: function () {
       var data = {};
       store.keys().forEach(function (k) {
-        if (k.indexOf('cache.') === 0 || k.indexOf('backup.') === 0) return;
+        // lic.* : licence propre à cet appareil, jamais copiée sur une autre TV
+        if (k.indexOf('cache.') === 0 || k.indexOf('backup.') === 0 || k.indexOf('lic.') === 0) return;
         data[k] = store.get(k);
       });
       return JSON.stringify({ app: 'iptv-tizen', schema: store.get('schema', SCHEMA_VERSION), at: Date.now(), data: data });
@@ -208,7 +209,7 @@ IPTV.BETA = true;
       if (!obj || obj.app !== 'iptv-tizen' || !obj.data) return false;
       store.set('backup.beforeImport', store.exportAll());
       Object.keys(obj.data).forEach(function (k) {
-        if (k === 'schema') return;
+        if (k === 'schema' || k.indexOf('lic.') === 0) return;
         store.set(k, obj.data[k]);
       });
       // La sauvegarde peut venir d'un schéma plus ancien : on rejoue les migrations
@@ -422,14 +423,34 @@ IPTV.BETA = true;
     'recoLang.note': 'Titres marqués dans une autre langue (EN, US, VOSTFR…, dans le nom ou la catégorie) écartés des suggestions de l’accueil. Ils restent dans Films et Séries.',
     'recoLang.fr': 'Français uniquement : activé',
     'recoLang.all': 'Français uniquement : désactivé (toutes langues)',
+    'lic.section': 'Licence',
+    'lic.price': '9,99 €',
+    'lic.titleEnd': 'Votre essai gratuit est terminé',
+    'lic.titleTrial': 'Essai gratuit : {n} jour(s) restant(s)',
+    'lic.intro': 'Débloquez Mon IPTV à vie sur cette TV pour {price}, en une seule fois.',
+    'lic.how': 'Scannez le QR code avec votre téléphone et payez : la TV se débloque toute seule.',
+    'lic.code': 'Code de cette TV : {code}',
+    'lic.check': 'J\'ai payé : vérifier',
+    'lic.restore': 'Déjà acheté ? Récupérer avec mon e-mail',
+    'lic.email': 'E-mail utilisé lors du paiement',
+    'lic.later': 'Continuer l\'essai ({n} j)',
+    'lic.checking': 'Vérification…',
+    'lic.notYet': 'Paiement pas encore reçu. Il arrive en général en quelques secondes.',
+    'lic.offline': 'Serveur de licence injoignable : vérifiez la connexion Internet.',
+    'lic.unknownEmail': 'Aucun achat trouvé avec cet e-mail.',
+    'lic.thanks': 'Merci ! Mon IPTV est débloquée à vie sur cette TV.',
+    'lic.trialToast': 'Essai gratuit : {n} jour(s) restant(s). Licence à vie : Paramètres.',
+    'lic.trialLeft': 'Essai gratuit : {n} jour(s) restant(s).',
+    'lic.active': 'Licence à vie activée sur cette TV. Merci !',
+    'lic.buy': 'Acheter la licence à vie',
     'sync.title': 'Synchronisation des TV',
-    'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : son appli doit avoir été ouverte. Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
+    'sync.note': 'Reprise, « vu », favoris et profils partagés entre les TV du même Wi-Fi. Le Chromecast sert de relais : il suffit qu\'il soit allumé (Mon IPTV y a été installée et ouverte une fois). Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils.',
     'sync.hubIs': 'Cette TV est le relais. Adresse à saisir sur l\'autre TV : {ip}',
     'player.copyFallback': 'Cette version ne se lit pas : lecture d’une autre version',
     'sync.find':'Rechercher le Chromecast sur le Wi-Fi',
     'sync.finding': 'Recherche du Chromecast… (jusqu’à 30 s)',
     'sync.found': 'Chromecast trouvé : {ip}',
-    'sync.notFound': 'Chromecast introuvable : est-il allumé, avec Mon IPTV ouverte, sur le même Wi-Fi ?',
+    'sync.notFound': 'Chromecast introuvable : est-il allumé, sur le même Wi-Fi ?',
     'sync.setHub':'Saisir l\'adresse du Chromecast',
     'sync.hubIp': 'Relais : {ip} (modifier)',
     'sync.hubTitle': 'Adresse du Chromecast (affichée dans ses Paramètres → Synchronisation)',
@@ -438,7 +459,7 @@ IPTV.BETA = true;
     'sync.now': 'Synchroniser maintenant',
     'sync.running': 'Synchronisation…',
     'sync.done': 'Synchronisé',
-    'sync.failed': 'Synchronisation impossible ({err}) : l\'appli du Chromecast est-elle ouverte ?',
+    'sync.failed': 'Synchronisation impossible ({err}) : le Chromecast est-il allumé ?',
     'sync.last': 'Dernière synchronisation : {time}',
 
     'kids.exitPin': 'Code PIN parent requis pour quitter le profil Enfant',
@@ -3020,7 +3041,8 @@ IPTV.BETA = true;
 
   // { rev, doc } du relais
   function hubGet() {
-    if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    // Document illisible (fichier abîmé par une coupure) : erreur de synchro, jamais un plantage au démarrage
+    if (isHub()) return new Promise(function (resolve) { resolve(JSON.parse(AndroidApp.syncGet())); });
     if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
     return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
@@ -3104,6 +3126,83 @@ IPTV.BETA = true;
   };
 
   IPTV.sync = sync;
+})(window.IPTV);
+
+
+/* ---- core/license.js ---- */
+(function (IPTV) {
+  'use strict';
+  /*
+   * Licence de la version publique (APK construit avec android\build.ps1 -Public → window.SHELL_EDITION = 'public').
+   * Les autres installations (TV Samsung, Chromecast de la maison) ne sont jamais concernées.
+   * Essai de TRIAL_DAYS jours, puis achat par QR code (Worker server/license + Stripe) : la TV interroge /status.
+   * Clés lic.* : propres à l'appareil, exclues des sauvegardes et transferts (store.exportAll/importAll).
+   */
+  var store = IPTV.store, util = IPTV.util;
+  var BASE = window.LICENSE_BASE || 'https://moniptv-licence.__SUBDOMAIN__.workers.dev'; // LICENSE_BASE : banc de dev
+  var TRIAL_DAYS = 7, DAY = 86400000;
+  var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans 0/O/1/I : lisible sur la TV
+
+  var license = { TRIAL_DAYS: TRIAL_DAYS };
+
+  license.required = function () {
+    if (window.SHELL_EDITION === 'public') return true;
+    return typeof location !== 'undefined' && /[?&]public\b/.test(location.search || ''); // ?public : banc de dev
+  };
+
+  // Code de cet appareil (créé au premier lancement)
+  license.code = function () {
+    var c = store.get('lic.code', '');
+    if (!/^[A-Z2-9]{8}$/.test(c)) {
+      c = '';
+      for (var i = 0; i < 8; i++) c += ALPHA.charAt(Math.floor(Math.random() * ALPHA.length));
+      store.set('lic.code', c);
+    }
+    return c;
+  };
+
+  license.paid = function () { return store.get('lic.paid', false) === true; };
+
+  // Jours d'essai restants (0 = terminé) ; démarre au premier appel
+  license.trialLeft = function (now) {
+    now = now || Date.now();
+    var s = Number(store.get('lic.start', 0));
+    if (!s || s > now) { s = now; store.set('lic.start', s); }
+    return Math.max(0, Math.ceil((s + TRIAL_DAYS * DAY - now) / DAY));
+  };
+
+  license.blocked = function () { return license.required() && !license.paid() && license.trialLeft() <= 0; };
+
+  license.buyUrl = function () { return BASE + '/buy?d=' + license.code(); };
+  license.qrUrl = function () { return BASE + '/qr?d=' + license.code(); };
+
+  // Demande au serveur si l'achat est fait ; true si débloqué
+  license.check = function () {
+    return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
+      if (r && r.paid) store.set('lic.paid', true);
+      return license.paid();
+    });
+  };
+
+  // Réinstallation : récupère l'achat avec l'e-mail donné au paiement
+  license.restore = function (email) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest(); // POST : l'e-mail ne passe pas dans l'adresse
+      x.open('POST', BASE + '/restore?d=' + license.code(), true);
+      x.timeout = 15000;
+      x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+      x.onload = function () {
+        var r = null;
+        try { r = JSON.parse(x.responseText); } catch (e) { /* réponse invalide */ }
+        if (r && r.paid) store.set('lic.paid', true);
+        resolve(license.paid());
+      };
+      x.onerror = x.ontimeout = function () { reject(new Error('réseau')); };
+      x.send(JSON.stringify({ email: String(email || '').trim() }));
+    });
+  };
+
+  IPTV.license = license;
 })(window.IPTV);
 
 
@@ -3725,7 +3824,14 @@ IPTV.BETA = true;
       function add(d) {
         if (done || digits.length >= len) return;
         digits += d; paint();
-        if (digits.length === len) { done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160); }
+        if (digits.length < len) return;
+        // o.check : mauvais code → on vide et on reste ouvert pour réessayer
+        if (o.check && !o.check(digits)) {
+          done = true;
+          setTimeout(function () { digits = ''; done = false; paint(); titleEl.textContent = t('pin.wrong'); titleEl.classList.add('pin-error'); }, 160);
+          return;
+        }
+        done = true; setTimeout(function () { modal.close(); resolve(digits); }, 160);
       }
       function del() { if (done) return; digits = digits.slice(0, -1); paint(); }
 
@@ -3737,7 +3843,8 @@ IPTV.BETA = true;
       pad.appendChild(button('0', { class: 'btn pin-key' }, function () { add('0'); }));
       pad.appendChild(button(t('btn.cancel'), { class: 'btn pin-key pin-small' }, function () { close(null); }));
 
-      var box = el('div.popup.pin-popup', {}, [el('h2.popup-title', { text: title || t('pin.enter') }), boxRow, pad]);
+      var titleEl = el('h2.popup-title', { text: title || t('pin.enter') });
+      var box = el('div.popup.pin-popup', {}, [titleEl, boxRow, pad]);
       modal = openModal(box, {
         onKey: function (code, e) {
           if (code >= 48 && code <= 57) { add(String.fromCharCode(code)); return true; }
@@ -3752,11 +3859,10 @@ IPTV.BETA = true;
   ui.requireParent = function () {
     var pp = IPTV.profiles && IPTV.profiles.parentPin;
     if (!pp || !pp.isSet()) return Promise.resolve(true);
-    return ui.pinPrompt(t('pin.parent')).then(function (pin) {
+    return ui.pinPrompt(t('pin.parent'), { check: pp.check }).then(function (pin) {
       if (pin === null) return false;
-      if (pp.check(pin)) { ui.parentAt = Date.now(); return true; }
-      ui.toast(t('pin.wrong'));
-      return false;
+      ui.parentAt = Date.now();
+      return true;
     });
   };
 
@@ -4501,10 +4607,8 @@ IPTV.BETA = true;
 
       function enter(p) {
         if (p.pin) {
-          ui.pinPrompt(t('pin.enter')).then(function (pin) {
-            if (pin === null) return;
-            if (IPTV.profiles.checkPin(p.id, pin)) IPTV.app.enterProfile(p.id);
-            else ui.toast(t('pin.wrong'));
+          ui.pinPrompt(t('pin.enter'), { check: function (pin) { return IPTV.profiles.checkPin(p.id, pin); } }).then(function (pin) {
+            if (pin !== null) IPTV.app.enterProfile(p.id);
           });
         } else IPTV.app.enterProfile(p.id);
       }
@@ -6381,6 +6485,13 @@ IPTV.BETA = true;
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Version publique : état de la licence, achat possible pendant l'essai
+        var L = IPTV.license;
+        if (L.required()) {
+          panel.appendChild(head(t('lic.section')));
+          panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
+          if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
+        }
         // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
         var beta = IPTV.app.betaWanted();
         panel.appendChild(head(t('beta.title')));
@@ -6647,12 +6758,7 @@ IPTV.BETA = true;
       function changePin() {
         var pp = IPTV.profiles.parentPin;
         var step = pp.isSet()
-          ? ui.pinPrompt(t('pin.old')).then(function (p) {
-            if (p === null) return false;
-            if (pp.check(p)) return true;
-            ui.toast(t('pin.wrong'));
-            return false;
-          })
+          ? ui.pinPrompt(t('pin.old'), { check: pp.check }).then(function (p) { return p !== null; })
           : Promise.resolve(true);
         step.then(function (ok) {
           if (!ok) return;
@@ -6913,6 +7019,89 @@ IPTV.BETA = true;
         return false;
       }
       if (!ui.back()) ui.show('home', {}, { replace: true });
+      return true;
+    }
+  };
+})(window.IPTV);
+
+
+/* ---- ui/screens/license.js ---- */
+(function (IPTV) {
+  'use strict';
+  var el = IPTV.util.el;
+  var ui = IPTV.ui;
+  function t(k, v) { return IPTV.i18n.t(k, v); }
+
+  // =====================================================================
+  // Licence (version publique) : QR code d'achat, vérification automatique, récupération par e-mail
+  // params.onDone : appelé une fois débloquée ; params.canSkip : essai encore en cours (bouton « Continuer l'essai »)
+  // =====================================================================
+  var timer = null, cur = {};
+  function stop() { clearInterval(timer); timer = null; }
+
+  ui.screens.license = {
+    render: function (params) {
+      params = params || {};
+      cur = params;
+      var L = IPTV.license;
+      var code = L.code();
+      var status = el('p.lic-status', { text: '' });
+      var done = false;
+
+      function unlocked() {
+        if (done) return;
+        done = true;
+        stop();
+        ui.toast(t('lic.thanks'), 5000);
+        if (params.onDone) params.onDone(); else ui.back();
+      }
+      function check(manual) {
+        if (manual) status.textContent = t('lic.checking');
+        return L.check().then(function (ok) {
+          if (ok) unlocked();
+          else if (manual) status.textContent = t('lic.notYet');
+        }, function () { if (manual) status.textContent = t('lic.offline'); });
+      }
+
+      var qr = el('img.lic-qr', { src: L.qrUrl(), alt: '' });
+      qr.addEventListener('error', function () { status.textContent = t('lic.offline'); });
+
+      var btns = [
+        ui.button(t('lic.check'), { class: 'btn primary', 'data-autofocus': '' }, function () { check(true); }),
+        ui.button(t('lic.restore'), { class: 'btn' }, function () {
+          ui.keyboard('', { title: t('lic.email') }).then(function (email) {
+            if (!email) return;
+            status.textContent = t('lic.checking');
+            L.restore(email).then(function (ok) {
+              if (ok) unlocked(); else status.textContent = t('lic.unknownEmail');
+            }, function () { status.textContent = t('lic.offline'); });
+          });
+        })
+      ];
+      if (params.canSkip) btns.push(ui.button(t('lic.later', { n: L.trialLeft() }), { class: 'btn' }, function () { stop(); if (params.onDone) params.onDone(); else ui.back(); }));
+
+      stop();
+      timer = setInterval(function () { check(false); }, 5000); // paiement fait sur le téléphone : déblocage tout seul
+
+      return el('div.lic-screen', {}, [
+        el('div.lic-card', {}, [
+          el('div.lic-text', {}, [
+            el('h1.lic-title', { text: params.canSkip ? t('lic.titleTrial', { n: L.trialLeft() }) : t('lic.titleEnd') }),
+            el('p', { text: t('lic.intro', { price: t('lic.price') }) }),
+            el('p.dim', { text: t('lic.how') }),
+            el('p.lic-code', { text: t('lic.code', { code: code.slice(0, 4) + '-' + code.slice(4) }) }),
+            el('div.lic-btns', {}, btns),
+            status
+          ]),
+          qr
+        ])
+      ]);
+    },
+    onHide: stop,
+    // Essai terminé : Retour ne contourne pas l'écran (on quitte l'appli)
+    onBack: function () {
+      if (cur.canSkip) { stop(); return false; }
+      IPTV.app.quit && IPTV.app.quit();
       return true;
     }
   };
@@ -7685,14 +7874,26 @@ IPTV.BETA = true;
       IPTV.util.fetchText(app.remoteBase() + 'version.json?t=' + Date.now(), 15000).then(null, function () { ui.toast(t('offline'), 4000); });
     }
     autoRefresh();
+    // Version publique : essai gratuit puis licence (jamais sur les TV de la maison, cf. core/license.js)
+    var L = IPTV.license;
+    if (L.required() && !L.paid()) {
+      var left = L.trialLeft();
+      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); return; }
+      L.check().then(null, function () { /* hors ligne : on réessaiera */ });
+      ui.toast(t('lic.trialToast', { n: left }), 5000);
+    }
+    continueBoot();
+  };
+
+  function continueBoot() {
     if (needsSetup()) { ui.reset('setup'); return; }
-    IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
+    try { IPTV.sync.start(); } catch (e) { console.warn('[sync]', e); } // synchronisation avec l'autre TV (si activée) ; ne bloque jamais l'accueil
     // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
     var ready = false;
     dataReady = startData().then(function () { ready = true; });
     dataReady.isDone = function () { return ready; };
     app.showProfiles();
-  };
+  }
 
   // Fin de la première configuration
   app.afterSetup = function () {

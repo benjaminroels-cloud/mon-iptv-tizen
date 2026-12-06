@@ -14,6 +14,8 @@
   function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080);document.getElementById('scale').style.transform='scale('+s+')';}
   addEventListener('resize',fit);fit();
   window.IPTV = {};
+  // ?public : version publique (licence) avec le faux serveur local (node server/license/dev-mock.mjs)
+  if (/[?&]public\b/.test(location.search)) window.LICENSE_BASE = 'http://localhost:8788';
   window.SHELL = {
     version: 'dev', shellVersion: 1, remoteBase: location.origin + '/docs/',
     checkUpdate: function(){ return Promise.resolve({version:'dev', updated:false}); }

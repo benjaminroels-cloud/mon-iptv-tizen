@@ -98,6 +98,18 @@
       IPTV.util.fetchText(app.remoteBase() + 'version.json?t=' + Date.now(), 15000).then(null, function () { ui.toast(t('offline'), 4000); });
     }
     autoRefresh();
+    // Version publique : essai gratuit puis licence (jamais sur les TV de la maison, cf. core/license.js)
+    var L = IPTV.license;
+    if (L.required() && !L.paid()) {
+      var left = L.trialLeft();
+      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); return; }
+      L.check().then(null, function () { /* hors ligne : on réessaiera */ });
+      ui.toast(t('lic.trialToast', { n: left }), 5000);
+    }
+    continueBoot();
+  };
+
+  function continueBoot() {
     if (needsSetup()) { ui.reset('setup'); return; }
     try { IPTV.sync.start(); } catch (e) { console.warn('[sync]', e); } // synchronisation avec l'autre TV (si activée) ; ne bloque jamais l'accueil
     // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
@@ -105,7 +117,7 @@
     dataReady = startData().then(function () { ready = true; });
     dataReady.isDone = function () { return ready; };
     app.showProfiles();
-  };
+  }
 
   // Fin de la première configuration
   app.afterSetup = function () {

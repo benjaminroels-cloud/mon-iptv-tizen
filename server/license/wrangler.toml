@@ -1,0 +1,12 @@
+# Worker de licence « Mon IPTV » (offre gratuite Cloudflare). Secret à définir dans le tableau de bord ou :
+#   npx wrangler secret put STRIPE_SECRET_KEY   (clé « sk_test_… » pour les essais, « sk_live_… » ensuite)
+name = "moniptv-licence"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+PRICE_CENTS = "999"   # prix de la licence à vie, en centimes d'euro
+
+[[kv_namespaces]]
+binding = "LIC"
+id = "__KV_ID__"

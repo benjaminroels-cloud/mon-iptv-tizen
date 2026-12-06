@@ -19,6 +19,7 @@
     "core/newcontent.js",
     "core/reco.js",
     "core/sync.js",
+    "core/license.js",
     "ui/nav.js",
     "ui/components.js",
     "ui/screens/profiles.js",
@@ -30,6 +31,7 @@
     "ui/screens/search.js",
     "ui/screens/likes.js",
     "ui/screens/settings.js",
+    "ui/screens/license.js",
     "player/player.js",
     "app.js"
   ],

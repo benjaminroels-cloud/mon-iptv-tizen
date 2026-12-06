@@ -1120,3 +1120,22 @@ test('« Reprendre » : épisode suivant d\'une série en cours, film non fini',
   W.mark(eps[1].id, true, meta(eps[1])); W.mark(eps[2].id, true, meta(eps[2]));
   assert.equal(W.upNext().length, 0, 'série entièrement vue : rien');
 });
+
+test('licence : essai de 7 jours, code appareil, clés lic.* hors sauvegarde', () => {
+  const IPTV = H.fresh();
+  const L = IPTV.license;
+  assert.equal(L.required(), false); // TV de la maison : jamais bloquée
+  const now = Date.now();
+  assert.equal(L.trialLeft(now), 7);
+  assert.equal(L.trialLeft(now + 6.5 * 86400000), 1);
+  assert.equal(L.trialLeft(now + 7 * 86400000), 0);
+  assert.match(L.code(), /^[A-Z2-9]{8}$/);
+  assert.equal(L.code(), L.code());
+  IPTV.store.set('lic.paid', true);
+  const dump = JSON.parse(IPTV.store.exportAll()).data;
+  assert.equal(Object.keys(dump).some((k) => k.indexOf('lic.') === 0), false);
+  // Import d'une sauvegarde contenant une licence : ignorée
+  IPTV.store.del('lic.paid');
+  IPTV.store.importAll(JSON.stringify({ app: 'iptv-tizen', schema: 2, data: { 'lic.paid': true } }));
+  assert.equal(L.paid(), false);
+});

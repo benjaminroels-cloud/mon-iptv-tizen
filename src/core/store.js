@@ -78,7 +78,8 @@
     exportAll: function () {
       var data = {};
       store.keys().forEach(function (k) {
-        if (k.indexOf('cache.') === 0 || k.indexOf('backup.') === 0) return;
+        // lic.* : licence propre à cet appareil, jamais copiée sur une autre TV
+        if (k.indexOf('cache.') === 0 || k.indexOf('backup.') === 0 || k.indexOf('lic.') === 0) return;
         data[k] = store.get(k);
       });
       return JSON.stringify({ app: 'iptv-tizen', schema: store.get('schema', SCHEMA_VERSION), at: Date.now(), data: data });
@@ -90,7 +91,7 @@
       if (!obj || obj.app !== 'iptv-tizen' || !obj.data) return false;
       store.set('backup.beforeImport', store.exportAll());
       Object.keys(obj.data).forEach(function (k) {
-        if (k === 'schema') return;
+        if (k === 'schema' || k.indexOf('lic.') === 0) return;
         store.set(k, obj.data[k]);
       });
       // La sauvegarde peut venir d'un schéma plus ancien : on rejoue les migrations

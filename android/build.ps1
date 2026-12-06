@@ -36,7 +36,9 @@ if ((Test-Path $local) -and -not $Public) {
     $entries += "{id:'l-" + ($_.BaseName -replace '[^A-Za-z0-9_-]', '-') + "',src:'avatars-local/$safe'}"
   }
 }
-[IO.File]::WriteAllText("$assets\avatars-local.js", "window.LOCAL_AVATARS=[" + ($entries -join ',') + "];", $utf8)
+# Version publique : essai gratuit puis licence (src/core/license.js) ; les TV de la maison n'ont pas ce drapeau
+$edition = if ($Public) { "window.SHELL_EDITION='public';" } else { "" }
+[IO.File]::WriteAllText("$assets\avatars-local.js", "window.LOCAL_AVATARS=[" + ($entries -join ',') + "];" + $edition, $utf8)
 Write-Host ("Avatars personnels : " + $entries.Count)
 
 # 2. Icône, bannière de l'écran d'accueil Google TV (16:9) et logo de l'écran de chargement : shell\icon.png, banner.png, logo.png
