@@ -1,6 +1,6 @@
-/* IPTV 1.2.15 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.16 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.15";
+IPTV.VERSION = "1.2.16";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3019,7 +3019,8 @@ IPTV.VERSION = "1.2.15";
 
   // { rev, doc } du relais
   function hubGet() {
-    if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    // Document illisible (fichier abîmé par une coupure) : erreur de synchro, jamais un plantage au démarrage
+    if (isHub()) return new Promise(function (resolve) { resolve(JSON.parse(AndroidApp.syncGet())); });
     if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
     return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
@@ -7685,7 +7686,7 @@ IPTV.VERSION = "1.2.15";
     }
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
-    IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
+    try { IPTV.sync.start(); } catch (e) { console.warn('[sync]', e); } // synchronisation avec l'autre TV (si activée) ; ne bloque jamais l'accueil
     // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
     var ready = false;
     dataReady = startData().then(function () { ready = true; });

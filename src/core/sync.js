@@ -181,7 +181,8 @@
 
   // { rev, doc } du relais
   function hubGet() {
-    if (isHub()) return Promise.resolve(JSON.parse(AndroidApp.syncGet()));
+    // Document illisible (fichier abîmé par une coupure) : erreur de synchro, jamais un plantage au démarrage
+    if (isHub()) return new Promise(function (resolve) { resolve(JSON.parse(AndroidApp.syncGet())); });
     if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
     return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
       if (r.status !== 200) throw new Error('HTTP ' + r.status);

@@ -99,7 +99,7 @@
     }
     autoRefresh();
     if (needsSetup()) { ui.reset('setup'); return; }
-    IPTV.sync.start(); // synchronisation avec l'autre TV (si activée dans Paramètres)
+    try { IPTV.sync.start(); } catch (e) { console.warn('[sync]', e); } // synchronisation avec l'autre TV (si activée) ; ne bloque jamais l'accueil
     // Profils affichés tout de suite ; le catalogue se charge pendant le choix du profil
     var ready = false;
     dataReady = startData().then(function () { ready = true; });

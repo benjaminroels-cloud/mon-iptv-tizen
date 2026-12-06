@@ -157,7 +157,9 @@ public class RelayService extends Service {
                 byte[] b = new byte[(int) f.length()];
                 FileInputStream is = new FileInputStream(f);
                 try { int off = 0, r; while (off < b.length && (r = is.read(b, off, b.length - off)) > 0) off += r; } finally { is.close(); }
-                return new String(b, StandardCharsets.UTF_8);
+                String s = new String(b, StandardCharsets.UTF_8);
+                new JSONObject(s); // fichier abîmé (coupure de courant) : on repart d'un document vide, les TV le reconstruisent
+                return s;
             } catch (Exception e) { return "{\"rev\":0,\"doc\":null}"; }
         }
     }
@@ -171,7 +173,10 @@ public class RelayService extends Service {
                 int nr = cur + 1;
                 File tmp = new File(c.getFilesDir(), "sync.tmp");
                 FileOutputStream os = new FileOutputStream(tmp);
-                try { os.write(("{\"rev\":" + nr + ",\"doc\":" + doc + "}").getBytes(StandardCharsets.UTF_8)); } finally { os.close(); }
+                try {
+                    os.write(("{\"rev\":" + nr + ",\"doc\":" + doc + "}").getBytes(StandardCharsets.UTF_8));
+                    os.getFD().sync(); // écrit sur le disque avant le renommage : un arrêt brutal ne laisse pas un fichier de zéros
+                } finally { os.close(); }
                 if (!tmp.renameTo(syncFile(c))) { syncFile(c).delete(); if (!tmp.renameTo(syncFile(c))) return -1; }
                 return nr;
             } catch (Exception e) { return -1; }
