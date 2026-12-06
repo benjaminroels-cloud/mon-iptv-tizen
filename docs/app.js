@@ -1,6 +1,6 @@
-/* IPTV 1.2.25 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.26 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.25";
+IPTV.VERSION = "1.2.26";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -7487,6 +7487,8 @@ IPTV.VERSION = "1.2.25";
     if (left <= 0) {
       setSleep(0);
       if (S) close();
+      // Chromecast autorisé (administrateur ou accessibilité) : vraie mise en veille de l'appareil ; sinon on ferme l'appli
+      try { if (window.AndroidApp && AndroidApp.sleep) AndroidApp.sleep(); } catch (e) { /* ancienne coquille */ }
       if (IPTV.app.quit) IPTV.app.quit();
       return;
     }

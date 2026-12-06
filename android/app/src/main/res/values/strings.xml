@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_admin">Mon IPTV : mise en veille du minuteur</string>
+    <string name="sleep_accessibility">Permet au minuteur de Mon IPTV de mettre le Chromecast en veille. Ne lit pas le contenu de l\'écran.</string>
+</resources>

@@ -282,6 +282,8 @@
     if (left <= 0) {
       setSleep(0);
       if (S) close();
+      // Chromecast autorisé (administrateur ou accessibilité) : vraie mise en veille de l'appareil ; sinon on ferme l'appli
+      try { if (window.AndroidApp && AndroidApp.sleep) AndroidApp.sleep(); } catch (e) { /* ancienne coquille */ }
       if (IPTV.app.quit) IPTV.app.quit();
       return;
     }

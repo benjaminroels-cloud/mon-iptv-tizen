@@ -325,6 +325,22 @@ public class MainActivity extends Activity {
     }
 
     class AppBridge {
+        // Minuteur : met le Chromecast en veille (administrateur « verrouiller », sinon accessibilité) ; false si aucune autorisation
+        @JavascriptInterface public boolean sleep() {
+            try {
+                android.app.admin.DevicePolicyManager dpm = (android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+                if (dpm != null && dpm.isAdminActive(new android.content.ComponentName(MainActivity.this, SleepAdmin.class))) { dpm.lockNow(); return true; }
+            } catch (Exception e) { /* pas d'administrateur sur cet appareil */ }
+            return SleepAccessibility.lock();
+        }
+        // Autorisations de mise en veille : "admin", "access" ou ""
+        @JavascriptInterface public String sleepMode() {
+            try {
+                android.app.admin.DevicePolicyManager dpm = (android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+                if (dpm != null && dpm.isAdminActive(new android.content.ComponentName(MainActivity.this, SleepAdmin.class))) return "admin";
+            } catch (Exception e) { /* rien */ }
+            return SleepAccessibility.instance != null ? "access" : "";
+        }
         @JavascriptInterface public void exit() { onUi(new Runnable() { @Override public void run() { finish(); } }); }
         @JavascriptInterface public String ip() { return localIp(); }
         @JavascriptInterface public int transferPort() { return TRANSFER_PORT; }
