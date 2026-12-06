@@ -1,6 +1,6 @@
-/* IPTV 1.2.28 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.29 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.28";
+IPTV.VERSION = "1.2.29";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -4699,17 +4699,28 @@ IPTV.VERSION = "1.2.28";
         manageBtn.textContent = t(manage ? 'profiles.done' : 'profiles.manage');
       });
 
-      // Profil choisi : son avatar grossit, le reste s'efface, puis l'accueil arrive (CSS .leaving / .chosen)
+      /* Profil choisi : l'avatar saute avec un anneau, le reste s'efface, une onde de couleur jaillit de l'avatar
+       * et remplit l'écran ; l'accueil s'affiche dessous puis l'onde s'estompe (CSS .chosen / .leaving / .burst). */
       var leaving = false;
       function go(p, tile) {
         if (leaving) return;
         leaving = true;
         tile.classList.add('chosen');
         root.classList.add('leaving');
+        // Centre de l'avatar dans le repère 1920×1080 de l'appli (le banc de dev met l'appli à l'échelle)
+        var host = ui.root, hr = host.getBoundingClientRect(), k = hr.width / 1920 || 1;
+        var ar = tile.querySelector('.prof-avatar').getBoundingClientRect();
+        var burst = el('div.burst');
+        burst.style.left = Math.round((ar.left + ar.width / 2 - hr.left) / k) + 'px';
+        burst.style.top = Math.round((ar.top + ar.height / 2 - hr.top) / k) + 'px';
+        host.appendChild(burst);
+        setTimeout(function () { burst.classList.add('go'); }, 260);
         setTimeout(function () {
           IPTV.app.enterProfile(p.id);
           root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
-        }, 420);
+          burst.classList.add('out');
+          setTimeout(function () { if (burst.parentNode) burst.parentNode.removeChild(burst); }, 600);
+        }, 820);
       }
       function enter(p, tile) {
         if (p.pin) {
@@ -8126,32 +8137,33 @@ IPTV.VERSION = "1.2.28";
     introEnd(true);
   }
 
-  /* ---------- Ouverture : le logo de chargement de la coquille ne disparaît pas ----------
-   * Un calque reprend le logo au même endroit que l'écran de chargement (pas d'écran vide), puis le logo glisse
-   * et rétrécit jusqu'à sa place sur l'écran des profils pendant que celui-ci apparaît en cascade (CSS .intro).
-   * Seulement transform / opacity : fluide sur les TV.
+  /* ---------- Ouverture « cinéma » ----------
+   * Un calque reprend le logo de l'écran de chargement au même endroit (jamais d'écran vide). Quand les profils sont prêts :
+   * reflet sur le logo + halo, puis le logo fonce vers l'écran et le traverse ; derrière, l'écran des profils arrive
+   * en recul de caméra et les profils surgissent en cascade (CSS .intro.play / .prof-screen.intro-in).
    */
   var intro = null;
   function introStart() {
     if (intro || !ui.root) return;
     var el = IPTV.util.el;
-    var img = el('img.intro-logo', { src: 'logo.png', alt: '' }); // logo de la coquille, déjà en mémoire
+    var img = el('img', { src: 'logo.png', alt: '' }); // logo de la coquille, déjà en mémoire
     img.addEventListener('error', function () { img.src = app.remoteBase() + 'logo.png'; });
-    intro = IPTV.util.el('div.intro', {}, img);
+    intro = el('div.intro', {}, [el('div.intro-bg'), el('div.intro-glow'), el('div.intro-logo', {}, [img, el('div.intro-shine')])]);
     ui.root.appendChild(intro);
   }
-  // toProfiles : vol du logo vers l'écran des profils ; sinon simple fondu
+  // toProfiles : séquence complète vers l'écran des profils ; sinon simple fondu
   function introEnd(toProfiles) {
     var box = intro;
     if (!box) return;
     intro = null;
     var scr = toProfiles && ui.current() && ui.current().el;
-    if (scr && scr.classList.contains('prof-screen')) scr.classList.add('intro-in');
-    requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add(scr ? 'fly' : 'out'); }); });
+    if (scr && !scr.classList.contains('prof-screen')) scr = null;
+    if (scr) scr.classList.add('intro-in');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add(scr ? 'play' : 'out'); }); });
     setTimeout(function () {
       if (box.parentNode) box.parentNode.removeChild(box);
       if (scr) scr.classList.remove('intro-in');
-    }, 1400);
+    }, scr ? 2300 : 500);
   }
 
   // Fin de la première configuration

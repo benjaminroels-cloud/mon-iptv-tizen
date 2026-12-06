@@ -32,17 +32,28 @@
         manageBtn.textContent = t(manage ? 'profiles.done' : 'profiles.manage');
       });
 
-      // Profil choisi : son avatar grossit, le reste s'efface, puis l'accueil arrive (CSS .leaving / .chosen)
+      /* Profil choisi : l'avatar saute avec un anneau, le reste s'efface, une onde de couleur jaillit de l'avatar
+       * et remplit l'écran ; l'accueil s'affiche dessous puis l'onde s'estompe (CSS .chosen / .leaving / .burst). */
       var leaving = false;
       function go(p, tile) {
         if (leaving) return;
         leaving = true;
         tile.classList.add('chosen');
         root.classList.add('leaving');
+        // Centre de l'avatar dans le repère 1920×1080 de l'appli (le banc de dev met l'appli à l'échelle)
+        var host = ui.root, hr = host.getBoundingClientRect(), k = hr.width / 1920 || 1;
+        var ar = tile.querySelector('.prof-avatar').getBoundingClientRect();
+        var burst = el('div.burst');
+        burst.style.left = Math.round((ar.left + ar.width / 2 - hr.left) / k) + 'px';
+        burst.style.top = Math.round((ar.top + ar.height / 2 - hr.top) / k) + 'px';
+        host.appendChild(burst);
+        setTimeout(function () { burst.classList.add('go'); }, 260);
         setTimeout(function () {
           IPTV.app.enterProfile(p.id);
           root.classList.remove('leaving'); tile.classList.remove('chosen'); leaving = false;
-        }, 420);
+          burst.classList.add('out');
+          setTimeout(function () { if (burst.parentNode) burst.parentNode.removeChild(burst); }, 600);
+        }, 820);
       }
       function enter(p, tile) {
         if (p.pin) {
