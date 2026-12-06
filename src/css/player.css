@@ -125,3 +125,7 @@ body.playing .toasts { visibility: visible; }
 .vol-bar { position: relative; flex: 1 1 auto; width: 14px; margin: 18px 0; border-radius: 7px; background: rgba(255, 255, 255, .2); overflow: hidden; }
 .vol-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--grad); border-radius: 7px; }
 .vol-num { font-size: 32px; font-weight: 800; }
+
+/* Barre de progression sélectionnée (façon Prime Video) : barre épaisse, curseur rond */
+.osd-barbox.on .osd-bar { height: 16px; margin: 14px 0; border-radius: 8px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+.osd-knob { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px rgba(0, 176, 255, .45), 0 4px 14px rgba(0, 0, 0, .5); }
