@@ -24,6 +24,23 @@ const bad = js.match(/[^?]\?\.[a-zA-Z_$\[(]|\?\?[^?]/);
 if (bad) { console.error('Syntaxe interdite (?. ou ??) près de : ' + bad[0]); process.exit(1); }
 try { new Function(js); } catch (e) { console.error('Erreur de syntaxe JS : ' + e.message); process.exit(1); }
 if (!fs.existsSync(outDir)) fs.mkdirSync(outDir);
+// Publication : la version en ligne est d'abord sauvegardée dans docs/versions/<version>/ (retour : node rollback.js <version>)
+if (!beta) {
+  const cur = path.join(outDir, 'app.js');
+  const m = fs.existsSync(cur) && /IPTV\.VERSION = "([^"]+)"/.exec(fs.readFileSync(cur, 'utf8').slice(0, 400));
+  if (m && m[1] !== ver && !/-test\./.test(m[1])) {
+    const dir = path.join(root, 'docs/versions', m[1]);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(cur, path.join(dir, 'app.js'));
+      fs.copyFileSync(path.join(outDir, 'app.css'), path.join(dir, 'app.css'));
+      console.log('Sauvegarde de la version ' + m[1] + ' : docs/versions/' + m[1] + '/');
+    }
+    // On garde les 15 dernières sauvegardes
+    const all = fs.readdirSync(path.join(root, 'docs/versions')).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    all.slice(0, Math.max(0, all.length - 15)).forEach((v) => fs.rmSync(path.join(root, 'docs/versions', v), { recursive: true }));
+  }
+}
 fs.writeFileSync(path.join(outDir, 'app.js'), js);
 fs.writeFileSync(path.join(outDir, 'app.css'), css);
 console.log('OK ' + path.relative(root, outDir) + '/app.js ' + js.length + ' o, app.css ' + css.length + ' o, version ' + ver);
