@@ -141,7 +141,8 @@
   var S = null; // état de la session de lecture
   // Sous-titres désactivés par défaut ; activés depuis le menu : gardés jusqu'à la fermeture de l'appli
   var subsOn = false;
-  var curSpeed = 1; // vitesse de lecture, gardée d'un épisode à l'autre jusqu'à la fermeture du lecteur
+  var curSpeed = 1;
+  var sleepAt = 0, sleepTimer = null, sleepWarned = false; // minuteur de mise en veille (0 = désactivé) // vitesse de lecture, gardée d'un épisode à l'autre jusqu'à la fermeture du lecteur
   var hideTimer = null, saveTimer = null, tickTimer = null, numTimer = null, countdownTimer = null;
 
   function settings() { return IPTV.store.get('settings', {}) || {}; }
@@ -158,6 +159,7 @@
       el('div.player-osd'),
       el('div.player-panel'),
       el('div.player-next'),
+      el('div.player-sleep'),
       el('div.player-error')
     ]);
     backend.mount(root.querySelector('.player-video'));
@@ -253,8 +255,37 @@
     if (hasNext()) list.push({ id: 'next', label: t('player.nextShort') + ' ⏭', run: function () { playIndex(S.index + 1); } });
     list.push({ id: 'subs', on: subsOn, label: t('player.subs') + ' : ' + t(subsOn ? 'player.on' : 'player.off'), run: toggleSubs });
     list.push({ id: 'speed', on: curSpeed !== 1, label: t('player.speed') + ' ' + fmtSpeed(curSpeed), run: function () { openPanel('speed'); } });
+    list.push({ id: 'sleep', on: !!sleepAt, label: sleepAt ? t('player.sleepLeft', { m: sleepLeftMin() }) : t('player.sleep'), run: function () { openPanel('sleep'); } });
     list.push({ id: 'more', label: t('player.options') + '…', run: function () { openPanel('menu'); } });
     return list;
+  }
+  /* ---------- Mise en veille : arrête la lecture et ferme l'appli au bout de la durée choisie ----------
+   * Une appli ne peut pas éteindre la TV (Samsung) ni le Chromecast : une fois l'appli fermée, chacun se met en veille
+   * selon ses propres réglages. Avertissement 60 s avant : OK pour annuler.
+   */
+  function fmtDur(m) { return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) : ''); }
+  function sleepLeftMin() { return Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)); }
+  function setSleep(m) {
+    clearInterval(sleepTimer); sleepTimer = null; sleepWarned = false;
+    sleepAt = m ? Date.now() + m * 60000 : 0;
+    if (root) q('.player-sleep').classList.remove('show');
+    if (sleepAt) sleepTimer = setInterval(sleepTick, 1000);
+  }
+  function sleepTick() {
+    var left = Math.round((sleepAt - Date.now()) / 1000);
+    if (left <= 0) {
+      setSleep(0);
+      if (S) close();
+      if (IPTV.app.quit) IPTV.app.quit();
+      return;
+    }
+    if (left <= 60) {
+      sleepWarned = true;
+      var box = q('.player-sleep');
+      box.textContent = t('player.sleepWarn', { s: left });
+      box.classList.toggle('show', !!S);
+      if (!S && left === 60) IPTV.ui.toast(t('player.sleepWarn', { s: 60 }), 8000);
+    }
   }
   function fmtSpeed(r) { return String(r).replace('.', ',') + '×'; }
   function ctrlIndex(id) { var cs = controls(); for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return i; return 0; }
@@ -296,6 +327,7 @@
         isLive() ? { label: t('player.prevChannel'), keep: true, run: function () { previousChannel(); } }
           : { label: t('btn.markSeen'), keep: true, run: function () { markSeen(); } }
       ];
+      items.push({ label: (sleepAt ? t('player.sleepLeft', { m: sleepLeftMin() }) : t('player.sleep')) + '…', keep: true, run: function () { openPanel('sleep'); } });
       // Épisode : changer d'épisode, revenir à la fiche de la série
       if (S.item.seriesId) {
         if (S.list && S.list.length > 1) items.push({ label: t('player.episodes') + '…', keep: true, run: function () { openPanel('episodes'); } });
@@ -308,6 +340,11 @@
         var st = IPTV.watch.status(ep.id);
         return { label: (st === 'done' ? '✓ ' : '') + code + (ep.name && ep.name.indexOf(code) < 0 ? ' · ' + ep.name : ''),
           active: i === S.index, keep: true, run: function () { if (i !== S.index) playIndex(i); } };
+      });
+    } else if (kind === 'sleep') {
+      title = t('player.sleep');
+      items = [0, 10, 20, 30, 45, 60, 90, 120].map(function (m) {
+        return { label: m ? fmtDur(m) : t('player.sleepOff'), active: m ? (sleepAt && Math.abs(sleepLeftMin() - m) < 1) : !sleepAt, run: function () { setSleep(m); } };
       });
     } else if (kind === 'speed') {
       title = t('player.speed');
@@ -580,6 +617,7 @@
       if (code === K.BACK) { closePanel(); return true; }
       return false; // flèches/OK gérés par la navigation spatiale
     }
+    if (sleepWarned && code === K.ENTER) { setSleep(0); IPTV.ui.toast(t('player.sleepCancel')); return true; }
     if (S.countdown) {
       if (code === K.ENTER) { cancelCountdown(); playIndex(S.index + 1); return true; }
       if (code === K.BACK) { cancelCountdown(); if (backend.duration() - backend.time() < 3) close(); return true; }
