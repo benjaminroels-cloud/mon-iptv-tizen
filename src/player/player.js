@@ -370,8 +370,10 @@
   }
 
   // Chaîne regroupée : version à lire (choix mémorisé / qualité par défaut), versions déjà essayées en échec
-  function start(item, startSec, variant) {
+  function start(item, startSec, variant, isCopy) {
     if (S.item !== item || !S.tried) { S.tried = {}; S.qSel = undefined; }
+    if (!isCopy) S.copyTried = {};
+    S.copyTried[item.id] = true;
     S.item = item;
     S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
     if (S.variant) S.tried[S.variant.id] = true;
@@ -412,14 +414,44 @@
             return;
           }
         }
-        q('.player-spinner').classList.remove('show');
-        var e = q('.player-error');
-        e.textContent = t('player.error', { msg: msg });
-        e.classList.add('show');
+        // Film / épisode en panne chez le fournisseur : on essaie une autre copie (ex. « FR » → « MULTI »)
+        otherCopy(item).then(function (copy) {
+          if (!S || S.item !== item) return;
+          if (copy) {
+            IPTV.ui.toast(t('player.copyFallback'), 4000);
+            start(copy, startSec || 0, null, true);
+            return;
+          }
+          q('.player-spinner').classList.remove('show');
+          var e = q('.player-error');
+          e.textContent = t('player.error', { msg: msg });
+          e.classList.add('show');
+        });
       },
       onSubtitle: function (text) { if (root) q('.player-subs').innerHTML = String(text || '').replace(/</g, '&lt;').replace(/\n/g, '<br>'); }
     }, startSec || 0);
     showOsd(0);
+  }
+
+  // Autre copie pas encore essayée : même film, ou même épisode (saison, numéro) d'une autre copie de la série
+  function otherCopy(item) {
+    var C = IPTV.catalog, tried = S.copyTried || {};
+    if (item.kind === 'movie') return Promise.resolve(C.copies(item).filter(function (x) { return !tried[x.id]; })[0] || null);
+    if (item.kind !== 'episode') return Promise.resolve(null);
+    var series = C.copies(C.byId(item.seriesId));
+    function next(i) {
+      if (i >= series.length) return Promise.resolve(null);
+      return C.seriesInfo(series[i].id).then(function (info) {
+        var found = null;
+        (info.seasons || []).forEach(function (se) {
+          (se.episodes || []).forEach(function (e) {
+            if (!found && !tried[e.id] && +e.season === +item.season && +e.episode === +item.episode) found = e;
+          });
+        });
+        return found || next(i + 1);
+      }, function () { return next(i + 1); });
+    }
+    return next(0);
   }
 
   function playIndex(i) {

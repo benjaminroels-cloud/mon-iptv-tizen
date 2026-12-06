@@ -37,15 +37,9 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -98,120 +92,15 @@ public class MainActivity extends Activity {
     }
 
     /*
-     * Réception d'un transfert depuis une autre TV du réseau local (Paramètres → Sauvegarde) :
-     * POST http://<cette TV>:8790/transfer, corps = IPTV.store.exportAll(). Le JS ne l'accepte que si
-     * l'écran « Recevoir » est ouvert, puis demande confirmation avant d'importer.
+     * Relais local (port 8790 : transfert et synchronisation) : RelayService, service lancé aussi à l'allumage.
+     * Ici, seulement la réception d'un transfert pendant que l'écran « Recevoir » est ouvert.
      */
-    static final int TRANSFER_PORT = 8790;
-    private static final int TRANSFER_MAX = 20 * 1024 * 1024;
-    private volatile ServerSocket server;
-    private volatile boolean receiving = false;
+    static final int TRANSFER_PORT = RelayService.PORT;
+    private final RelayService.Receiver transferReceiver = new RelayService.Receiver() {
+        @Override public void onTransfer(String data, String from) { js("window.__transfer&&__transfer(" + q(data) + "," + q(from) + ")"); }
+    };
 
-    private void startReceiver() {
-        Thread t = new Thread(new Runnable() { @Override public void run() {
-            try {
-                server = new ServerSocket(TRANSFER_PORT);
-                while (!server.isClosed()) {
-                    Socket c = server.accept();
-                    try { handle(c); } catch (Exception e) { /* requête invalide */ } finally { try { c.close(); } catch (Exception e) { /* ignore */ } }
-                }
-            } catch (Exception e) { /* port occupé ou fermeture */ }
-        } }, "transfer");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    private void handle(Socket c) throws Exception {
-        c.setSoTimeout(30000);
-        InputStream in = c.getInputStream();
-        // En-têtes
-        ByteArrayOutputStream hb = new ByteArrayOutputStream();
-        int b, n = 0;
-        while ((b = in.read()) != -1) {
-            hb.write(b);
-            n = (b == '\n' || b == '\r') ? n + 1 : 0;
-            if (n == 4 || hb.size() > 16384) break;
-        }
-        String head = hb.toString("UTF-8");
-        String first = head.split("\r\n", 2)[0];
-        int len = 0;
-        for (String line : head.split("\r\n")) {
-            if (line.toLowerCase().startsWith("content-length:")) len = Integer.parseInt(line.substring(15).trim());
-        }
-        String status = "200 OK", body = "MonIPTV";
-        if (first.startsWith("GET /sync")) {
-            body = syncGet();
-        } else if (first.startsWith("POST /sync")) {
-            int rev = -1;
-            int qi = first.indexOf("rev=");
-            if (qi > 0) { try { rev = Integer.parseInt(first.substring(qi + 4).split("[ &]")[0]); } catch (Exception e) { rev = -1; } }
-            byte[] data = readBody(in, len);
-            int nr = data == null ? -1 : syncPut(rev, new String(data, StandardCharsets.UTF_8));
-            if (nr < 0) { status = "409 Conflict"; body = "rev"; } else body = "{\"rev\":" + nr + "}";
-        } else if (first.startsWith("POST /transfer") && !receiving) {
-            status = "409 Conflict"; body = "closed"; // écran « Recevoir » fermé : l'envoyeur l'affiche
-        } else if (first.startsWith("POST /transfer") && len > 0 && len <= TRANSFER_MAX) {
-            byte[] data = new byte[len];
-            int off = 0, r;
-            while (off < len && (r = in.read(data, off, len - off)) > 0) off += r;
-            String from = c.getInetAddress().getHostAddress();
-            js("window.__transfer&&__transfer(" + q(new String(data, 0, off, StandardCharsets.UTF_8)) + "," + q(from) + ")");
-            body = "OK";
-        } else if (!first.startsWith("GET ") && !first.startsWith("OPTIONS ")) {
-            status = "400 Bad Request"; body = "";
-        }
-        byte[] out = body.getBytes(StandardCharsets.UTF_8);
-        OutputStream os = c.getOutputStream();
-        os.write(("HTTP/1.1 " + status + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-                + "Access-Control-Allow-Headers: Content-Type\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + out.length
-                + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        os.write(out);
-        os.flush();
-    }
-
-    private static byte[] readBody(InputStream in, int len) throws Exception {
-        if (len <= 0 || len > TRANSFER_MAX) return null;
-        byte[] data = new byte[len];
-        int off = 0, r;
-        while (off < len && (r = in.read(data, off, len - off)) > 0) off += r;
-        return off == len ? data : null;
-    }
-
-    /*
-     * Relais de synchronisation (src/core/sync.js) : un document JSON + une révision, gardés dans un fichier.
-     * Écriture refusée (-1) si la révision envoyée n'est plus la bonne : le client relit et refusionne.
-     */
-    private final Object syncLock = new Object();
-    private java.io.File syncFile() { return new java.io.File(getFilesDir(), "sync.json"); }
-
-    String syncGet() {
-        synchronized (syncLock) {
-            try {
-                java.io.File f = syncFile();
-                if (!f.exists()) return "{\"rev\":0,\"doc\":null}";
-                byte[] b = new byte[(int) f.length()];
-                java.io.FileInputStream is = new java.io.FileInputStream(f);
-                try { int off = 0, r; while (off < b.length && (r = is.read(b, off, b.length - off)) > 0) off += r; } finally { is.close(); }
-                return new String(b, StandardCharsets.UTF_8);
-            } catch (Exception e) { return "{\"rev\":0,\"doc\":null}"; }
-        }
-    }
-
-    int syncPut(int rev, String doc) {
-        synchronized (syncLock) {
-            try {
-                int cur = new JSONObject(syncGet()).optInt("rev", 0);
-                if (rev != cur) return -1;
-                new JSONObject(doc); // refuse un document invalide
-                int nr = cur + 1;
-                java.io.File tmp = new java.io.File(getFilesDir(), "sync.tmp");
-                java.io.FileOutputStream os = new java.io.FileOutputStream(tmp);
-                try { os.write(("{\"rev\":" + nr + ",\"doc\":" + doc + "}").getBytes(StandardCharsets.UTF_8)); } finally { os.close(); }
-                if (!tmp.renameTo(syncFile())) { syncFile().delete(); if (!tmp.renameTo(syncFile())) return -1; }
-                return nr;
-            } catch (Exception e) { return -1; }
-        }
-    }
+    private void startReceiver() { RelayService.start(this); }
 
     /** Adresse IPv4 de la TV sur le réseau local (affichée à l'écran « Recevoir ») */
     static String localIp() {
@@ -429,9 +318,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exit() { onUi(new Runnable() { @Override public void run() { finish(); } }); }
         @JavascriptInterface public String ip() { return localIp(); }
         @JavascriptInterface public int transferPort() { return TRANSFER_PORT; }
-        @JavascriptInterface public void setReceiving(boolean on) { receiving = on; }
-        @JavascriptInterface public String syncGet() { return MainActivity.this.syncGet(); }
-        @JavascriptInterface public int syncPut(int rev, String doc) { return MainActivity.this.syncPut(rev, doc); }
+        @JavascriptInterface public void setReceiving(boolean on) { RelayService.receiver = on ? transferReceiver : null; }
+        @JavascriptInterface public String syncGet() { return RelayService.syncGet(MainActivity.this); }
+        @JavascriptInterface public int syncPut(int rev, String doc) { return RelayService.syncPut(MainActivity.this, rev, doc); }
     }
 
     @Override protected void onPause() {
@@ -441,7 +330,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
-        try { if (server != null) server.close(); } catch (Exception e) { /* ignore */ }
+        RelayService.receiver = null; // le relais continue en arrière-plan
         if (player != null) { player.release(); player = null; }
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();

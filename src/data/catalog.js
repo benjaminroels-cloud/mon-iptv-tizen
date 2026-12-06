@@ -136,6 +136,13 @@
     return ckIndex[ck];
   };
 
+  /** Autres copies du même film / de la même série dans la playlist affichée (ex. « FR » et « MULTI ») */
+  catalog.copies = function (it) {
+    var k = it && (it.kind === 'movie' || it.kind === 'series') ? contentKey(it) : '';
+    if (!k) return [];
+    return data[it.kind].filter(function (x) { return x !== it && x.id !== it.id && contentKey(x) === k; });
+  };
+
   // Réglage « regrouper les qualités » modifié : recalcul de la liste des chaînes
   catalog.regroup = function () { index(); bus.emit('catalog:updated', { fresh: false }); };
 
