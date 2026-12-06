@@ -1,6 +1,6 @@
-/* IPTV 1.2.29-test.12062000 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.30-test.12062011 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.29-test.12062000";
+IPTV.VERSION = "1.2.30-test.12062011";
 IPTV.BETA = true;
 
 /* ---- core/util.js ---- */

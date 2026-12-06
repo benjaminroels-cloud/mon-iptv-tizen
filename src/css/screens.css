@@ -311,8 +311,7 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .prof-screen.leaving .prof-tile:not(.chosen) { opacity: 0; transform: scale(.85); transition: opacity 300ms ease, transform 380ms ease; }
 
 .burst { position: absolute; z-index: 420; width: 240px; height: 240px; margin: -120px 0 0 -120px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, #ffffff 0%, #9C7BFF 22%, #7C4DFF 45%, #00B0FF 80%); transform: scale(0); will-change: transform, opacity; }
-body.kid .burst { background: radial-gradient(circle, #ffffff 0%, #FFE066 22%, #FF4081 55%, #FFD600 85%); }
+  background: var(--bg); box-shadow: 0 0 0 3px rgba(124, 77, 255, .5); transform: scale(0); will-change: transform, opacity; }
 @keyframes burstGo { from { transform: scale(0); } to { transform: scale(18); } }
 .burst.go { animation: burstGo 560ms cubic-bezier(.7, 0, .84, 0) forwards; }
 .burst.go.out { opacity: 0; transition: opacity 520ms ease; }
@@ -328,14 +327,19 @@ body.kid .burst { background: radial-gradient(circle, #ffffff 0%, #FFE066 22%, #
  * Le rebond et l'ombre animent des éléments HTML (transform / opacity) : ils continuent même quand la TV calcule l'accueil.
  * Antennes, yeux et sourire (dans le SVG) ajoutent de la vie quand la TV a du temps libre. */
 .waiter { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 430; pointer-events: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; animation: waitIn 380ms cubic-bezier(.16, 1, .3, 1) backwards; }
-.waiter.out { opacity: 0; transform: scale(.85); transition: opacity 450ms ease, transform 500ms cubic-bezier(.5, 0, .75, 0); }
-@keyframes waitIn { from { opacity: 0; transform: scale(.6); } }
+  display: flex; flex-direction: column; align-items: center; justify-content: center; animation: waitIn 380ms cubic-bezier(.16, 1, .3, 1) backwards;
+  /* même fond que l'écran des profils (body, base.css) */
+  background: radial-gradient(ellipse 60% 50% at 15% 0%, rgba(124, 77, 255, .22), transparent 70%), radial-gradient(ellipse 55% 50% at 100% 100%, rgba(0, 176, 255, .16), transparent 70%), var(--bg); }
+body.kid .waiter { background: linear-gradient(160deg, #1A0B3D 0%, #0B3D5C 100%); }
+.waiter.out { opacity: 0; transition: opacity 450ms ease; }
+@keyframes waitIn { from { opacity: 0; } }
+.waiter-bot, .waiter-text { animation: waitPop 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes waitPop { from { opacity: 0; transform: scale(.6); } }
 .waiter-bot { position: relative; width: 300px; height: 380px; }
 .waiter-jump { position: absolute; left: 0; top: 0; width: 300px; height: 300px; transform-origin: 50% 100%;
   animation: botJump 1000ms cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
 .waiter-jump svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 24px rgba(20, 10, 60, .45)); }
-.waiter-shadow { position: absolute; left: 75px; top: 330px; width: 150px; height: 26px; border-radius: 50%; background: rgba(20, 10, 60, .45);
+.waiter-shadow { position: absolute; left: 75px; top: 330px; width: 150px; height: 26px; border-radius: 50%; background: rgba(124, 77, 255, .4);
   animation: botShadow 1000ms cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform, opacity; }
 /* Rebond avec écrasement à l'atterrissage et petite rotation en l'air */
 @keyframes botJump {
