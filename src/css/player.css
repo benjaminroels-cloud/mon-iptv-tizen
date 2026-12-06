@@ -129,3 +129,10 @@ body.playing .toasts { visibility: visible; }
 /* Barre de progression sélectionnée (façon Prime Video) : barre épaisse, curseur rond */
 .osd-barbox.on .osd-bar { height: 16px; margin: 14px 0; border-radius: 8px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
 .osd-knob { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px rgba(0, 176, 255, .45), 0 4px 14px rgba(0, 0, 0, .5); }
+
+/* Miniature au-dessus du curseur (Chromecast) */
+.osd-bubble.thumb { display: flex; flex-direction: column; align-items: center; padding: 8px 8px 6px; border-radius: 16px; bottom: 34px; }
+.osd-tw { width: 384px; height: 216px; border-radius: 10px; overflow: hidden; background: #1E2540 linear-gradient(110deg, #1E2540 40%, #2A3358 50%, #1E2540 60%); }
+.osd-bubble.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 200ms ease; }
+.osd-bubble.thumb img.ok { opacity: 1; }
+.osd-bubble.thumb span { margin-top: 6px; }

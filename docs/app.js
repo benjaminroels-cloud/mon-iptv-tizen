@@ -1,6 +1,6 @@
-/* IPTV 1.2.35 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.36 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.35";
+IPTV.VERSION = "1.2.36";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -7513,7 +7513,10 @@ IPTV.VERSION = "1.2.35";
           el('div.osd-bar', {}, el('div.osd-fill', { style: { width: (dur ? pos / dur * 100 : 0) + '%' } })),
           // Avance / retour rapide : bulle avec l'heure visée au-dessus de la barre
           S.onBar && S.ctrl < 0 ? el('div.osd-knob', { style: { left: (dur ? pos / dur * 100 : 0) + '%' } }) : null,
-          S.seek ? el('div.osd-bubble', { style: { left: (dur ? pos / dur * 100 : 0) + '%' }, text: util.fmtTime(pos) }) : null
+          S.seek ? el('div.osd-bubble' + (S.seek.thumbs ? '.thumb' : ''), { style: { left: Math.max(S.seek.thumbs ? 14 : 3, Math.min(S.seek.thumbs ? 86 : 97, dur ? pos / dur * 100 : 0)) + '%' } }, [
+            S.seek.thumbs ? el('div.osd-tw', {}, el('img' + (S.seek.img ? '.ok' : ''), { src: S.seek.img || '', alt: '' })) : null,
+            el('span', { text: util.fmtTime(pos) })
+          ]) : null
         ]),
         el('span.osd-time', { text: dur ? '-' + util.fmtTime(dur - pos) : '' })
       ]));
@@ -7767,7 +7770,7 @@ IPTV.VERSION = "1.2.35";
     S.variant = item.variants ? (variant || IPTV.channels.pick(item)) : null;
     if (S.variant) S.tried[S.variant.id] = true;
     S.started = false;
-    if (S.seek) { clearTimeout(S.seek.commitT); clearTimeout(S.seek.resumeT); S.seek = null; }
+    if (S.seek) { clearTimeout(S.seek.commitT); clearTimeout(S.seek.resumeT); clearTimeout(S.seek.thumbT); if (S.seek.thumbs) thumbs().stop(); S.seek = null; }
     S.onBar = false;
     S.ctrl = -1; // nouvel épisode : la barre repart fermée (ses boutons changent)
     q('.player-error').classList.remove('show');
@@ -7780,7 +7783,8 @@ IPTV.VERSION = "1.2.35";
     }
     if (item.kind === 'episode') IPTV.newcontent.onEpisodeStarted(item.seriesId, item.season, item.id);
     var playing = S.variant;
-    backend.open((playing || item).url, {
+    S.url = (playing || item).url;
+    backend.open(S.url, {
       onReady: function () {
         if (!S || S.item !== item || S.variant !== playing) return;
         S.started = true;
@@ -8006,24 +8010,46 @@ IPTV.VERSION = "1.2.35";
    * l'endroit visé, son image s'affiche ; reprise 3 s plus tard, ou tout de suite avec OK.
    * Une seule connexion à la fois (comptes IPTV) : pas de miniatures séparées. */
   var SEEK_STEPS = [10, 10, 10, 30, 30, 60, 60, 120, 120, 300];
+  // Miniatures (coquille Android) : le lecteur lâche sa connexion pendant la recherche, les images sont lues une à une
+  function thumbs() { return window.webapis && webapis.avplay && webapis.avplay.thumbs; }
+  var thumbSeq = 0;
+  window.__avthumb = function (id, data) {
+    var k = S && S.seek;
+    if (!k || !k.thumbs || id !== k.thumbId || !data) return;
+    k.img = data;
+    var im = q('.osd-bubble img');
+    if (im) { im.src = data; im.classList.add('ok'); }
+  };
   function seekBarStep(dir) {
-    var now = Date.now(), k = S.seek;
+    var now = Date.now(), k = S.seek, TH = thumbs();
     if (!k) {
-      k = S.seek = { from: backend.time(), target: backend.time(), wasPaused: backend.paused(), n: 0, last: 0, dir: dir };
-      backend.pause();
+      k = S.seek = { from: backend.time(), target: backend.time(), wasPaused: backend.paused(), n: 0, last: 0, dir: dir, thumbs: !!(TH && S.url) };
+      if (k.thumbs) { TH.hold(); TH.start(S.url); } else backend.pause();
     }
-    clearTimeout(k.commitT); clearTimeout(k.resumeT);
+    clearTimeout(k.commitT); clearTimeout(k.resumeT); clearTimeout(k.thumbT);
     k.n = (now - k.last < 600 && k.dir === dir) ? k.n + 1 : 0;
     k.last = now; k.dir = dir;
     var d = backend.duration();
     k.target = Math.max(0, Math.min(d ? d - 3 : 1e9, k.target + dir * SEEK_STEPS[Math.min(k.n, SEEK_STEPS.length - 1)]));
     showOsd(0);
-    k.commitT = setTimeout(function () { seekCommit(false); }, 700);
+    if (k.thumbs) {
+      // Image demandée dès qu'on s'arrête un instant ; lecture à cet endroit avec OK (ou seule après 6 s)
+      k.thumbT = setTimeout(function () { k.thumbId = ++thumbSeq; thumbs().get(k.target, k.thumbId); }, 250);
+      k.commitT = setTimeout(function () { seekCommit(true); }, 6000);
+    } else k.commitT = setTimeout(function () { seekCommit(false); }, 700);
   }
   function seekCommit(playNow) {
     var k = S && S.seek;
     if (!k) return;
-    clearTimeout(k.commitT); clearTimeout(k.resumeT);
+    clearTimeout(k.commitT); clearTimeout(k.resumeT); clearTimeout(k.thumbT);
+    if (k.thumbs) {
+      S.seek = null;
+      thumbs().stop(); thumbs().resume(k.target);
+      if (k.wasPaused && !playNow) backend.pause();
+      setTimeout(saveProgress, 2000);
+      showOsd(4000);
+      return;
+    }
     if (Math.abs(backend.time() - k.target) > 1) backend.seek(k.target);
     function resume() {
       if (!S || S.seek !== k) return;
@@ -8037,8 +8063,9 @@ IPTV.VERSION = "1.2.35";
   function seekCancel() {
     var k = S && S.seek;
     if (!k) return;
-    clearTimeout(k.commitT); clearTimeout(k.resumeT);
+    clearTimeout(k.commitT); clearTimeout(k.resumeT); clearTimeout(k.thumbT);
     S.seek = null;
+    if (k.thumbs) { thumbs().stop(); thumbs().resume(k.from); if (k.wasPaused) backend.pause(); showOsd(4000); return; }
     if (Math.abs(backend.time() - k.from) > 1) backend.seek(k.from);
     if (!k.wasPaused) backend.play();
     showOsd(4000);
@@ -8101,6 +8128,7 @@ IPTV.VERSION = "1.2.35";
   function close() {
     if (!S) return;
     clearTimeout(S.okTimer);
+    if (S.seek && S.seek.thumbs) thumbs().stop();
     saveProgress();
     cancelCountdown();
     if (curSpeed !== 1) { backend.setSpeed(1); curSpeed = 1; } // vitesse normale au prochain lancement

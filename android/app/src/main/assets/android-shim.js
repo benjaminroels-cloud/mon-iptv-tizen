@@ -52,7 +52,12 @@
     setSelectTrack: function (type, index) { AV.selectTrack(String(type), Number(index)); },
     setDisplayMethod: function (m) { AV.display(String(m)); },
     // Vitesse décimale (0,5 à 2) : propre à la coquille Android ; absente sur une coquille ancienne
-    setRate: AV.rate ? function (r) { AV.rate(Number(r)); } : undefined
+    setRate: AV.rate ? function (r) { AV.rate(Number(r)); } : undefined,
+    // Miniatures de la barre de progression (coquille Android récente)
+    thumbs: AV.thumbStart ? {
+      start: function (url) { AV.thumbStart(String(url)); }, get: function (sec, id) { AV.thumb(Number(sec), id | 0); },
+      stop: function () { AV.thumbStop(); }, hold: function () { AV.hold(); }, resume: function (sec) { AV.resume(Math.floor(sec * 1000)); }
+    } : undefined
   };
 
   window.tizen = window.tizen || {};

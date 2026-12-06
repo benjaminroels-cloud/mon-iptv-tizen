@@ -58,6 +58,10 @@ public class MainActivity extends Activity {
     private WebView web;
     private PlayerView view;
     private ExoPlayer player;
+    private final java.util.concurrent.ExecutorService thumbExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicInteger thumbGen = new java.util.concurrent.atomic.AtomicInteger(), thumbWant = new java.util.concurrent.atomic.AtomicInteger(-1);
+    private volatile android.media.MediaMetadataRetriever retriever;
+    private void releaseThumbs() { android.media.MediaMetadataRetriever r = retriever; retriever = null; if (r != null) try { r.release(); } catch (Exception e) { /* rien */ } }
     private volatile float playerVol = 1f; // volume du lecteur quand celui de l'appareil est fixe
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -293,6 +297,48 @@ public class MainActivity extends Activity {
                 pendingPrepare = 0; player.stop(); player.clearMediaItems(); state = "NONE";
                 tracksJson = "[]"; currentJson = "[]"; curMs = 0; durMs = 0;
             } });
+        }
+        /* Recherche dans la barre avec miniatures : le lecteur lâche sa connexion (hold), les miniatures sont lues
+         * une à une sur la même adresse (les comptes IPTV n'acceptent souvent qu'une connexion), puis resume(ms). */
+        @JavascriptInterface public void hold() {
+            onUi(new Runnable() { @Override public void run() { pendingPrepare = 0; player.setPlayWhenReady(false); player.stop(); } });
+        }
+        @JavascriptInterface public void resume(final double ms) {
+            onUi(new Runnable() { @Override public void run() {
+                player.seekTo((long) ms); curMs = (long) ms;
+                player.prepare(); player.setPlayWhenReady(true); state = "PLAYING";
+            } });
+        }
+        @JavascriptInterface public void thumbStart(final String url) {
+            final int gen = thumbGen.incrementAndGet();
+            thumbExec.execute(new Runnable() { @Override public void run() {
+                if (gen != thumbGen.get()) return;
+                releaseThumbs();
+                try {
+                    android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+                    r.setDataSource(url, new java.util.HashMap<String, String>());
+                    retriever = r;
+                } catch (Exception e) { js("window.__avthumb&&__avthumb(0,'')"); }
+            } });
+        }
+        // Image à sec (secondes) ; seule la dernière demande est traitée ; réponse : __avthumb(id, dataUrl)
+        @JavascriptInterface public void thumb(final double sec, final int id) {
+            thumbWant.set(id);
+            thumbExec.execute(new Runnable() { @Override public void run() {
+                if (thumbWant.get() != id || retriever == null) return;
+                try {
+                    android.graphics.Bitmap b = retriever.getScaledFrameAtTime((long) (sec * 1000000), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 384, 216);
+                    if (b == null || thumbWant.get() != id) return;
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                    b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, o);
+                    b.recycle();
+                    js("window.__avthumb&&__avthumb(" + id + ",'data:image/jpeg;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP) + "')");
+                } catch (Exception e) { /* image impossible à cet endroit */ }
+            } });
+        }
+        @JavascriptInterface public void thumbStop() {
+            thumbGen.incrementAndGet(); thumbWant.set(-1);
+            thumbExec.execute(new Runnable() { @Override public void run() { releaseThumbs(); } });
         }
         @JavascriptInterface public String state() { return state; }
         @JavascriptInterface public double time() { return curMs; }
