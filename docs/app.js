@@ -1,6 +1,6 @@
-/* IPTV 1.2.43 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.44 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.43";
+IPTV.VERSION = "1.2.44";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -2116,11 +2116,20 @@ IPTV.VERSION = "1.2.43";
   };
 
   // Top n du moment pour 'series' ou 'movie' (synchrone, depuis la liste mémorisée)
+  // Croisement mémorisé (liste TMDB, profil) : le refaire à chaque rendu de l'accueil parcourait tout le catalogue
+  var memo = {};
   trending.top = function (kind, n) {
     var c = cache(), list = c && c[kind];
     if (!list || !list.length) return [];
-    return trending.match(list, IPTV.catalog.items(kind)).slice(0, n || 10);
+    var pid = IPTV.profiles && IPTV.profiles.currentId ? IPTV.profiles.currentId() : '';
+    var key = c.t + '|' + pid + '|' + (n || 10), m = memo[kind];
+    if (m && m.key === key) return m.items;
+    var items = trending.match(list, IPTV.catalog.items(kind)).slice(0, n || 10);
+    memo[kind] = { key: key, items: items };
+    return items;
   };
+  trending.reset = function () { memo = {}; };
+  if (IPTV.bus) IPTV.bus.on('catalog:updated', trending.reset);
 
   // Met à jour la liste TMDB si elle a plus de 12 h ; émet 'trending:updated' quand elle change
   trending.refresh = function (force) {
