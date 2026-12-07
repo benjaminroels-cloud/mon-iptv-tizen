@@ -135,6 +135,16 @@
     var cands = pool().filter(function (it) { return !seen[it.id]; })
       .map(function (it) { return { it: it, a: affinity(it, t) }; });
     var maxA = cands.reduce(function (m, x) { return Math.max(m, x.a); }, 0);
+    // Styles choisis : choix explicite, aussi fort que l'historique. Sans ce coup de pouce, un style jamais regardé
+    // reste sous le seuil dès que le profil a un historique (+1,5 face à des goûts accumulés) et « Mes goûts » ne change rien.
+    var liked = IPTV.profiles.likes ? IPTV.profiles.likes() : [];
+    if (liked.length && IPTV.genres) {
+      var lk = {};
+      liked.forEach(function (id) { lk[id] = true; });
+      cands.forEach(function (x) {
+        if (IPTV.genres.match(x.it).some(function (id) { return lk[id]; })) x.a += maxA;
+      });
+    }
     var scored = cands.filter(function (x) { return x.a > 0 && x.a >= maxA * 0.2; })
       .map(function (x) { x.s = x.a * (1 + (score(x.it, t, x.a) - x.a)); return x; })
       .sort(function (a, b) { return b.s - a.s; })

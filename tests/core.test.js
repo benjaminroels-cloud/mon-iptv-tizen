@@ -758,6 +758,21 @@ test("reco : après des films d'animation -> majoritairement animation, rien de 
   assert.equal(new Set(r.map((x) => x.id)).size, r.length, 'doublons');
 });
 
+test('reco : « Mes goûts » change « Recommandé » même avec un historique chargé', () => {
+  const I = withProfile();
+  const spec = [];
+  for (let i = 0; i < 10; i++) spec.push({ genre: 'Drame', rating: 6 });
+  for (let i = 0; i < 6; i++) spec.push({ genre: 'Comédie', rating: 6 });
+  I.catalog._setData(synth(spec));
+  const movies = I.catalog.movies();
+  for (let i = 0; i < 4; i++) I.watch.setProgress(movies[i].id, 7000, 7200, { kind: 'movie' });
+  const comedies = (r) => r.filter((x) => mainOf(I, x) === 'comedie').length;
+  const before = comedies(I.reco.recommended(6).slice(0, 6));
+  I.profiles.setLikes(I.profiles.currentId(), ['comedie']);
+  const after = I.reco.recommended(6);
+  assert.ok(comedies(after) >= 3 && comedies(after) > before, 'comédies avant ' + before + ', après ' + comedies(after) + '/6');
+});
+
 test("reco : règle de diversité (jamais 4 du même genre d'affilée)", () => {
   const I = withProfile();
   const spec = [];
