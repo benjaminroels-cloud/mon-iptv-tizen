@@ -1,6 +1,6 @@
-/* IPTV 1.2.43 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.48 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.43";
+IPTV.VERSION = "1.2.48";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -311,6 +311,10 @@ IPTV.VERSION = "1.2.43";
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',
     'home.recent': 'Ajoutés récemment',
+    'perf.title': 'Diagnostic de fluidité',
+    'perf.note': 'Affiche en bas à droite le temps de réaction de chaque flèche (en millisecondes). Se coupe au redémarrage de l\'app.',
+    'perf.on': 'Diagnostic : activé',
+    'perf.off': 'Diagnostic : désactivé',
     'home.topSeries': 'Top 10 des séries du moment',
     'home.topMovies': 'Top 10 des films du moment',
     'home.favs': 'Mes favoris',
@@ -2116,11 +2120,20 @@ IPTV.VERSION = "1.2.43";
   };
 
   // Top n du moment pour 'series' ou 'movie' (synchrone, depuis la liste mémorisée)
+  // Croisement mémorisé (liste TMDB, profil) : le refaire à chaque rendu de l'accueil parcourait tout le catalogue
+  var memo = {};
   trending.top = function (kind, n) {
     var c = cache(), list = c && c[kind];
     if (!list || !list.length) return [];
-    return trending.match(list, IPTV.catalog.items(kind)).slice(0, n || 10);
+    var pid = IPTV.profiles && IPTV.profiles.currentId ? IPTV.profiles.currentId() : '';
+    var key = c.t + '|' + pid + '|' + (n || 10), m = memo[kind];
+    if (m && m.key === key) return m.items;
+    var items = trending.match(list, IPTV.catalog.items(kind)).slice(0, n || 10);
+    memo[kind] = { key: key, items: items };
+    return items;
   };
+  trending.reset = function () { memo = {}; };
+  if (IPTV.bus) IPTV.bus.on('catalog:updated', trending.reset);
 
   // Met à jour la liste TMDB si elle a plus de 12 h ; émet 'trending:updated' quand elle change
   trending.refresh = function (force) {
@@ -3614,48 +3627,108 @@ IPTV.VERSION = "1.2.43";
     return main + 2 * perp + 0.05 * centerPerp;
   }
 
+  // Le style calculé (visibility) coûte cher sur TV : on ne le lit que pour les éléments retenus, pas pour tout l'écran
+  function shown(el) { return window.getComputedStyle(el).visibility !== 'hidden'; }
+
   function move(dir) {
     var layer = nav.top();
     var root = layer ? layer.root : document.body;
-    var cands = focusables(root);
-    if (!cands.length) return;
-    if (!current || cands.indexOf(current) < 0) { nav.focusFirst(root); return; }
+    if (!current || !root.contains(current) || !visible(current)) { nav.focusFirst(root); return; }
     // Colonne de navigation (ex. menu latéral) : haut/bas restent dans la colonne
     var col = current.closest('[data-nav-column]');
     if (col) {
       if (dir === 'up' || dir === 'down') {
-        var inCol = cands.filter(function (x) { return col.contains(x); });
+        var inCol = focusables(col);
         inCol.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
         var ci = inCol.indexOf(current), nx = inCol[ci + (dir === 'down' ? 1 : -1)];
         if (nx) nav.focus(nx); // en butée : rien
         return;
       }
-      if (dir === 'right' && layer && layer._lastContent && layer._lastContent !== current &&
-          cands.indexOf(layer._lastContent) >= 0 && !col.contains(layer._lastContent)) {
-        nav.focus(layer._lastContent);
+      var lc = layer && layer._lastContent;
+      if (dir === 'right' && lc && lc !== current && root.contains(lc) && !col.contains(lc) && visible(lc)) {
+        nav.focus(lc);
         return;
       }
     }
-    // Hors menu : on n'entre dans une colonne (menu latéral) que par Gauche
-    if (!col && dir !== 'left') {
-      cands = cands.filter(function (x) { return !x.closest('[data-nav-column]'); });
-      if (!cands.length) return;
+    // Rangée horizontale : voisin direct dans la rangée, sans mesurer tout l'écran
+    if (!col && (dir === 'left' || dir === 'right') && current.parentNode && current.parentNode.closest('[data-scroll-x]')) {
+      var sib = current;
+      do { sib = dir === 'right' ? sib.nextElementSibling : sib.previousElementSibling; } while (sib && !sib.hasAttribute('data-focus'));
+      if (sib && visible(sib)) { nav.focus(sib); return; }
     }
+    // Haut/bas entre rangées empilées : seule la rangée voisine est mesurée (l'accueil compte des centaines d'affiches)
+    var scope = root, row = !col && (dir === 'up' || dir === 'down') ? current.closest('[data-row]') : null;
+    if (row && root.contains(row)) {
+      var nr = row;
+      do { nr = dir === 'down' ? nr.nextElementSibling : nr.previousElementSibling; } while (nr && !nr.hasAttribute('data-row'));
+      if (nr && nr.querySelector('[data-focus]') && nr.getClientRects().length) scope = nr;
+    }
+    var all = scope.querySelectorAll('[data-focus]');
     var c = current.getBoundingClientRect();
-    var best = null, bestD = Infinity, i, d;
-    for (i = 0; i < cands.length; i++) {
-      if (cands[i] === current) continue;
-      d = score(dir, c, cands[i].getBoundingClientRect());
-      if (d < bestD) { bestD = d; best = cands[i]; }
+    var ranked = [], i, x, r, d;
+    for (i = 0; i < all.length; i++) {
+      x = all[i];
+      if (x === current) continue;
+      // Hors menu : on n'entre dans une colonne (menu latéral) que par Gauche
+      if (!col && dir !== 'left' && x.closest('[data-nav-column]')) continue;
+      r = x.getBoundingClientRect();
+      if (!r.width && !r.height) continue; // non affiché
+      d = score(dir, c, r);
+      if (d < Infinity) ranked.push({ el: x, d: d });
     }
+    ranked.sort(function (a, b) { return a.d - b.d; });
+    var best = null;
+    for (i = 0; i < ranked.length && !best; i++) if (shown(ranked[i].el)) best = ranked[i].el;
     if (!best) return;
     if (dir === 'up' || dir === 'down') {
       var br = best.closest('[data-row]'), cr = current.closest('[data-row]');
-      if (br && br !== cr && br._navLast && br._navLast !== best && cands.indexOf(br._navLast) >= 0) best = br._navLast;
+      if (br && br !== cr && br._navLast && br._navLast !== best && br._navLast.isConnected && root.contains(br._navLast) && visible(br._navLast)) best = br._navLast;
     }
     nav.focus(best);
   }
   nav.move = move;
+
+  /* ---------- diagnostic de fluidité (Paramètres → Mise à jour) ----------
+   * Pour chaque flèche : attente (touche en file car la TV était occupée), calcul (déplacement + focus),
+   * total jusqu'à l'image affichée (deux requestAnimationFrame). Médiane et maximum des 30 derniers appuis.
+   */
+  var perf = { on: false, list: [], box: null };
+  function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s.length ? s[s.length >> 1] : 0; }
+  function perfShow() {
+    if (!perf.box) {
+      perf.box = document.createElement('div');
+      perf.box.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:9999;padding:12px 18px;border-radius:12px;' +
+        'background:rgba(0,0,0,.85);color:#fff;font:24px/1.35 monospace;white-space:pre;pointer-events:none';
+      document.body.appendChild(perf.box);
+    }
+    var L = perf.list, last = L[L.length - 1];
+    function col(k) { return L.map(function (x) { return x[k]; }); }
+    perf.box.textContent = !last ? 'Diagnostic : appuyez sur les flèches' :
+      'Dernier : ' + last.tot + ' ms (attente ' + last.wait + ', calcul ' + last.js + ')\n' +
+      'Médiane : ' + med(col('tot')) + ' ms · max ' + Math.max.apply(null, col('tot')) + ' ms\n' +
+      'Calcul médian : ' + med(col('js')) + ' ms · attente médiane : ' + med(col('wait')) + ' ms\n' +
+      'Appuis : ' + L.length + ' · éléments : ' + document.querySelectorAll('[data-focus]').length;
+  }
+  function timedMove(dir, e) {
+    var t0 = performance.now();
+    var ts = e && e.timeStamp > 0 && e.timeStamp <= t0 ? e.timeStamp : t0;
+    move(dir);
+    var t1 = performance.now();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        perf.list.push({ wait: Math.round(t0 - ts), js: Math.round(t1 - t0), tot: Math.round(performance.now() - ts) });
+        if (perf.list.length > 30) perf.list.shift();
+        perfShow();
+      });
+    });
+  }
+  nav.perf = function (on) {
+    if (on === undefined) return perf.on;
+    perf.on = !!on; perf.list = [];
+    if (perf.on) perfShow();
+    else if (perf.box) { perf.box.parentNode.removeChild(perf.box); perf.box = null; }
+    return perf.on;
+  };
 
   // ---------- touches ----------
   function openKeyboard(inp) {
@@ -3722,7 +3795,7 @@ IPTV.VERSION = "1.2.43";
     var layer = nav.top();
     if (code === KEYS.ENTER) { onEnterDown(e, layer); return; }
     if (layer && layer.onKey && layer.onKey(code, e) === true) { e.preventDefault(); return; }
-    if (DIRS[code]) { e.preventDefault(); move(DIRS[code]); return; }
+    if (DIRS[code]) { e.preventDefault(); if (perf.on) timedMove(DIRS[code], e); else move(DIRS[code]); return; }
     if (code === KEYS.BACK) { e.preventDefault(); doBack(layer); }
   }
 
@@ -5352,7 +5425,14 @@ IPTV.VERSION = "1.2.43";
         if (!item || item === curHero) return;
         curHero = item;
         var img = item.backdrop || item.cover || item.logo || '';
-        heroImg.style.backgroundImage = img ? 'url("' + String(img).replace(/"/g, '%22') + '")' : 'none';
+        // Grande image décodée à part (decode) avant d'être posée : la TV ne bloque plus les flèches pendant le décodage
+        if (!img) heroImg.style.backgroundImage = 'none';
+        else {
+          var pre = new Image(), url = 'url("' + String(img).replace(/"/g, '%22') + '")';
+          var put = function () { if (curHero === item) heroImg.style.backgroundImage = url; };
+          pre.src = img;
+          if (pre.decode) pre.decode().then(put, put); else { pre.onload = put; pre.onerror = put; }
+        }
         heroImg.classList.toggle('contain', item.kind === 'live');
         heroTitle.textContent = item.name || '';
         var meta = [];
@@ -5373,7 +5453,8 @@ IPTV.VERSION = "1.2.43";
         if (!root.isConnected) { bus.off('nav:focus', onFocus); return; }
         if (!f || !f._item || !rowsBox.contains(f)) return;
         clearTimeout(heroTimer);
-        heroTimer = setTimeout(function () { setHero(f._item); }, 90);
+        // Grande image du haut changée seulement à l'arrêt : en parcourant une rangée, la TV ne la redessine pas à chaque pas
+        heroTimer = setTimeout(function () { setHero(f._item); }, 450);
       }
       bus.on('nav:focus', onFocus);
 
@@ -6836,6 +6917,15 @@ IPTV.VERSION = "1.2.43";
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Diagnostic de fluidité : compteur en bas à droite (temps de chaque flèche), jusqu'au redémarrage
+        panel.appendChild(head(t('perf.title')));
+        panel.appendChild(note(t('perf.note')));
+        var pb = btn(t(nav.perf() ? 'perf.on' : 'perf.off'), nav.perf() ? 'on' : '', function () {
+          var on = nav.perf(!nav.perf());
+          pb.textContent = t(on ? 'perf.on' : 'perf.off');
+          pb.classList.toggle('on', on);
+        });
+        panel.appendChild(pb);
         // Version publique : état de la licence, achat possible pendant l'essai
         var L = IPTV.license;
         if (L.required()) {
