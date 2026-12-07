@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon IPTV</title>
+<meta name="description" content="Mon IPTV : lecteur IPTV simple pour Google TV et Android TV. Profils, reprise de lecture, espace Enfant. 7 jours d'essai, puis 6 € à vie.">
+<link rel="icon" href="logo.png">
+<!-- Page de présentation de la version publique. Aucune image de film ou de chaîne (droits d'auteur) : maquettes en CSS.
+     Code Downloader : à renseigner dans DL_CODE (bas de page) une fois créé sur aftvnews ; vide = bloc masqué. -->
+<style>
+  :root { --bg: #0B0F1A; --card: #161B2E; --card2: #1E2540; --text: #F5F7FF; --text2: #9AA3C0; --a: #00B0FF; --b: #7C4DFF; --ok: #00E676; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  a { color: var(--a); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+
+  /* En-tête */
+  .hero { position: relative; overflow: hidden; padding: 56px 0 64px; text-align: center;
+          background: radial-gradient(900px 420px at 50% -10%, rgba(124,77,255,.45), transparent 70%), radial-gradient(600px 300px at 85% 30%, rgba(0,176,255,.25), transparent 70%); }
+  .hero img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 18px 50px rgba(124,77,255,.45); }
+  h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.1; margin: 22px 0 12px; letter-spacing: -.02em; }
+  .lead { font-size: clamp(18px, 2.4vw, 22px); color: #D9DDF0; max-width: 680px; margin: 0 auto; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 30px; }
+  .btn { display: inline-block; padding: 14px 26px; border-radius: 30px; font-weight: 700; text-decoration: none; color: #fff; background: linear-gradient(135deg, var(--b), var(--a)); }
+  .btn.ghost { background: var(--card2); }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; color: var(--text2); font-size: 15px; }
+  .tags span { padding: 4px 12px; border-radius: 16px; background: rgba(255,255,255,.06); }
+
+  section { padding: 52px 0; }
+  h2 { font-size: clamp(26px, 4vw, 34px); margin: 0 0 8px; text-align: center; }
+  .sub { text-align: center; color: var(--text2); margin: 0 0 32px; }
+
+  /* Fonctions */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border-radius: 18px; padding: 22px; }
+  .card .ico { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, rgba(124,77,255,.35), rgba(0,176,255,.25)); margin-bottom: 12px; }
+  .card .ico svg { width: 26px; height: 26px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card h3 { margin: 0 0 6px; font-size: 19px; }
+  .card p { margin: 0; color: #C9CEE6; font-size: 16px; }
+
+  /* Maquette d'écran (sans contenu protégé) */
+  .tv { max-width: 820px; margin: 0 auto; aspect-ratio: 16/9; border-radius: 18px; border: 10px solid #05070D; background: linear-gradient(160deg, #1A1440, #0B0F1A 60%); box-shadow: 0 30px 80px rgba(0,0,0,.55); padding: 4% 5%; overflow: hidden; }
+  .tv .who { text-align: center; font-weight: 700; font-size: clamp(13px, 2.6vw, 24px); margin: 3% 0 6%; }
+  .tv .profs { display: flex; justify-content: center; gap: 5%; }
+  .tv .p { width: 15%; text-align: center; font-size: clamp(9px, 1.6vw, 15px); color: #D9DDF0; }
+  .tv .p i { display: block; aspect-ratio: 1; border-radius: 50%; margin-bottom: 10%; }
+  .tv .p:nth-child(1) i { background: linear-gradient(135deg, #FF7043, #FFCA28); outline: 3px solid #fff; outline-offset: 3px; }
+  .tv .p:nth-child(2) i { background: linear-gradient(135deg, #7C4DFF, #00B0FF); }
+  .tv .p:nth-child(3) i { background: linear-gradient(135deg, #00E676, #00B0FF); }
+  .tv .p:nth-child(4) i { background: linear-gradient(135deg, #F06292, #BA68C8); }
+  .tv .rows { margin-top: 8%; display: grid; gap: 5%; }
+  .tv .row { display: flex; gap: 2%; }
+  .tv .row b { flex: 1; aspect-ratio: 16/9; border-radius: 6px; background: rgba(255,255,255,.07); }
+
+  /* Installation */
+  .steps { counter-reset: s; display: grid; gap: 14px; max-width: 760px; margin: 0 auto; }
+  .step { counter-increment: s; display: flex; gap: 16px; align-items: flex-start; background: var(--card); border-radius: 16px; padding: 18px 20px; }
+  .step::before { content: counter(s); flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: linear-gradient(135deg, var(--b), var(--a)); }
+  .step p { margin: 4px 0 0; color: #C9CEE6; }
+  .step strong { color: var(--text); }
+  .code { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 10px; background: #05070D; border: 1px solid #2A3358; font: 700 20px/1.4 ui-monospace, Consolas, monospace; color: var(--ok); word-break: break-all; }
+  .note { max-width: 760px; margin: 18px auto 0; color: var(--text2); font-size: 15px; }
+
+  /* Prix */
+  .price { max-width: 520px; margin: 0 auto; text-align: center; background: linear-gradient(160deg, var(--card2), var(--card)); border-radius: 22px; padding: 34px 24px; border: 1px solid #2A3358; }
+  .price .big { font-size: 64px; font-weight: 800; line-height: 1; margin: 6px 0; }
+  .price ul { list-style: none; padding: 0; margin: 20px 0 0; text-align: left; display: inline-block; }
+  .price li { padding: 4px 0 4px 30px; position: relative; color: #D9DDF0; }
+  .price li::before { content: "✓"; position: absolute; left: 4px; color: var(--ok); font-weight: 800; }
+
+  /* Questions */
+  details { max-width: 760px; margin: 0 auto 10px; background: var(--card); border-radius: 14px; padding: 14px 20px; }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { color: #C9CEE6; margin: 10px 0 2px; }
+
+  .warn { max-width: 760px; margin: 0 auto; padding: 16px 20px; border-radius: 14px; background: rgba(255,213,79,.08); border: 1px solid rgba(255,213,79,.3); color: #F0E6C0; font-size: 15px; }
+  footer { padding: 34px 0 48px; text-align: center; color: var(--text2); font-size: 14px; }
+  footer a { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <img src="logo.png" alt="Logo Mon IPTV">
+    <h1>Mon IPTV</h1>
+    <p class="lead">Le lecteur IPTV simple et rapide pour votre <strong>Google TV</strong> et votre <strong>Android TV</strong>. Pensé pour la télécommande, pour toute la famille.</p>
+    <div class="cta">
+      <a class="btn" href="#installer">Installer gratuitement</a>
+      <a class="btn ghost" href="#prix">7 jours d'essai, puis 6 €</a>
+    </div>
+    <div class="tags"><span>Chromecast avec Google TV</span><span>Android TV</span><span>Xtream Codes</span><span>M3U</span><span>Sans publicité</span></div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="tv" aria-hidden="true">
+      <div class="who">Qui regarde ?</div>
+      <div class="profs"><div class="p"><i></i>Papa</div><div class="p"><i></i>Maman</div><div class="p"><i></i>Léa</div><div class="p"><i></i>Tom</div></div>
+      <div class="rows"><div class="row"><b></b><b></b><b></b><b></b><b></b></div><div class="row"><b></b><b></b><b></b><b></b><b></b></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="fonctions">
+  <div class="wrap">
+    <h2>Tout ce qu'il faut, rien de compliqué</h2>
+    <p class="sub">Vous ajoutez votre propre liste IPTV, Mon IPTV s'occupe du reste.</p>
+    <div class="grid">
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg></div><h3>Un profil par personne</h3><p>Historique, favoris et reprise séparés. Code PIN possible sur chaque profil.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></div><h3>Espace Enfant</h3><p>Seulement les dessins animés et programmes jeunesse. Sortie et réglages protégés par le PIN parent.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></div><h3>Reprise là où vous étiez</h3><p>Films et séries reprennent à la bonne minute. L'épisode suivant se lance tout seul.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M7 9h4M7 13h7"/></svg></div><h3>Direct et guide TV</h3><p>Programme en cours et suivant, zapping rapide, numéro de chaîne, choix de la qualité.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><h3>Recherche et nouveautés</h3><p>Trouvez un titre en quelques lettres. Les nouveaux épisodes de vos séries sont signalés.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></div><h3>Minuterie de veille</h3><p>De 10 minutes à 2 heures : la lecture s'arrête et l'appareil se met en veille.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div><h3>Catégories à votre goût</h3><p>Masquez ce qui ne vous intéresse pas, rangez le reste dans l'ordre voulu.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>Vos données restent chez vous</h3><p>Identifiants et historique sont gardés sur la TV. Aucun compte, aucun traceur.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="installer">
+  <div class="wrap">
+    <h2>Installer en 3 minutes</h2>
+    <p class="sub">Avec l'application gratuite <strong>Downloader</strong>, directement sur la TV.</p>
+    <div class="steps">
+      <div class="step"><div><strong>Installez Downloader</strong><p>Sur la TV, ouvrez le Google Play Store, cherchez « Downloader » (icône orange, éditeur AFTVnews) et installez-la.</p></div></div>
+      <div class="step"><div><strong>Autorisez l'installation</strong><p>Paramètres → Système → À propos → cliquez 7 fois sur « Build du système Android TV » pour activer le mode développeur. Puis Paramètres → Applications → Sécurité et restrictions → Sources inconnues → activez <strong>Downloader</strong>.</p></div></div>
+      <div class="step"><div><strong>Téléchargez Mon IPTV</strong><p>Ouvrez Downloader et tapez <span id="dl-code-wrap" hidden>le code <span class="code" id="dl-code"></span><br>ou </span>l'adresse :</p><span class="code">benjaminroels-cloud.github.io/mon-iptv-tizen/tv.apk</span></div></div>
+      <div class="step"><div><strong>Installez et ouvrez</strong><p>Choisissez « Installer », puis « Ouvrir ». Ajoutez votre liste IPTV : c'est parti pour 7 jours d'essai.</p></div></div>
+    </div>
+    <p class="note">Les menus peuvent changer un peu selon l'appareil. Sur Chromecast avec Google TV, « Build du système » se trouve dans Paramètres → Système → À propos.</p>
+  </div>
+</section>
+
+<section id="prix">
+  <div class="wrap">
+    <h2>Un seul paiement, pour toujours</h2>
+    <p class="sub">Essayez d'abord, payez seulement si l'application vous plaît.</p>
+    <div class="price">
+      <div>Licence à vie</div>
+      <div class="big">6 €</div>
+      <div class="small" style="color:var(--text2)">payés une fois · TVA non applicable</div>
+      <ul>
+        <li>7 jours d'essai complet, sans carte</li>
+        <li>Paiement sécurisé par Stripe, depuis votre téléphone (QR code sur la TV)</li>
+        <li>Activation automatique en quelques secondes</li>
+        <li>Valable sur 2 appareils, récupérable avec votre e-mail</li>
+        <li>Toutes les mises à jour comprises</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="questions">
+  <div class="wrap">
+    <h2>Questions fréquentes</h2>
+    <p class="sub">&nbsp;</p>
+    <details><summary>Mon IPTV fournit-il des chaînes ou des films ?</summary><p>Non. Mon IPTV est uniquement un <strong>lecteur</strong>. Il ne contient aucune chaîne, aucun film et aucune liste. Vous utilisez la liste de lecture (Xtream Codes ou M3U) que vous a fournie votre propre fournisseur.</p></details>
+    <details><summary>Quels appareils sont compatibles ?</summary><p>Chromecast avec Google TV, les TV et boîtiers sous Android TV ou Google TV. Les TV Samsung (Tizen) et les iPhone ne sont pas pris en charge par cette version.</p></details>
+    <details><summary>Que se passe-t-il après les 7 jours ?</summary><p>L'application affiche un QR code. Vous le scannez avec votre téléphone, payez 6 € et la licence s'active toute seule sur la TV.</p></details>
+    <details><summary>J'ai réinstallé l'application ou changé de TV.</summary><p>Sur l'écran de licence, choisissez « Déjà acheté ? Récupérer avec mon e-mail » et entrez l'e-mail utilisé lors du paiement. Chaque achat vaut pour 2 appareils.</p></details>
+    <details><summary>Mes identifiants IPTV sont-ils envoyés quelque part ?</summary><p>Non. Ils restent enregistrés sur la TV. Le serveur de licence ne connaît qu'un code d'appareil aléatoire et, après achat, votre e-mail.</p></details>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="warn">Mon IPTV n'est affilié à aucun fournisseur de contenus. Vous êtes responsable de la légalité des contenus que vous regardez et du respect des droits d'auteur.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a href="legal.html">Mentions légales</a> · <a href="legal.html#cgv">Conditions de vente</a> · <a href="legal.html#confidentialite">Confidentialité</a>
+    <p>© 2026 Mon IPTV</p>
+  </div>
+</footer>
+
+<script>
+  // Code court Downloader (aftvnews), à remplir quand il existe ; vide = seule l'adresse est affichée
+  var DL_CODE = '';
+  if (DL_CODE) {
+    document.getElementById('dl-code').textContent = DL_CODE;
+    document.getElementById('dl-code-wrap').hidden = false;
+  }
+</script>
+</body>
+</html>
