@@ -1,6 +1,6 @@
-/* IPTV 1.2.41 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.43 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.41";
+IPTV.VERSION = "1.2.43";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -311,6 +311,8 @@ IPTV.VERSION = "1.2.41";
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',
     'home.recent': 'Ajoutés récemment',
+    'home.topSeries': 'Top 10 des séries du moment',
+    'home.topMovies': 'Top 10 des films du moment',
     'home.favs': 'Mes favoris',
     'home.empty': 'Aucun contenu pour le moment',
 
@@ -1486,6 +1488,7 @@ IPTV.VERSION = "1.2.41";
     var m = /[([]\s*((?:19|20)\d{2})\s*[)\]]|\s((?:19|20)\d{2})\s*$/.exec(String(it.name || ''));
     return +it.year || (m ? +(m[1] || m[2]) : 0);
   }
+  catalog.yearOf = yearOf;
   catalog.copies = function (it) {
     var k = it && (it.kind === 'movie' || it.kind === 'series') ? contentKey(it) : '';
     if (!k) return [];
@@ -2015,8 +2018,127 @@ IPTV.VERSION = "1.2.41";
     });
   };
 
+  /**
+   * Résumés et images des épisodes d'une saison (TMDB, si clé) : {numéro d'épisode: {plot, img}}.
+   * Complète ce que le serveur Xtream ne fournit pas (souvent ni résumé ni image propre à l'épisode).
+   * Mémorisé avec les affiches ; {} sans clé ou si la série est introuvable.
+   */
+  var TMDB_STILL = 'https://image.tmdb.org/t/p/w300';
+  artwork.hasTmdb = function () { return !!tmdbKey(); };
+  artwork.season = function (series, num) {
+    if (!series || !tmdbKey()) return Promise.resolve({});
+    return load().then(function () {
+      var e = map[series.id] || {}, k = 's' + num;
+      if (e[k] && Date.now() - e[k].t < RETRY_MS) return e[k].e;
+      function get(lang, id) {
+        return tmdbGet('tv/' + id + '/season/' + num, 'language=' + lang).then(function (d) { return d.episodes || []; });
+      }
+      return tmdbSearch(Object.assign({}, series, { kind: 'series' })).then(function (hit) {
+        if (!hit) return [];
+        return get('fr-FR', hit.id).then(function (eps) {
+          // Pas de résumé français : résumés anglais plutôt que rien
+          if (eps.length && !eps.some(function (x) { return x.overview; })) {
+            return get('en-US', hit.id).then(function (en) {
+              var o = {};
+              en.forEach(function (x) { o[x.episode_number] = x.overview; });
+              eps.forEach(function (x) { x.overview = o[x.episode_number] || ''; });
+              return eps;
+            }, function () { return eps; });
+          }
+          return eps;
+        });
+      }).then(function (eps) {
+        var out = {};
+        eps.forEach(function (x) { out[x.episode_number] = { plot: x.overview || '', img: x.still_path ? TMDB_STILL + x.still_path : '' }; });
+        map[series.id] = e;
+        e[k] = { e: out, t: Date.now() };
+        save();
+        return out;
+      }, function () { return {}; });
+    });
+  };
+
+  // Tendances de la semaine (TMDB) : [{title, original, year}] du plus regardé au moins regardé ; [] sans clé
+  artwork.trending = function (kind) {
+    var tv = kind === 'series';
+    function page(p) {
+      return tmdbGet('trending/' + (tv ? 'tv' : 'movie') + '/week', 'language=fr-FR&page=' + p)
+        .then(function (r) { return r.results || []; }, function () { return []; });
+    }
+    if (!tmdbKey()) return Promise.resolve([]);
+    return Promise.all([page(1), page(2), page(3)]).then(function (r) {
+      return r[0].concat(r[1], r[2]).map(function (x) {
+        var d = x.first_air_date || x.release_date || '';
+        return { title: x.name || x.title || '', original: x.original_name || x.original_title || '', year: +d.slice(0, 4) || 0 };
+      });
+    });
+  };
+
   artwork.init = load;
   IPTV.artwork = artwork;
+})(window.IPTV);
+
+
+/* ---- data/trending.js ---- */
+(function (IPTV) {
+  'use strict';
+
+  /*
+   * « Top 10 du moment » : tendances de la semaine (TMDB, si une clé est saisie) croisées avec la playlist.
+   * Seuls les titres présents dans le catalogue (et visibles pour le profil) sont gardés, dans l'ordre TMDB.
+   * Liste TMDB mémorisée 12 h (clé cache.trending, effacée sans risque) ; le croisement est refait à chaque appel.
+   */
+  var TTL = 12 * 3600000;
+  var trending = {};
+  var busy = null;
+
+  function cache() { return IPTV.store.get('cache.trending', null); }
+
+  // Titre TMDB → élément du catalogue (même titre, français ou original ; année à ±1 si connue des deux côtés)
+  trending.match = function (list, items) {
+    var C = IPTV.catalog, idx = {}, out = [], used = {};
+    items.forEach(function (it) {
+      var k = C.titleKey(it.name);
+      if (k) (idx[k] || (idx[k] = [])).push(it);
+    });
+    list.forEach(function (x) {
+      var cands = (idx[C.titleKey(x.title)] || []).concat(x.original ? idx[C.titleKey(x.original)] || [] : []);
+      for (var i = 0; i < cands.length; i++) {
+        var it = cands[i], y = C.yearOf(it);
+        if (used[it.id]) continue;
+        if (x.year && y && Math.abs(x.year - y) > 1) continue;
+        used[it.id] = true;
+        out.push(it);
+        break;
+      }
+    });
+    return out;
+  };
+
+  // Top n du moment pour 'series' ou 'movie' (synchrone, depuis la liste mémorisée)
+  trending.top = function (kind, n) {
+    var c = cache(), list = c && c[kind];
+    if (!list || !list.length) return [];
+    return trending.match(list, IPTV.catalog.items(kind)).slice(0, n || 10);
+  };
+
+  // Met à jour la liste TMDB si elle a plus de 12 h ; émet 'trending:updated' quand elle change
+  trending.refresh = function (force) {
+    var c = cache();
+    if (!IPTV.artwork || !IPTV.artwork.hasTmdb()) return Promise.resolve(false);
+    if (!force && c && Date.now() - c.t < TTL) return Promise.resolve(false);
+    if (busy) return busy;
+    busy = Promise.all([IPTV.artwork.trending('series'), IPTV.artwork.trending('movie')]).then(function (r) {
+      busy = null;
+      if (!r[0].length && !r[1].length) return false;
+      IPTV.store.set('cache.trending', { t: Date.now(), series: r[0], movie: r[1] });
+      IPTV.bus.emit('trending:updated');
+      return true;
+    }, function () { busy = null; return false; });
+    return busy;
+  };
+
+  IPTV.trending = trending;
 })(window.IPTV);
 
 
@@ -3288,6 +3410,16 @@ IPTV.VERSION = "1.2.41";
     });
   };
 
+  // Licence déjà active : revérifiée au démarrage. Récupérer l'achat sur un 3e appareil retire la licence du plus ancien
+  // côté serveur ; sans cette vérification, l'ancien restait débloqué pour toujours. Seul un « non » explicite du serveur
+  // la retire (hors ligne ou erreur serveur : on garde), et l'effet vaut au lancement suivant.
+  license.verify = function () {
+    return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
+      if (r && r.paid === false && !r.error) store.del('lic.paid');
+      return license.paid();
+    });
+  };
+
   // Réinstallation : récupère l'achat avec l'e-mail donné au paiement
   license.restore = function (email) {
     return new Promise(function (resolve, reject) {
@@ -4191,6 +4323,7 @@ IPTV.VERSION = "1.2.41";
       }
     }
     card.appendChild(box);
+    if (opts.rank) { card.classList.add('ranked'); card.appendChild(el('div.poster-rank', { text: String(opts.rank) })); }
     card.appendChild(el('div.poster-title', { text: name }));
     card._item = item;
     card._opts = opts;
@@ -5126,7 +5259,7 @@ IPTV.VERSION = "1.2.41";
   var ui = IPTV.ui, nav = IPTV.nav, bus = IPTV.bus;
   function t(k, v) { return IPTV.i18n.t(k, v); }
 
-  var BUS_EVENTS = ['catalog:updated', 'watch:changed', 'newcontent:changed', 'favs:changed', 'player:closed'];
+  var BUS_EVENTS = ['catalog:updated', 'watch:changed', 'newcontent:changed', 'favs:changed', 'player:closed', 'trending:updated'];
 
   // Contenu des rangées pour le profil courant
   function buildRows() {
@@ -5162,6 +5295,10 @@ IPTV.VERSION = "1.2.41";
     rows.push({ key: 'newSeasons', title: t('home.newSeasons'), items: list });
 
     rows.push({ key: 'reco', title: t('home.reco'), items: IPTV.reco.recommended(20) });
+
+    // Top 10 du moment (tendances TMDB de la semaine présentes dans la playlist), numérotés
+    rows.push({ key: 'topSeries', title: t('home.topSeries'), items: IPTV.trending.top('series', 10), ranked: true });
+    rows.push({ key: 'topMovies', title: t('home.topMovies'), items: IPTV.trending.top('movie', 10), ranked: true });
 
     IPTV.reco.becauseYouWatched(3).forEach(function (r, i) {
       rows.push({ key: 'because' + i, title: t('home.because', { title: r.title }), items: r.items });
@@ -5254,6 +5391,7 @@ IPTV.VERSION = "1.2.41";
           },
           itemOpts: function (item) {
             var o = {};
+            if (r.ranked) o.rank = r.items.indexOf(item) + 1;
             if (item.kind === 'live') o.size = 'channel';
             if (item._entry) {
               var e = item._entry;
@@ -5348,6 +5486,7 @@ IPTV.VERSION = "1.2.41";
       };
 
       fill();
+      IPTV.trending.refresh(); // liste de la semaine (12 h) : l'accueil se complète via 'trending:updated'
       return root;
     },
 
@@ -5914,19 +6053,25 @@ IPTV.VERSION = "1.2.41";
         var cur = null, i;
         if (info) for (i = 0; i < info.seasons.length; i++) if (info.seasons[i].num === season) cur = info.seasons[i];
         if (!cur || !cur.episodes.length) { eps.appendChild(el('div.dt-loading', { text: t('detail.noEpisodes') })); return; }
+        var rows = {};
         cur.episodes.forEach(function (ep) {
-          var sub = [];
-          if (ep.dur) sub.push(Math.round(ep.dur / 60) + ' min');
-          if (ep.plot) sub.push(ep.plot);
+          // Image de l'épisode : celle du serveur si elle lui est propre (sinon c'est l'affiche de la série), puis TMDB
+          var own = ep.logo && ep.logo !== item.logo && ep.logo !== item.poster ? ep.logo : '';
+          var shot = el('div.ep-shot', {}, [el('div.ep-num', { text: String(ep.episode) })]);
+          var plotEl = el('div.ep-plot', { text: ep.plot || '' });
           var row = el('button.ep', { 'data-focus': '', type: 'button', 'data-ep-id': ep.id }, [
-            el('div.ep-num', { text: String(ep.episode) }),
+            shot,
             el('div.ep-body', {}, [
               el('div.ep-name', { text: ep.name && !/^S\d+E\d+$/i.test(ep.name) ? ep.name : t('episode.n', { n: ep.episode }) }),
-              sub.length ? el('div.ep-sub', { text: sub.join('  ·  ') }) : null
+              ep.dur ? el('div.ep-sub', { text: Math.round(ep.dur / 60) + ' min' }) : null,
+              plotEl
             ]),
             el('div.ep-state'),
             el('div.ep-bar')
           ]);
+          row._shot = shot; row._plot = plotEl;
+          setShot(row, own);
+          rows[ep.episode] = row;
           row._ep = ep;
           row.addEventListener('click', function () { playEp(ep); });
           row.addEventListener('longok', function () {
@@ -5939,6 +6084,31 @@ IPTV.VERSION = "1.2.41";
           updateEp(row);
           eps.appendChild(row);
         });
+        // Résumés et images manquants : TMDB (si clé), pour cette saison seulement
+        var forSeason = season;
+        if (IPTV.artwork && IPTV.artwork.hasTmdb()) IPTV.artwork.season(item, season).then(function (m) {
+          if (season !== forSeason || !root.isConnected) return;
+          Object.keys(m).forEach(function (n) {
+            var row = rows[n];
+            if (!row) return;
+            if (!row._plot.textContent && m[n].plot) row._plot.textContent = m[n].plot;
+            if (!row._hasShot && m[n].img) setShot(row, m[n].img);
+          });
+        });
+      }
+
+      // Vignette d'épisode ; sans image : l'affiche de la série en fond flouté
+      function setShot(row, url) {
+        var u = url || item.backdrop || item.cover || item.logo || '';
+        row._hasShot = !!url;
+        row._shot.classList.toggle('fallback', !url);
+        row._shot.style.backgroundImage = u ? urlCss(u) : 'none';
+        if (url) {
+          // Image cassée : retour à l'affiche floutée
+          var probe = new Image();
+          probe.onerror = function () { if (row._shot.style.backgroundImage === urlCss(url)) setShot(row, ''); };
+          probe.src = url;
+        }
       }
 
       function paintTabs() {
@@ -8318,7 +8488,7 @@ IPTV.VERSION = "1.2.41";
       if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
       L.check().then(null, function () { /* hors ligne : on réessaiera */ });
       ui.toast(t('lic.trialToast', { n: left }), 5000);
-    }
+    } else if (L.required()) L.verify().then(null, function () { /* hors ligne : licence gardée */ });
     continueBoot();
   };
 
