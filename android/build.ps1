@@ -21,6 +21,8 @@ $adb = "$Tools\sdk\platform-tools\adb.exe"
 # 1. Coquille : loader.js partagé avec Tizen, adresse du code distant
 $base = (Get-Content "$root\shell\remote-base.txt" -Raw).Trim()
 if (-not $base.EndsWith("/")) { $base += "/" }
+# Version publique : son propre code (docs/public/, mis à jour par node publish-public.js après validation à la maison)
+if ($Public) { $base += "public/" }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText("$assets\loader.js", (Get-Content "$root\shell\loader.js" -Raw -Encoding UTF8).Replace("__REMOTE_BASE__", $base), $utf8)
 
@@ -74,7 +76,7 @@ Copy-Item "$here\app\build\outputs\apk\release\app-release.apk" "$root\build\Mon
 Write-Host "APK : $root\build\MonIPTV.apk"
 if ($Public) {
   Copy-Item "$root\build\MonIPTV.apk" "$root\docs\tv.apk" -Force
-  Write-Host "Publié après push : ${base}tv.apk"
+  Write-Host "Publié après push : docs/tv.apk (code chargé depuis ${base})"
 }
 
 # 5. Installation sur le Chromecast (débogage USB activé ; accepter l'autorisation affichée sur la TV)

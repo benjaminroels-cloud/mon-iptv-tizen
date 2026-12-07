@@ -1,0 +1,45 @@
+#EXTM3U url-tvg="epg.xml"
+#EXTINF:-1 tvg-id="demo1" tvg-name="Démo Info" tvg-logo="https://placehold.co/200x200/1e88e5/ffffff/png?text=CH1" tvg-chno="1" group-title="Info",Démo Info
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-id="demo2" tvg-name="Démo Sport" tvg-logo="https://placehold.co/200x200/e53935/ffffff/png?text=CH2" tvg-chno="2" group-title="Sport",Démo Sport
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+#EXTINF:-1 tvg-id="demo3" tvg-name="Démo Jeunesse" tvg-logo="https://placehold.co/200x200/43a047/ffffff/png?text=CH3" tvg-chno="3" group-title="Jeunesse",Démo Jeunesse
+https://test-streams.mux.dev/tos_ismc/main.m3u8
+#EXTINF:-1 tvg-id="demo4" tvg-name="Démo Documentaires" tvg-logo="https://placehold.co/200x200/fb8c00/ffffff/png?text=CH4" tvg-chno="4" group-title="Documentaires",Démo Documentaires
+https://test-streams.mux.dev/tos_ismc/main.m3u8
+#EXTINF:-1 tvg-id="demo5" tvg-name="Démo Sport 2" tvg-logo="https://placehold.co/200x200/8e24aa/ffffff/png?text=CH5" tvg-chno="5" group-title="Sport",Démo Sport 2
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-id="demo6" tvg-name="Démo Jeunesse 2" tvg-logo="https://placehold.co/200x200/00897b/ffffff/png?text=CH6" tvg-chno="6" group-title="Jeunesse",Démo Jeunesse 2
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+#EXTINF:-1 tvg-id="film1" tvg-name="Le Lapin Géant (2008)" tvg-logo="https://placehold.co/400x600/1e88e5/ffffff/png?text=Le+Lapin+G%C3%A9ant+(2008)" tvg-type="movie" group-title="Films | Animation",Le Lapin Géant (2008)
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="film2" tvg-name="Les Petits Nuages (2014)" tvg-logo="https://placehold.co/400x600/fb8c00/ffffff/png?text=Les+Petits+Nuages+(2014)" tvg-type="movie" group-title="Films | Animation",Les Petits Nuages (2014)
+https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="film3" tvg-name="Cosmos Express (2031)" tvg-logo="https://placehold.co/400x600/8e24aa/ffffff/png?text=Cosmos+Express+(2031)" tvg-type="movie" group-title="Films | Science-fiction",Cosmos Express (2031)
+https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="film4" tvg-name="Robots en Fusion (2027)" tvg-logo="https://placehold.co/400x600/00897b/ffffff/png?text=Robots+en+Fusion+(2027)" tvg-type="movie" group-title="Films | Science-fiction",Robots en Fusion (2027)
+https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+#EXTINF:-1 tvg-id="film5" tvg-name="Poursuite à Lyon (2019)" tvg-logo="https://placehold.co/400x600/43a047/ffffff/png?text=Poursuite+%C3%A0+Lyon+(2019)" tvg-type="movie" group-title="Films | Action",Poursuite à Lyon (2019)
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="film6" tvg-name="Le Dernier Convoi (2022)" tvg-logo="https://placehold.co/400x600/e53935/ffffff/png?text=Le+Dernier+Convoi+(2022)" tvg-type="movie" group-title="Films | Action",Le Dernier Convoi (2022)
+https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="film7" tvg-name="Mini Dragons (2016)" tvg-logo="https://placehold.co/400x600/3949ab/ffffff/png?text=Mini+Dragons+(2016)" tvg-type="movie" group-title="Films Enfants",Mini Dragons (2016)
+https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="film8" tvg-name="Mon Ami l'Ours (2018)" tvg-logo="https://placehold.co/400x600/6d4c41/ffffff/png?text=Mon+Ami+l%27Ours+(2018)" tvg-type="movie" group-title="Films Enfants",Mon Ami l'Ours (2018)
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="pixel-s01e01" tvg-name="Les Aventures de Pixel S01 E01" tvg-logo="https://placehold.co/400x600/f4511e/ffffff/png?text=Les+Aventures+de+Pixel" tvg-type="series" group-title="Séries | Animation",Les Aventures de Pixel S01 E01
+https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="pixel-s01e02" tvg-name="Les Aventures de Pixel S01 E02" tvg-logo="https://placehold.co/400x600/f4511e/ffffff/png?text=Les+Aventures+de+Pixel" tvg-type="series" group-title="Séries | Animation",Les Aventures de Pixel S01 E02
+https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="pixel-s01e03" tvg-name="Les Aventures de Pixel S01 E03" tvg-logo="https://placehold.co/400x600/f4511e/ffffff/png?text=Les+Aventures+de+Pixel" tvg-type="series" group-title="Séries | Animation",Les Aventures de Pixel S01 E03
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="planete-s01e01" tvg-name="Planète Bleue S01 E01" tvg-logo="https://placehold.co/400x600/0277bd/ffffff/png?text=Pl%C3%A8te+Bleue" tvg-type="series" group-title="Séries | Documentaires",Planète Bleue S01 E01
+https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+#EXTINF:-1 tvg-id="planete-s01e02" tvg-name="Planète Bleue S01 E02" tvg-logo="https://placehold.co/400x600/0277bd/ffffff/png?text=Pl%C3%A8te+Bleue" tvg-type="series" group-title="Séries | Documentaires",Planète Bleue S01 E02
+https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="pixel-s02e01" tvg-name="Les Aventures de Pixel S02 E01" tvg-logo="https://placehold.co/400x600/f4511e/ffffff/png?text=Les+Aventures+de+Pixel" tvg-type="series" group-title="Séries | Animation",Les Aventures de Pixel S02 E01
+https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="pixel-s02e02" tvg-name="Les Aventures de Pixel S02 E02" tvg-logo="https://placehold.co/400x600/f4511e/ffffff/png?text=Les+Aventures+de+Pixel" tvg-type="series" group-title="Séries | Animation",Les Aventures de Pixel S02 E02
+https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4
+#EXTINF:-1 tvg-id="planete-s01e03" tvg-name="Planète Bleue S01 E03" tvg-logo="https://placehold.co/400x600/0277bd/ffffff/png?text=Pl%C3%A8te+Bleue" tvg-type="series" group-title="Séries | Documentaires",Planète Bleue S01 E03
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
