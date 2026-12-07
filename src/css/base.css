@@ -48,13 +48,15 @@ button { font: inherit; color: inherit; background: none; border: 0; outline: no
 input { font: inherit; color: inherit; outline: none; }
 img { display: block; }
 
-/* Seul le zoom est animé : animer l'ombre floue (40 px) redessine l'élément à chaque image sur la TV */
+/* Seul le zoom est animé : animer l'ombre floue redessine l'élément à chaque image sur la TV */
 [data-focus] { position: relative; outline: none; transition: transform 150ms; }
+/* Affiches : zoom instantané (mesuré sur la Samsung : le dessin, pas le code, faisait ~110 ms par flèche) */
+.poster[data-focus] { transition: none; }
 
-/* Focus très visible */
+/* Focus très visible (halo court : un flou de 40 px coûte cher à dessiner autour des grandes affiches) */
 .focused {
   transform: scale(1.08);
-  box-shadow: 0 0 0 6px #fff, 0 0 40px rgba(0, 176, 255, .8);
+  box-shadow: 0 0 0 6px #fff, 0 0 14px rgba(0, 176, 255, .9);
   z-index: 20;
 }
 
@@ -68,4 +70,4 @@ body.kid {
   --text2: #C9C2F0;
   background: linear-gradient(160deg, #1A0B3D 0%, #0B3D5C 100%);
 }
-body.kid .focused { box-shadow: 0 0 0 6px #fff, 0 0 44px rgba(255, 214, 0, .85); }
+body.kid .focused { box-shadow: 0 0 0 6px #fff, 0 0 14px rgba(255, 214, 0, .9); }
