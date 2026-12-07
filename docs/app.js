@@ -1,6 +1,6 @@
-/* IPTV 1.2.44 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.45 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.44";
+IPTV.VERSION = "1.2.45";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3623,44 +3623,62 @@ IPTV.VERSION = "1.2.44";
     return main + 2 * perp + 0.05 * centerPerp;
   }
 
+  // Le style calculé (visibility) coûte cher sur TV : on ne le lit que pour les éléments retenus, pas pour tout l'écran
+  function shown(el) { return window.getComputedStyle(el).visibility !== 'hidden'; }
+
   function move(dir) {
     var layer = nav.top();
     var root = layer ? layer.root : document.body;
-    var cands = focusables(root);
-    if (!cands.length) return;
-    if (!current || cands.indexOf(current) < 0) { nav.focusFirst(root); return; }
+    if (!current || !root.contains(current) || !visible(current)) { nav.focusFirst(root); return; }
     // Colonne de navigation (ex. menu latéral) : haut/bas restent dans la colonne
     var col = current.closest('[data-nav-column]');
     if (col) {
       if (dir === 'up' || dir === 'down') {
-        var inCol = cands.filter(function (x) { return col.contains(x); });
+        var inCol = focusables(col);
         inCol.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
         var ci = inCol.indexOf(current), nx = inCol[ci + (dir === 'down' ? 1 : -1)];
         if (nx) nav.focus(nx); // en butée : rien
         return;
       }
-      if (dir === 'right' && layer && layer._lastContent && layer._lastContent !== current &&
-          cands.indexOf(layer._lastContent) >= 0 && !col.contains(layer._lastContent)) {
-        nav.focus(layer._lastContent);
+      var lc = layer && layer._lastContent;
+      if (dir === 'right' && lc && lc !== current && root.contains(lc) && !col.contains(lc) && visible(lc)) {
+        nav.focus(lc);
         return;
       }
     }
-    // Hors menu : on n'entre dans une colonne (menu latéral) que par Gauche
-    if (!col && dir !== 'left') {
-      cands = cands.filter(function (x) { return !x.closest('[data-nav-column]'); });
-      if (!cands.length) return;
+    // Rangée horizontale : voisin direct dans la rangée, sans mesurer tout l'écran
+    if (!col && (dir === 'left' || dir === 'right') && current.parentNode && current.parentNode.closest('[data-scroll-x]')) {
+      var sib = current;
+      do { sib = dir === 'right' ? sib.nextElementSibling : sib.previousElementSibling; } while (sib && !sib.hasAttribute('data-focus'));
+      if (sib && visible(sib)) { nav.focus(sib); return; }
     }
+    // Haut/bas entre rangées empilées : seule la rangée voisine est mesurée (l'accueil compte des centaines d'affiches)
+    var scope = root, row = !col && (dir === 'up' || dir === 'down') ? current.closest('[data-row]') : null;
+    if (row && root.contains(row)) {
+      var nr = row;
+      do { nr = dir === 'down' ? nr.nextElementSibling : nr.previousElementSibling; } while (nr && !nr.hasAttribute('data-row'));
+      if (nr && nr.querySelector('[data-focus]') && nr.getClientRects().length) scope = nr;
+    }
+    var all = scope.querySelectorAll('[data-focus]');
     var c = current.getBoundingClientRect();
-    var best = null, bestD = Infinity, i, d;
-    for (i = 0; i < cands.length; i++) {
-      if (cands[i] === current) continue;
-      d = score(dir, c, cands[i].getBoundingClientRect());
-      if (d < bestD) { bestD = d; best = cands[i]; }
+    var ranked = [], i, x, r, d;
+    for (i = 0; i < all.length; i++) {
+      x = all[i];
+      if (x === current) continue;
+      // Hors menu : on n'entre dans une colonne (menu latéral) que par Gauche
+      if (!col && dir !== 'left' && x.closest('[data-nav-column]')) continue;
+      r = x.getBoundingClientRect();
+      if (!r.width && !r.height) continue; // non affiché
+      d = score(dir, c, r);
+      if (d < Infinity) ranked.push({ el: x, d: d });
     }
+    ranked.sort(function (a, b) { return a.d - b.d; });
+    var best = null;
+    for (i = 0; i < ranked.length && !best; i++) if (shown(ranked[i].el)) best = ranked[i].el;
     if (!best) return;
     if (dir === 'up' || dir === 'down') {
       var br = best.closest('[data-row]'), cr = current.closest('[data-row]');
-      if (br && br !== cr && br._navLast && br._navLast !== best && cands.indexOf(br._navLast) >= 0) best = br._navLast;
+      if (br && br !== cr && br._navLast && br._navLast !== best && br._navLast.isConnected && root.contains(br._navLast) && visible(br._navLast)) best = br._navLast;
     }
     nav.focus(best);
   }
@@ -5382,7 +5400,8 @@ IPTV.VERSION = "1.2.44";
         if (!root.isConnected) { bus.off('nav:focus', onFocus); return; }
         if (!f || !f._item || !rowsBox.contains(f)) return;
         clearTimeout(heroTimer);
-        heroTimer = setTimeout(function () { setHero(f._item); }, 90);
+        // Grande image du haut changée seulement à l'arrêt : en parcourant une rangée, la TV ne la redessine pas à chaque pas
+        heroTimer = setTimeout(function () { setHero(f._item); }, 250);
       }
       bus.on('nav:focus', onFocus);
 

@@ -50,7 +50,8 @@ button { font: inherit; color: inherit; background: none; border: 0; outline: no
 input { font: inherit; color: inherit; outline: none; }
 img { display: block; }
 
-[data-focus] { position: relative; outline: none; transition: transform 150ms, box-shadow 150ms; }
+/* Seul le zoom est animé : animer l'ombre floue (40 px) redessine l'élément à chaque image sur la TV */
+[data-focus] { position: relative; outline: none; transition: transform 150ms; }
 
 /* Focus très visible */
 .focused {

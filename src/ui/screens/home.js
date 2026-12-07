@@ -118,7 +118,8 @@
         if (!root.isConnected) { bus.off('nav:focus', onFocus); return; }
         if (!f || !f._item || !rowsBox.contains(f)) return;
         clearTimeout(heroTimer);
-        heroTimer = setTimeout(function () { setHero(f._item); }, 90);
+        // Grande image du haut changée seulement à l'arrêt : en parcourant une rangée, la TV ne la redessine pas à chaque pas
+        heroTimer = setTimeout(function () { setHero(f._item); }, 250);
       }
       bus.on('nav:focus', onFocus);
 
