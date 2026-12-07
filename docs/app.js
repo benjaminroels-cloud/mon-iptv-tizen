@@ -1,6 +1,6 @@
-/* IPTV 1.2.47 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.48 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.47";
+IPTV.VERSION = "1.2.48";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -5425,7 +5425,14 @@ IPTV.VERSION = "1.2.47";
         if (!item || item === curHero) return;
         curHero = item;
         var img = item.backdrop || item.cover || item.logo || '';
-        heroImg.style.backgroundImage = img ? 'url("' + String(img).replace(/"/g, '%22') + '")' : 'none';
+        // Grande image décodée à part (decode) avant d'être posée : la TV ne bloque plus les flèches pendant le décodage
+        if (!img) heroImg.style.backgroundImage = 'none';
+        else {
+          var pre = new Image(), url = 'url("' + String(img).replace(/"/g, '%22') + '")';
+          var put = function () { if (curHero === item) heroImg.style.backgroundImage = url; };
+          pre.src = img;
+          if (pre.decode) pre.decode().then(put, put); else { pre.onload = put; pre.onerror = put; }
+        }
         heroImg.classList.toggle('contain', item.kind === 'live');
         heroTitle.textContent = item.name || '';
         var meta = [];
@@ -5447,7 +5454,7 @@ IPTV.VERSION = "1.2.47";
         if (!f || !f._item || !rowsBox.contains(f)) return;
         clearTimeout(heroTimer);
         // Grande image du haut changée seulement à l'arrêt : en parcourant une rangée, la TV ne la redessine pas à chaque pas
-        heroTimer = setTimeout(function () { setHero(f._item); }, 250);
+        heroTimer = setTimeout(function () { setHero(f._item); }, 450);
       }
       bus.on('nav:focus', onFocus);
 
