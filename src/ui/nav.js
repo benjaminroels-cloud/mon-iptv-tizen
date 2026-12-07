@@ -230,6 +230,48 @@
   }
   nav.move = move;
 
+  /* ---------- diagnostic de fluidité (Paramètres → Mise à jour) ----------
+   * Pour chaque flèche : attente (touche en file car la TV était occupée), calcul (déplacement + focus),
+   * total jusqu'à l'image affichée (deux requestAnimationFrame). Médiane et maximum des 30 derniers appuis.
+   */
+  var perf = { on: false, list: [], box: null };
+  function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s.length ? s[s.length >> 1] : 0; }
+  function perfShow() {
+    if (!perf.box) {
+      perf.box = document.createElement('div');
+      perf.box.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:9999;padding:12px 18px;border-radius:12px;' +
+        'background:rgba(0,0,0,.85);color:#fff;font:24px/1.35 monospace;white-space:pre;pointer-events:none';
+      document.body.appendChild(perf.box);
+    }
+    var L = perf.list, last = L[L.length - 1];
+    function col(k) { return L.map(function (x) { return x[k]; }); }
+    perf.box.textContent = !last ? 'Diagnostic : appuyez sur les flèches' :
+      'Dernier : ' + last.tot + ' ms (attente ' + last.wait + ', calcul ' + last.js + ')\n' +
+      'Médiane : ' + med(col('tot')) + ' ms · max ' + Math.max.apply(null, col('tot')) + ' ms\n' +
+      'Calcul médian : ' + med(col('js')) + ' ms · attente médiane : ' + med(col('wait')) + ' ms\n' +
+      'Appuis : ' + L.length + ' · éléments : ' + document.querySelectorAll('[data-focus]').length;
+  }
+  function timedMove(dir, e) {
+    var t0 = performance.now();
+    var ts = e && e.timeStamp > 0 && e.timeStamp <= t0 ? e.timeStamp : t0;
+    move(dir);
+    var t1 = performance.now();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        perf.list.push({ wait: Math.round(t0 - ts), js: Math.round(t1 - t0), tot: Math.round(performance.now() - ts) });
+        if (perf.list.length > 30) perf.list.shift();
+        perfShow();
+      });
+    });
+  }
+  nav.perf = function (on) {
+    if (on === undefined) return perf.on;
+    perf.on = !!on; perf.list = [];
+    if (perf.on) perfShow();
+    else if (perf.box) { perf.box.parentNode.removeChild(perf.box); perf.box = null; }
+    return perf.on;
+  };
+
   // ---------- touches ----------
   function openKeyboard(inp) {
     if (!IPTV.ui || !IPTV.ui.keyboard) return;
@@ -295,7 +337,7 @@
     var layer = nav.top();
     if (code === KEYS.ENTER) { onEnterDown(e, layer); return; }
     if (layer && layer.onKey && layer.onKey(code, e) === true) { e.preventDefault(); return; }
-    if (DIRS[code]) { e.preventDefault(); move(DIRS[code]); return; }
+    if (DIRS[code]) { e.preventDefault(); if (perf.on) timedMove(DIRS[code], e); else move(DIRS[code]); return; }
     if (code === KEYS.BACK) { e.preventDefault(); doBack(layer); }
   }
 

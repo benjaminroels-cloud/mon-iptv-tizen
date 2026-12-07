@@ -89,6 +89,15 @@
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Diagnostic de fluidité : compteur en bas à droite (temps de chaque flèche), jusqu'au redémarrage
+        panel.appendChild(head(t('perf.title')));
+        panel.appendChild(note(t('perf.note')));
+        var pb = btn(t(nav.perf() ? 'perf.on' : 'perf.off'), nav.perf() ? 'on' : '', function () {
+          var on = nav.perf(!nav.perf());
+          pb.textContent = t(on ? 'perf.on' : 'perf.off');
+          pb.classList.toggle('on', on);
+        });
+        panel.appendChild(pb);
         // Version publique : état de la licence, achat possible pendant l'essai
         var L = IPTV.license;
         if (L.required()) {
