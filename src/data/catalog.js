@@ -142,6 +142,7 @@
     var m = /[([]\s*((?:19|20)\d{2})\s*[)\]]|\s((?:19|20)\d{2})\s*$/.exec(String(it.name || ''));
     return +it.year || (m ? +(m[1] || m[2]) : 0);
   }
+  catalog.yearOf = yearOf;
   catalog.copies = function (it) {
     var k = it && (it.kind === 'movie' || it.kind === 'series') ? contentKey(it) : '';
     if (!k) return [];

@@ -216,19 +216,25 @@
         var cur = null, i;
         if (info) for (i = 0; i < info.seasons.length; i++) if (info.seasons[i].num === season) cur = info.seasons[i];
         if (!cur || !cur.episodes.length) { eps.appendChild(el('div.dt-loading', { text: t('detail.noEpisodes') })); return; }
+        var rows = {};
         cur.episodes.forEach(function (ep) {
-          var sub = [];
-          if (ep.dur) sub.push(Math.round(ep.dur / 60) + ' min');
-          if (ep.plot) sub.push(ep.plot);
+          // Image de l'épisode : celle du serveur si elle lui est propre (sinon c'est l'affiche de la série), puis TMDB
+          var own = ep.logo && ep.logo !== item.logo && ep.logo !== item.poster ? ep.logo : '';
+          var shot = el('div.ep-shot', {}, [el('div.ep-num', { text: String(ep.episode) })]);
+          var plotEl = el('div.ep-plot', { text: ep.plot || '' });
           var row = el('button.ep', { 'data-focus': '', type: 'button', 'data-ep-id': ep.id }, [
-            el('div.ep-num', { text: String(ep.episode) }),
+            shot,
             el('div.ep-body', {}, [
               el('div.ep-name', { text: ep.name && !/^S\d+E\d+$/i.test(ep.name) ? ep.name : t('episode.n', { n: ep.episode }) }),
-              sub.length ? el('div.ep-sub', { text: sub.join('  ·  ') }) : null
+              ep.dur ? el('div.ep-sub', { text: Math.round(ep.dur / 60) + ' min' }) : null,
+              plotEl
             ]),
             el('div.ep-state'),
             el('div.ep-bar')
           ]);
+          row._shot = shot; row._plot = plotEl;
+          setShot(row, own);
+          rows[ep.episode] = row;
           row._ep = ep;
           row.addEventListener('click', function () { playEp(ep); });
           row.addEventListener('longok', function () {
@@ -241,6 +247,31 @@
           updateEp(row);
           eps.appendChild(row);
         });
+        // Résumés et images manquants : TMDB (si clé), pour cette saison seulement
+        var forSeason = season;
+        if (IPTV.artwork && IPTV.artwork.hasTmdb()) IPTV.artwork.season(item, season).then(function (m) {
+          if (season !== forSeason || !root.isConnected) return;
+          Object.keys(m).forEach(function (n) {
+            var row = rows[n];
+            if (!row) return;
+            if (!row._plot.textContent && m[n].plot) row._plot.textContent = m[n].plot;
+            if (!row._hasShot && m[n].img) setShot(row, m[n].img);
+          });
+        });
+      }
+
+      // Vignette d'épisode ; sans image : l'affiche de la série en fond flouté
+      function setShot(row, url) {
+        var u = url || item.backdrop || item.cover || item.logo || '';
+        row._hasShot = !!url;
+        row._shot.classList.toggle('fallback', !url);
+        row._shot.style.backgroundImage = u ? urlCss(u) : 'none';
+        if (url) {
+          // Image cassée : retour à l'affiche floutée
+          var probe = new Image();
+          probe.onerror = function () { if (row._shot.style.backgroundImage === urlCss(url)) setShot(row, ''); };
+          probe.src = url;
+        }
       }
 
       function paintTabs() {

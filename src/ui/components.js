@@ -562,6 +562,7 @@
       }
     }
     card.appendChild(box);
+    if (opts.rank) { card.classList.add('ranked'); card.appendChild(el('div.poster-rank', { text: String(opts.rank) })); }
     card.appendChild(el('div.poster-title', { text: name }));
     card._item = item;
     card._opts = opts;

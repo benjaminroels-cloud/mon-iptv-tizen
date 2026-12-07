@@ -1171,6 +1171,22 @@ test('licence : verify retire la licence seulement sur un « non » explicite du
   assert.equal(await L.verify(), false);
 });
 
+test('trending : top 10 = tendances TMDB présentes dans la playlist, dans leur ordre', () => {
+  const I = H.fresh(); I.store.migrate();
+  const m = (id, name, year) => ({ id, kind: 'movie', name, year, categoryId: 'c' });
+  const items = [m('a', 'FR | Dune : Deuxième partie (2024) 4K'), m('b', 'Oppenheimer', 2023), m('c', 'Lucky Luke (1984)'),
+    m('d', 'Wicked'), m('e', 'Oppenheimer (1990)')];
+  const list = [
+    { title: 'Wicked', original: 'Wicked', year: 2024 },
+    { title: 'Lucky Luke', original: 'Lucky Luke', year: 2026 }, // autre année : pas le même film
+    { title: 'Inconnu', original: 'Unknown', year: 2025 },
+    { title: 'Oppenheimer', original: 'Oppenheimer', year: 2023 },
+    { title: 'Dune : Deuxième partie', original: 'Dune: Part Two', year: 2024 }
+  ];
+  assert.deepEqual(I.trending.match(list, items).map((x) => x.id), ['d', 'b', 'a']);
+  assert.deepEqual(I.trending.top('movie'), []); // rien en mémoire (pas de clé TMDB) : rangée masquée
+});
+
 test('catalog.copies : même titre, autre année = pas une copie', () => {
   const I = H.fresh();
   const s = (id, name, year) => ({ id, kind: 'series', name, year, categoryId: 'c' });

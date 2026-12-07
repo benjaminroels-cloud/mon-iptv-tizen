@@ -13,6 +13,7 @@
     "data/catalog.js",
     "data/epg.js",
     "data/artwork.js",
+    "data/trending.js",
     "core/profiles.js",
     "core/kids.js",
     "core/watch.js",

@@ -64,6 +64,8 @@
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',
     'home.recent': 'Ajoutés récemment',
+    'home.topSeries': 'Top 10 des séries du moment',
+    'home.topMovies': 'Top 10 des films du moment',
     'home.favs': 'Mes favoris',
     'home.empty': 'Aucun contenu pour le moment',
 

@@ -4,7 +4,7 @@
   var ui = IPTV.ui, nav = IPTV.nav, bus = IPTV.bus;
   function t(k, v) { return IPTV.i18n.t(k, v); }
 
-  var BUS_EVENTS = ['catalog:updated', 'watch:changed', 'newcontent:changed', 'favs:changed', 'player:closed'];
+  var BUS_EVENTS = ['catalog:updated', 'watch:changed', 'newcontent:changed', 'favs:changed', 'player:closed', 'trending:updated'];
 
   // Contenu des rangées pour le profil courant
   function buildRows() {
@@ -40,6 +40,10 @@
     rows.push({ key: 'newSeasons', title: t('home.newSeasons'), items: list });
 
     rows.push({ key: 'reco', title: t('home.reco'), items: IPTV.reco.recommended(20) });
+
+    // Top 10 du moment (tendances TMDB de la semaine présentes dans la playlist), numérotés
+    rows.push({ key: 'topSeries', title: t('home.topSeries'), items: IPTV.trending.top('series', 10), ranked: true });
+    rows.push({ key: 'topMovies', title: t('home.topMovies'), items: IPTV.trending.top('movie', 10), ranked: true });
 
     IPTV.reco.becauseYouWatched(3).forEach(function (r, i) {
       rows.push({ key: 'because' + i, title: t('home.because', { title: r.title }), items: r.items });
@@ -132,6 +136,7 @@
           },
           itemOpts: function (item) {
             var o = {};
+            if (r.ranked) o.rank = r.items.indexOf(item) + 1;
             if (item.kind === 'live') o.size = 'channel';
             if (item._entry) {
               var e = item._entry;
@@ -226,6 +231,7 @@
       };
 
       fill();
+      IPTV.trending.refresh(); // liste de la semaine (12 h) : l'accueil se complète via 'trending:updated'
       return root;
     },
 

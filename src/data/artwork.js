@@ -201,6 +201,62 @@
     });
   };
 
+  /**
+   * Résumés et images des épisodes d'une saison (TMDB, si clé) : {numéro d'épisode: {plot, img}}.
+   * Complète ce que le serveur Xtream ne fournit pas (souvent ni résumé ni image propre à l'épisode).
+   * Mémorisé avec les affiches ; {} sans clé ou si la série est introuvable.
+   */
+  var TMDB_STILL = 'https://image.tmdb.org/t/p/w300';
+  artwork.hasTmdb = function () { return !!tmdbKey(); };
+  artwork.season = function (series, num) {
+    if (!series || !tmdbKey()) return Promise.resolve({});
+    return load().then(function () {
+      var e = map[series.id] || {}, k = 's' + num;
+      if (e[k] && Date.now() - e[k].t < RETRY_MS) return e[k].e;
+      function get(lang, id) {
+        return tmdbGet('tv/' + id + '/season/' + num, 'language=' + lang).then(function (d) { return d.episodes || []; });
+      }
+      return tmdbSearch(Object.assign({}, series, { kind: 'series' })).then(function (hit) {
+        if (!hit) return [];
+        return get('fr-FR', hit.id).then(function (eps) {
+          // Pas de résumé français : résumés anglais plutôt que rien
+          if (eps.length && !eps.some(function (x) { return x.overview; })) {
+            return get('en-US', hit.id).then(function (en) {
+              var o = {};
+              en.forEach(function (x) { o[x.episode_number] = x.overview; });
+              eps.forEach(function (x) { x.overview = o[x.episode_number] || ''; });
+              return eps;
+            }, function () { return eps; });
+          }
+          return eps;
+        });
+      }).then(function (eps) {
+        var out = {};
+        eps.forEach(function (x) { out[x.episode_number] = { plot: x.overview || '', img: x.still_path ? TMDB_STILL + x.still_path : '' }; });
+        map[series.id] = e;
+        e[k] = { e: out, t: Date.now() };
+        save();
+        return out;
+      }, function () { return {}; });
+    });
+  };
+
+  // Tendances de la semaine (TMDB) : [{title, original, year}] du plus regardé au moins regardé ; [] sans clé
+  artwork.trending = function (kind) {
+    var tv = kind === 'series';
+    function page(p) {
+      return tmdbGet('trending/' + (tv ? 'tv' : 'movie') + '/week', 'language=fr-FR&page=' + p)
+        .then(function (r) { return r.results || []; }, function () { return []; });
+    }
+    if (!tmdbKey()) return Promise.resolve([]);
+    return Promise.all([page(1), page(2), page(3)]).then(function (r) {
+      return r[0].concat(r[1], r[2]).map(function (x) {
+        var d = x.first_air_date || x.release_date || '';
+        return { title: x.name || x.title || '', original: x.original_name || x.original_title || '', year: +d.slice(0, 4) || 0 };
+      });
+    });
+  };
+
   artwork.init = load;
   IPTV.artwork = artwork;
 })(window.IPTV);

@@ -535,6 +535,113 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .lic-status { min-height: 44px; margin-top: 20px; color: #FFD54F; }
 .lic-qr { width: 420px; height: 420px; flex: 0 0 auto; border-radius: 24px; background: #fff; padding: 16px; }
 
+/* =====================================================================
+ * Transitions « cinéma » : ouverture de l'appli et choix du profil.
+ * Uniquement transform / opacity (+ will-change) : fluide même sur le Chromecast.
+ * ===================================================================== */
+
+/* ---------- Ouverture : reflet, halo, le logo traverse l'écran ---------- */
+.intro { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 400; pointer-events: none; overflow: hidden; }
+.intro-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--bg); }
+.intro-glow { position: absolute; left: 510px; top: 30px; width: 900px; height: 900px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, rgba(124, 77, 255, .75) 0%, rgba(0, 176, 255, .35) 38%, rgba(0, 176, 255, 0) 70%); will-change: transform, opacity; }
+.intro-logo { position: absolute; left: 780px; top: 300px; width: 360px; height: 360px; border-radius: 48px; overflow: hidden; will-change: transform, opacity; }
+.intro-logo img { width: 100%; height: 100%; display: block; }
+.intro-shine { position: absolute; top: -20%; left: 0; width: 45%; height: 140%; transform: translateX(-160%) skewX(-18deg);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); }
+
+@keyframes iGlow { 0% { opacity: 0; transform: scale(.4); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.2); } }
+@keyframes iShine { to { transform: translateX(330%) skewX(-18deg); } }
+@keyframes iLogo { 0% { transform: scale(1); } 38% { transform: scale(1.1); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(7); opacity: 0; } }
+@keyframes iBg { to { opacity: 0; } }
+.intro.play .intro-glow { animation: iGlow 1250ms cubic-bezier(.2, .7, .3, 1) forwards; }
+.intro.play .intro-shine { animation: iShine 620ms cubic-bezier(.5, 0, .3, 1) 120ms forwards; }
+.intro.play .intro-logo { animation: iLogo 1150ms cubic-bezier(.55, 0, .75, .3) 150ms forwards; }
+.intro.play .intro-bg { animation: iBg 520ms ease 760ms forwards; }
+.intro.out { opacity: 0; transition: opacity 400ms ease; }
+
+/* Écran des profils : caméra qui recule, titre qui tombe, profils qui surgissent */
+@keyframes camIn { from { opacity: 0; transform: scale(1.22); } }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-50px); } }
+@keyframes popIn { 0% { opacity: 0; transform: translateY(90px) scale(.7); } 65% { opacity: 1; transform: translateY(-10px) scale(1.04); } 100% { transform: none; } }
+@keyframes fadeIn2 { from { opacity: 0; } }
+.prof-screen.intro-in { animation: camIn 1000ms cubic-bezier(.16, 1, .3, 1) 760ms backwards; will-change: transform, opacity; }
+.prof-screen.intro-in .prof-title { animation: dropIn 700ms cubic-bezier(.16, 1, .3, 1) 980ms backwards; }
+.prof-screen.intro-in .prof-tile { animation: popIn 720ms cubic-bezier(.2, .8, .2, 1) 1080ms backwards; }
+.prof-screen.intro-in .prof-tile:nth-child(2) { animation-delay: 1160ms; }
+.prof-screen.intro-in .prof-tile:nth-child(3) { animation-delay: 1240ms; }
+.prof-screen.intro-in .prof-tile:nth-child(4) { animation-delay: 1320ms; }
+.prof-screen.intro-in .prof-tile:nth-child(n+5) { animation-delay: 1400ms; }
+.prof-screen.intro-in .prof-foot, .prof-screen.intro-in .prof-logo { animation: fadeIn2 600ms ease 1500ms backwards; }
+
+/* ---------- Choix du profil : l'avatar saute, une onde de couleur remplit l'écran, l'accueil apparaît ---------- */
+@keyframes avPop { 0% { transform: scale(1); } 45% { transform: scale(1.28); } 100% { transform: scale(1.18); } }
+@keyframes ringOut { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+.prof-tile.chosen { z-index: 30; }
+.prof-tile.chosen .prof-avatar { animation: avPop 420ms cubic-bezier(.2, .8, .2, 1) forwards; }
+.prof-tile.chosen::after { content: ''; position: absolute; left: 20px; top: 0; width: 220px; height: 220px; border-radius: 32px; border: 6px solid #fff;
+  animation: ringOut 520ms ease-out forwards; pointer-events: none; }
+.prof-screen.leaving .prof-title, .prof-screen.leaving .prof-foot, .prof-screen.leaving .prof-logo,
+.prof-screen.leaving .prof-tile:not(.chosen) { opacity: 0; transform: scale(.85); transition: opacity 300ms ease, transform 380ms ease; }
+
+.burst { position: absolute; z-index: 420; width: 240px; height: 240px; margin: -120px 0 0 -120px; border-radius: 50%; pointer-events: none;
+  background: var(--bg); box-shadow: 0 0 0 3px rgba(124, 77, 255, .5); transform: scale(0); will-change: transform, opacity; }
+@keyframes burstGo { from { transform: scale(0); } to { transform: scale(18); } }
+.burst.go { animation: burstGo 560ms cubic-bezier(.7, 0, .84, 0) forwards; }
+.burst.go.out { opacity: 0; transition: opacity 520ms ease; }
+
+/* Accueil vu à travers l'onde : zoom avant qui se pose, rangées qui arrivent */
+@keyframes homeIn { from { opacity: 0; transform: scale(1.14); } }
+@keyframes rowsUp { from { opacity: 0; transform: translateY(80px); } }
+.home.arrive { animation: homeIn 800ms cubic-bezier(.16, 1, .3, 1) backwards; will-change: transform, opacity; }
+.home.arrive .home-rows { animation: rowsUp 760ms cubic-bezier(.16, 1, .3, 1) 160ms backwards; }
+.home.arrive .menu { animation: fadeIn2 500ms ease 350ms backwards; }
+
+/* ---------- Attente après le choix du profil : la mascotte rebondit sur l'onde de couleur ----------
+ * Le rebond et l'ombre animent des éléments HTML (transform / opacity) : ils continuent même quand la TV calcule l'accueil.
+ * Antennes, yeux et sourire (dans le SVG) ajoutent de la vie quand la TV a du temps libre. */
+.waiter { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 430; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; animation: waitIn 380ms cubic-bezier(.16, 1, .3, 1) backwards;
+  /* même fond que l'écran des profils (body, base.css) */
+  background: radial-gradient(ellipse 60% 50% at 15% 0%, rgba(124, 77, 255, .22), transparent 70%), radial-gradient(ellipse 55% 50% at 100% 100%, rgba(0, 176, 255, .16), transparent 70%), var(--bg); }
+body.kid .waiter { background: linear-gradient(160deg, #1A0B3D 0%, #0B3D5C 100%); }
+.waiter.out { opacity: 0; transition: opacity 450ms ease; }
+@keyframes waitIn { from { opacity: 0; } }
+.waiter-bot, .waiter-text { animation: waitPop 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes waitPop { from { opacity: 0; transform: scale(.6); } }
+.waiter-bot { position: relative; width: 300px; height: 380px; }
+.waiter-jump { position: absolute; left: 0; top: 0; width: 300px; height: 300px; transform-origin: 50% 100%;
+  animation: botJump 1000ms cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
+.waiter-jump svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 10px 24px rgba(20, 10, 60, .45)); }
+.waiter-shadow { position: absolute; left: 75px; top: 330px; width: 150px; height: 26px; border-radius: 50%; background: rgba(124, 77, 255, .4);
+  animation: botShadow 1000ms cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform, opacity; }
+/* Rebond avec écrasement à l'atterrissage et petite rotation en l'air */
+@keyframes botJump {
+  0%   { transform: translateY(0) scale(1.14, .86); }
+  12%  { transform: translateY(0) scale(.94, 1.08); }
+  45%  { transform: translateY(-120px) scale(1, 1) rotate(-6deg); }
+  55%  { transform: translateY(-128px) scale(1, 1) rotate(5deg); }
+  88%  { transform: translateY(0) scale(.96, 1.05); }
+  100% { transform: translateY(0) scale(1.14, .86); }
+}
+@keyframes botShadow { 0%, 100% { transform: scale(1.1); opacity: .9; } 50% { transform: scale(.55); opacity: .35; } }
+/* Détails du visage (SVG) */
+.mascot-svg .m-ant { transform-box: fill-box; }
+.mascot-svg .m-ant-l { transform-origin: 100% 100%; animation: antL 500ms ease-in-out infinite alternate; }
+.mascot-svg .m-ant-r { transform-origin: 0 100%; animation: antR 500ms ease-in-out infinite alternate; }
+@keyframes antL { from { transform: rotate(-12deg); } to { transform: rotate(10deg); } }
+@keyframes antR { from { transform: rotate(12deg); } to { transform: rotate(-10deg); } }
+.mascot-svg .m-eyes { transform-box: fill-box; transform-origin: 50% 70%; animation: blink 2600ms infinite; }
+@keyframes blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.15); } }
+.mascot-svg .m-smile { transform-box: fill-box; transform-origin: 50% 0; animation: grin 1000ms ease-in-out infinite; }
+@keyframes grin { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12, 1.25); } }
+.waiter-text { margin-top: 10px; font-size: 40px; font-weight: 800; color: #fff; letter-spacing: .3px; text-shadow: 0 4px 18px rgba(20, 10, 60, .5); }
+.waiter-dots i { font-style: normal; animation: dot 1200ms infinite; }
+.waiter-dots i:nth-child(2) { animation-delay: 200ms; }
+.waiter-dots i:nth-child(3) { animation-delay: 400ms; }
+@keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+.lic-legal { font-size: 22px; color: var(--text2); line-height: 1.35; margin-top: -6px; }
+
 
 /* ---- css/player.css ---- */
 /* player.css — lecteur */
@@ -648,138 +755,31 @@ body.playing .toasts { visibility: visible; }
 .player-sleep { position: absolute; top: 60px; right: 90px; padding: 22px 36px; border-radius: 20px; background: rgba(11, 15, 26, .92); border: 3px solid #FFD54F; font-size: 32px; font-weight: 700; color: #fff; display: none; }
 .player-sleep.show { display: block; }
 
+/* Avance / retour rapide : bulle avec l'heure visée */
+.osd-barbox { position: relative; flex: 1 1 auto; display: flex; align-items: center; }
+.osd-barbox .osd-bar { width: 100%; }
+.osd-bubble { position: absolute; bottom: 30px; transform: translateX(-50%); padding: 8px 20px; border-radius: 14px; background: #fff; color: #0B0F1A;
+  font-size: 32px; font-weight: 800; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.osd-bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -10px; border: 10px solid transparent; border-bottom: 0; border-top-color: #fff; }
 
-/* ---- css/polish.css ---- */
-/* polish.css — finitions : typographie, mouvement, focus, profondeur.
- * Chargé en dernier (surcharge les autres feuilles). Les animations ne touchent qu'à opacity / transform :
- * le processeur graphique des TV (Samsung, Chromecast) les gère sans saccade. Pas de flou animé.
- * Langage du focus : un élément choisi « se soulève » (échelle + ombre) ; les boutons et listes passent en blanc. */
-:root {
-  --font: "Manrope", "Samsung One", "SamsungOneUI", Roboto, Tahoma, Arial, sans-serif;
-  --ease: cubic-bezier(.22, .8, .24, 1);
-  --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --t-fast: 160ms;
-  --t: 240ms;
-  --t-slow: 420ms;
-  --ring: 0 0 0 4px #fff;
-  --lift: 0 18px 40px rgba(0, 0, 0, .55);
-  --line: rgba(255, 255, 255, .08);
-  --glass: rgba(20, 25, 44, .94);
-  --ink: #0B0F1A;
-}
+/* Volume (▲ ▼ films/séries, ◀ ▶ direct) */
+.player-vol { position: absolute; right: 70px; top: 50%; margin-top: -190px; width: 110px; height: 380px; padding: 22px 0; border-radius: 55px;
+  background: rgba(11, 15, 26, .88); display: flex; flex-direction: column; align-items: center; opacity: 0; transform: translateX(30px);
+  transition: opacity 200ms ease, transform 250ms cubic-bezier(.16, 1, .3, 1); z-index: 6; }
+.player-vol.show { opacity: 1; transform: none; }
+.vol-icon { font-size: 40px; line-height: 1; }
+.vol-bar { position: relative; flex: 1 1 auto; width: 14px; margin: 18px 0; border-radius: 7px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.vol-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--grad); border-radius: 7px; }
+.vol-num { font-size: 32px; font-weight: 800; }
 
-html, body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-.row-title, .hero-title, .dt-title, .prof-title, .pe-title, .st-title, .br-title, .g-title, .sr-title, .lk-title,
-.popup-title, .setup-title, .lic-title, .osd-title { letter-spacing: -.6px; }
-.row-title { font-size: 34px; font-weight: 800; }
+/* Barre de progression sélectionnée (façon Prime Video) : barre épaisse, curseur rond */
+.osd-barbox.on .osd-bar { height: 16px; margin: 14px 0; border-radius: 8px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+.osd-knob { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px rgba(0, 176, 255, .45), 0 4px 14px rgba(0, 0, 0, .5); }
 
-/* ---------- Entrées ---------- */
-@keyframes scrIn { from { opacity: 0; transform: translateY(16px); } }
-@keyframes fadeIn { from { opacity: 0; } }
-@keyframes rise { from { opacity: 0; transform: translateY(28px) scale(.96); } }
-/* backwards : l'état de départ s'applique pendant le délai, puis la règle normale reprend (le focus garde son échelle) */
-.screen { animation: scrIn var(--t-slow) var(--ease-out) backwards; }
-
-/* ---------- Focus ---------- */
-[data-focus] { transition: transform var(--t) var(--ease), background-color var(--t-fast) linear, color var(--t-fast) linear, opacity var(--t-fast) linear; }
-.focused { transform: scale(1.06); box-shadow: var(--ring), var(--lift); }
-body.kid .focused { box-shadow: 0 0 0 5px #FFD600, var(--lift); }
-
-/* Boutons : capsules discrètes, blanches une fois choisies */
-.btn { border-radius: 40px; background: rgba(255, 255, 255, .08); border: 1px solid var(--line); font-weight: 700; letter-spacing: .2px; }
-.btn.primary { border-color: transparent; box-shadow: 0 8px 24px rgba(92, 77, 255, .35); }
-.btn.focused { transform: scale(1.05); background: #fff; color: var(--ink); border-color: #fff; box-shadow: var(--lift); }
-.btn.primary.focused { background: var(--grad); color: #fff; box-shadow: var(--ring), var(--lift); }
-.btn.on { background: rgba(124, 77, 255, .45); border-color: rgba(124, 77, 255, .8); }
-.btn.on.focused { background: #fff; color: var(--ink); }
-.btn.danger.focused { background: #FF5A5F; color: #fff; }
-.kb-key, .sr-key, .pin-key { border-radius: 18px; }
-
-/* Listes (catégories, rubriques, choix) : même langage */
-.br-cat.focused, .st-sec.focused { transform: scale(1.03); background: #fff; color: var(--ink); box-shadow: var(--lift); }
-.popup-item { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
-.popup-item.focused { transform: scale(1.02); background: #fff; color: var(--ink); box-shadow: var(--lift); }
-.popup-item.focused .popup-item-sub { color: #4A5272; }
-.pe-row, .st-row { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
-.pe-row.focused, .st-row.focused { transform: scale(1.02); background: #fff; color: var(--ink); box-shadow: var(--lift); }
-.pe-row.focused .pe-lbl, .st-row.focused .st-row-r { color: #4A5272; }
-.ep { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
-.ep.focused { transform: scale(1.02); background: #fff; color: var(--ink); box-shadow: var(--lift); }
-.ep.focused .ep-num, .ep.focused .ep-sub { color: #4A5272; }
-.ep.done.focused .ep-name { color: #4A5272; }
-.dt-tab { background: rgba(255, 255, 255, .08); transition: transform var(--t) var(--ease), background-color var(--t-fast) linear; }
-.dt-tab.focused { background: #fff; color: var(--ink); box-shadow: var(--lift); }
-.lk-chip { transition: transform var(--t) var(--ease), background-color var(--t-fast) linear, color var(--t-fast) linear; }
-.lk-chip.focused:not(.on) { background: #fff; color: var(--ink); border-color: #fff; }
-
-/* ---------- Affiches ---------- */
-.poster-img { background: linear-gradient(150deg, #1D2443, #11162A); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
-.poster-channel .poster-img { background: #ECEFF8; }
-.poster.focused { transform: scale(1.07); box-shadow: none; }
-.poster.focused .poster-img { box-shadow: var(--ring), var(--lift); }
-body.kid .poster.focused .poster-img { box-shadow: 0 0 0 5px #FFD600, var(--lift); }
-.poster-title { color: var(--text2); transition: color var(--t-fast) linear; }
-.poster.focused .poster-title { color: #fff; font-weight: 700; }
-img.fade { opacity: 0; transition: opacity var(--t-slow) var(--ease); }
-img.fade.in { opacity: 1; }
-.poster-fallback { background: linear-gradient(150deg, #2A2F5A, #171B33); color: #E6E9F8; letter-spacing: -.2px; }
-
-/* ---------- Accueil : image de fond en fondu enchaîné, texte qui glisse ---------- */
-.hero-img { opacity: 0; transition: opacity 600ms var(--ease); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 38%); mask-image: linear-gradient(90deg, transparent 0, #000 38%); }
-.hero-img.show { opacity: .85; }
-@keyframes heroTxt { from { opacity: 0; transform: translateX(-14px); } }
-.hero-text.swap { animation: heroTxt var(--t-slow) var(--ease-out) backwards; }
-.hero-meta { color: #B7BFDC; }
-.home-refresh { background: rgba(20, 25, 44, .7); border: 1px solid rgba(255, 255, 255, .18); transition: transform var(--t) var(--ease), background-color var(--t-fast) linear; }
-.home-refresh.focused { background: #fff; color: var(--ink); border-color: #fff; }
-
-/* ---------- Menu latéral ---------- */
-.menu { transition: width 260ms var(--ease); }
-.menu-bg { transition: opacity 260ms var(--ease); background: linear-gradient(90deg, #070A14 0%, #070A14 86%, rgba(7, 10, 20, .75) 100%); }
-.menu-item { transition: width 260ms var(--ease), transform var(--t) var(--ease), background-color var(--t-fast) linear, color var(--t-fast) linear; }
-.menu-label { transform: translateX(-12px); transition: opacity 220ms var(--ease), transform 300ms var(--ease-out); }
-.menu.open .menu-label { transform: none; }
-.menu-item.focused { transform: scale(1.03); background: #fff; color: var(--ink); box-shadow: var(--lift); }
-.menu-item.active.focused .menu-icon { color: #fff; }
-
-/* ---------- Profils : arrivée en cascade, avatar qui se soulève ---------- */
-.prof-title { animation: fadeIn 600ms var(--ease) backwards; }
-.prof-tile { animation: rise 560ms var(--ease-out) backwards; }
-.prof-tile:nth-child(2) { animation-delay: 50ms; }
-.prof-tile:nth-child(3) { animation-delay: 100ms; }
-.prof-tile:nth-child(4) { animation-delay: 150ms; }
-.prof-tile:nth-child(5) { animation-delay: 200ms; }
-.prof-tile:nth-child(6) { animation-delay: 250ms; }
-.prof-tile:nth-child(n+7) { animation-delay: 300ms; }
-.prof-avatar { box-shadow: 0 12px 30px rgba(0, 0, 0, .4); }
-.prof-tile.focused { transform: scale(1.08); box-shadow: none; }
-.prof-tile.focused .prof-avatar { box-shadow: var(--ring), var(--lift); }
-.prof-name { color: var(--text2); transition: color var(--t-fast) linear; }
-.prof-tile.focused .prof-name { color: #fff; }
-
-/* ---------- Fiche ---------- */
-.dt-bg { opacity: .42; animation: fadeIn 700ms var(--ease) backwards; }
-.dt-shade { background: linear-gradient(90deg, var(--bg) 18%, rgba(11, 15, 26, .7) 55%, rgba(11, 15, 26, .25) 100%), linear-gradient(0deg, var(--bg) 0%, rgba(11, 15, 26, 0) 45%); }
-.dt-poster { box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
-
-/* ---------- Fenêtres : fond qui s'assombrit, carte qui monte ---------- */
-.overlay { background: rgba(4, 6, 14, .78); transition: opacity var(--t) var(--ease); }
-.overlay > * { transform: translateY(22px) scale(.97); transition: transform var(--t-slow) var(--ease-out); }
-.overlay.in > * { transform: none; }
-.popup, .kb { background: linear-gradient(180deg, #1B2140, #141A2E); border: 1px solid var(--line); box-shadow: 0 30px 90px rgba(0, 0, 0, .7); }
-.popup-title { font-weight: 800; }
-
-/* ---------- Messages ---------- */
-.toast {
-  position: relative; padding: 20px 32px 20px 66px; border-radius: 20px; border: 1px solid var(--line); border-left: 1px solid var(--line);
-  background: var(--glass); font-weight: 600; transform: translateX(36px);
-  transition: opacity var(--t) var(--ease), transform var(--t-slow) var(--ease-out);
-}
-.toast::before { content: ''; position: absolute; left: 28px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 0 6px rgba(0, 176, 255, .18); }
-.toast.in { transform: none; }
-
-/* ---------- Divers ---------- */
-.spinner { border-color: rgba(255, 255, 255, .12); border-top-color: #fff; }
-.g-blk { transition: background-color var(--t-fast) linear; }
-.player-panel .panel-item.focused { background: #fff; color: var(--ink); }
+/* Miniature au-dessus du curseur (Chromecast) */
+.osd-bubble.thumb { display: flex; flex-direction: column; align-items: center; padding: 8px 8px 6px; border-radius: 16px; bottom: 34px; }
+.osd-tw { width: 384px; height: 216px; border-radius: 10px; overflow: hidden; background: #1E2540 linear-gradient(110deg, #1E2540 40%, #2A3358 50%, #1E2540 60%); }
+.osd-bubble.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 200ms ease; }
+.osd-bubble.thumb img.ok { opacity: 1; }
+.osd-bubble.thumb span { margin-top: 6px; }
 
