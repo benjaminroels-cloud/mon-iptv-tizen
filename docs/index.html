@@ -54,6 +54,38 @@
   .tv .row { display: flex; gap: 2%; }
   .tv .row b { flex: 1; aspect-ratio: 16/9; border-radius: 6px; background: rgba(255,255,255,.07); }
 
+  /* Points forts : rangées alternées texte + mini-maquette */
+  .why { display: grid; gap: 22px; }
+  .feat { display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; align-items: center; background: linear-gradient(160deg, var(--card2), var(--card)); border: 1px solid #2A3358; border-radius: 22px; padding: 28px; }
+  .feat:nth-child(even) .feat-txt { order: 2; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ok); margin-bottom: 6px; }
+  .feat h3 { font-size: clamp(22px, 3vw, 28px); line-height: 1.2; margin: 0 0 10px; }
+  .feat p { margin: 0 0 8px; color: #C9CEE6; }
+  .feat ul { margin: 6px 0 0; padding-left: 20px; color: #C9CEE6; }
+  .mock { background: #0B0F1A; border-radius: 14px; border: 6px solid #05070D; padding: 16px; font-size: 14px; }
+  .mock .lbl { font-weight: 700; margin: 0 0 8px; color: #fff; }
+  .mock .lbl + .lbl, .mock .strip + .lbl { margin-top: 14px; }
+  .strip { display: flex; gap: 8px; }
+  .strip i { flex: 1; aspect-ratio: 2/3; border-radius: 6px; position: relative; }
+  .strip.wide i { aspect-ratio: 16/9; }
+  .g1 { background: linear-gradient(160deg, #5E35B1, #1E88E5); } .g2 { background: linear-gradient(160deg, #00897B, #43A047); }
+  .g3 { background: linear-gradient(160deg, #E53935, #FB8C00); } .g4 { background: linear-gradient(160deg, #3949AB, #8E24AA); }
+  .g5 { background: linear-gradient(160deg, #546E7A, #26A69A); }
+  .rib { position: absolute; top: 6px; left: 0; padding: 1px 6px; border-radius: 0 4px 4px 0; font: 800 10px/1.5 system-ui, sans-serif; color: #0B0F1A; background: var(--ok); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.08); color: #D9DDF0; font-size: 13px; }
+  .chips span.on { background: linear-gradient(135deg, var(--b), var(--a)); color: #fff; }
+  .toast { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #1E2540; color: #fff; display: flex; gap: 10px; align-items: center; }
+  .toast b { color: var(--ok); }
+  .qrow { display: flex; gap: 6px; align-items: center; margin-top: 10px; color: var(--text2); }
+  .qrow span { padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,.08); color: #D9DDF0; }
+  .qrow span.sel { outline: 2px solid #fff; }
+  .devs { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: center; color: #D9DDF0; }
+  .devs .dev { flex: 1; background: #161B2E; border-radius: 10px; padding: 12px 6px; }
+  .devs .dev small { display: block; color: var(--text2); }
+  .devs .arrow { color: var(--ok); font-size: 22px; font-weight: 800; }
+  @media (max-width: 760px) { .feat { grid-template-columns: 1fr; padding: 20px; } .feat:nth-child(even) .feat-txt { order: 0; } }
+
   /* Installation */
   .steps { counter-reset: s; display: grid; gap: 14px; max-width: 760px; margin: 0 auto; }
   .step { counter-increment: s; display: flex; gap: 16px; align-items: flex-start; background: var(--card); border-radius: 16px; padding: 18px 20px; }
@@ -86,7 +118,7 @@
   <div class="wrap">
     <img src="logo.png" alt="Logo Mon IPTV">
     <h1>Mon IPTV</h1>
-    <p class="lead">Le lecteur IPTV simple et rapide pour votre <strong>Google TV</strong> et votre <strong>Android TV</strong>. Pensé pour la télécommande, pour toute la famille.</p>
+    <p class="lead">Le lecteur IPTV qui vous <strong>recommande quoi regarder</strong>, comme une plateforme de streaming. Pour votre <strong>Google TV</strong> et votre <strong>Android TV</strong>, pour toute la famille.</p>
     <div class="cta">
       <a class="btn" href="#installer">Installer gratuitement</a>
       <a class="btn ghost" href="#prix">7 jours d'essai, puis 6 €</a>
@@ -94,6 +126,85 @@
     <div class="tags"><span>Chromecast avec Google TV</span><span>Android TV</span><span>Xtream Codes</span><span>M3U</span><span>Sans publicité</span></div>
   </div>
 </header>
+
+<section id="pourquoi">
+  <div class="wrap">
+    <h2>Ce que les autres lecteurs ne font pas</h2>
+    <p class="sub">La plupart des lecteurs IPTV affichent une liste interminable. Mon IPTV vous aide à choisir.</p>
+    <div class="why">
+
+      <div class="feat">
+        <div class="feat-txt">
+          <div class="badge">Exclusif</div>
+          <h3>Des recommandations faites pour chaque profil</h3>
+          <p>Comme sur les grandes plateformes de streaming : Mon IPTV apprend ce que <strong>chaque membre de la famille</strong> aime et lui propose les bons films et séries de <strong>votre propre liste</strong>.</p>
+          <ul>
+            <li>Rangées « Recommandé pour vous » et « Parce que vous avez regardé… »</li>
+            <li>Basées sur les genres, acteurs, réalisateurs et époques que vous regardez</li>
+            <li>« Mes goûts » : choisissez vos styles dès le premier jour</li>
+            <li>Calculé sur la TV : rien n'est envoyé sur Internet</li>
+          </ul>
+        </div>
+        <div class="mock" aria-hidden="true">
+          <div class="lbl">Recommandé pour vous</div>
+          <div class="strip"><i class="g1"></i><i class="g3"></i><i class="g2"></i><i class="g4"></i><i class="g5"></i></div>
+          <div class="lbl">Parce que vous avez regardé <span style="color:var(--a)">votre dernière série</span></div>
+          <div class="strip"><i class="g4"></i><i class="g2"></i><i class="g5"></i><i class="g1"></i><i class="g3"></i></div>
+          <div class="lbl">Mes goûts</div>
+          <div class="chips"><span class="on">Comédie</span><span>Horreur</span><span class="on">Aventure</span><span class="on">Animation</span><span>Documentaire</span></div>
+        </div>
+      </div>
+
+      <div class="feat">
+        <div class="feat-txt">
+          <div class="badge">Automatique</div>
+          <h3>Prévenu quand votre série revient</h3>
+          <p>Nouvelle saison ou nouvel épisode d'une série que vous suivez : il apparaît en tête de l'accueil, avec un ruban « Nouveau ». Plus besoin de fouiller la liste chaque semaine.</p>
+          <p>Et « Reprendre la lecture » vous propose directement <strong>l'épisode suivant</strong>.</p>
+        </div>
+        <div class="mock" aria-hidden="true">
+          <div class="lbl">Nouvelles saisons pour vous</div>
+          <div class="strip"><i class="g3"><span class="rib">SAISON 3</span></i><i class="g1"><span class="rib">NOUVEAU</span></i><i class="g5"></i><i class="g2"></i></div>
+          <div class="lbl">Reprendre la lecture</div>
+          <div class="strip wide"><i class="g4"></i><i class="g2"></i><i class="g1"></i></div>
+        </div>
+      </div>
+
+      <div class="feat">
+        <div class="feat-txt">
+          <div class="badge">Moins d'écrans noirs</div>
+          <h3>Une version ne marche pas ? Il en essaie une autre</h3>
+          <p>Votre liste contient souvent plusieurs copies du même film ou de la même chaîne (HD, FHD, 4K…). Mon IPTV les <strong>regroupe en une seule vignette</strong>.</p>
+          <ul>
+            <li>Si une copie refuse de se lire, la lecture repart seule sur une autre</li>
+            <li>En direct, la qualité se choisit dans le bandeau et reste mémorisée pour chaque chaîne</li>
+          </ul>
+        </div>
+        <div class="mock" aria-hidden="true">
+          <div class="lbl">Ma chaîne</div>
+          <div class="qrow">Qualité <span>SD</span><span>HD</span><span class="sel">FHD</span><span>4K</span></div>
+          <div class="toast"><b>↻</b> Cette version ne se lit pas : lecture d'une autre version</div>
+        </div>
+      </div>
+
+      <div class="feat">
+        <div class="feat-txt">
+          <div class="badge">Plusieurs TV</div>
+          <h3>Commencez au salon, finissez dans la chambre</h3>
+          <p>Avec plusieurs appareils sur le même Wi-Fi, Mon IPTV <strong>synchronise</strong> la reprise de lecture, les « vu », les favoris, les profils et les catégories affichées. Directement entre vos appareils, sans compte en ligne.</p>
+        </div>
+        <div class="mock" aria-hidden="true">
+          <div class="devs">
+            <div class="dev">Salon<small>arrêté à 42 min</small></div>
+            <div class="arrow">⇄</div>
+            <div class="dev">Chambre<small>reprend à 42 min</small></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
 
 <section>
   <div class="wrap">
@@ -107,14 +218,14 @@
 
 <section id="fonctions">
   <div class="wrap">
-    <h2>Tout ce qu'il faut, rien de compliqué</h2>
+    <h2>Et tout le reste, sans rien de compliqué</h2>
     <p class="sub">Vous ajoutez votre propre liste IPTV, Mon IPTV s'occupe du reste.</p>
     <div class="grid">
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg></div><h3>Un profil par personne</h3><p>Historique, favoris et reprise séparés. Code PIN possible sur chaque profil.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></div><h3>Espace Enfant</h3><p>Seulement les dessins animés et programmes jeunesse. Sortie et réglages protégés par le PIN parent.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></div><h3>Reprise là où vous étiez</h3><p>Films et séries reprennent à la bonne minute. L'épisode suivant se lance tout seul.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M7 9h4M7 13h7"/></svg></div><h3>Direct et guide TV</h3><p>Programme en cours et suivant, zapping rapide, numéro de chaîne, choix de la qualité.</p></div>
-      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><h3>Recherche et nouveautés</h3><p>Trouvez un titre en quelques lettres. Les nouveaux épisodes de vos séries sont signalés.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><h3>Recherche rapide</h3><p>Trouvez un film, une série ou une chaîne en quelques lettres, au clavier de la télécommande.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></div><h3>Minuterie de veille</h3><p>De 10 minutes à 2 heures : la lecture s'arrête et l'appareil se met en veille.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div><h3>Catégories à votre goût</h3><p>Masquez ce qui ne vous intéresse pas, rangez le reste dans l'ordre voulu.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>Vos données restent chez vous</h3><p>Identifiants et historique sont gardés sur la TV. Aucun compte, aucun traceur.</p></div>
