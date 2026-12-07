@@ -1155,6 +1155,22 @@ test('licence : essai de 7 jours, code appareil, clés lic.* hors sauvegarde', (
   assert.equal(L.paid(), false);
 });
 
+test('licence : verify retire la licence seulement sur un « non » explicite du serveur', async () => {
+  const IPTV = H.fresh();
+  const L = IPTV.license;
+  const answer = (r) => { IPTV.util.fetchJSON = () => (r instanceof Error ? Promise.reject(r) : Promise.resolve(r)); };
+  IPTV.store.set('lic.paid', true);
+  answer(new Error('hors ligne'));
+  await assert.rejects(L.verify());
+  assert.equal(L.paid(), true);
+  answer({ error: 'Stripe 500' });
+  assert.equal(await L.verify(), true);
+  answer({ paid: true });
+  assert.equal(await L.verify(), true);
+  answer({ paid: false }); // licence reprise par un autre appareil (récupération par e-mail)
+  assert.equal(await L.verify(), false);
+});
+
 test('catalog.copies : même titre, autre année = pas une copie', () => {
   const I = H.fresh();
   const s = (id, name, year) => ({ id, kind: 'series', name, year, categoryId: 'c' });

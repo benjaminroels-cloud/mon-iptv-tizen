@@ -1,6 +1,6 @@
-/* IPTV 1.2.41 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.42 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.41";
+IPTV.VERSION = "1.2.42";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3284,6 +3284,16 @@ IPTV.VERSION = "1.2.41";
   license.check = function () {
     return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
       if (r && r.paid) store.set('lic.paid', true);
+      return license.paid();
+    });
+  };
+
+  // Licence déjà active : revérifiée au démarrage. Récupérer l'achat sur un 3e appareil retire la licence du plus ancien
+  // côté serveur ; sans cette vérification, l'ancien restait débloqué pour toujours. Seul un « non » explicite du serveur
+  // la retire (hors ligne ou erreur serveur : on garde), et l'effet vaut au lancement suivant.
+  license.verify = function () {
+    return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
+      if (r && r.paid === false && !r.error) store.del('lic.paid');
       return license.paid();
     });
   };
@@ -8318,7 +8328,7 @@ IPTV.VERSION = "1.2.41";
       if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
       L.check().then(null, function () { /* hors ligne : on réessaiera */ });
       ui.toast(t('lic.trialToast', { n: left }), 5000);
-    }
+    } else if (L.required()) L.verify().then(null, function () { /* hors ligne : licence gardée */ });
     continueBoot();
   };
 

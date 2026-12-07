@@ -52,6 +52,16 @@
     });
   };
 
+  // Licence déjà active : revérifiée au démarrage. Récupérer l'achat sur un 3e appareil retire la licence du plus ancien
+  // côté serveur ; sans cette vérification, l'ancien restait débloqué pour toujours. Seul un « non » explicite du serveur
+  // la retire (hors ligne ou erreur serveur : on garde), et l'effet vaut au lancement suivant.
+  license.verify = function () {
+    return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
+      if (r && r.paid === false && !r.error) store.del('lic.paid');
+      return license.paid();
+    });
+  };
+
   // Réinstallation : récupère l'achat avec l'e-mail donné au paiement
   license.restore = function (email) {
     return new Promise(function (resolve, reject) {

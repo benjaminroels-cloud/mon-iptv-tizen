@@ -15,7 +15,8 @@
   addEventListener('resize',fit);fit();
   window.IPTV = {};
   // ?public : version publique (licence) avec le faux serveur local (node server/license/dev-mock.mjs)
-  if (/[?&]public\b/.test(location.search)) window.LICENSE_BASE = 'http://localhost:8788';
+  // ?public=live : vrai serveur de licence (Stripe en mode test)
+  if (/[?&]public\b/.test(location.search) && !/[?&]public=live\b/.test(location.search)) window.LICENSE_BASE = 'http://localhost:8788';
   window.SHELL = {
     version: 'dev', shellVersion: 1, remoteBase: location.origin + '/docs/',
     checkUpdate: function(){ return Promise.resolve({version:'dev', updated:false}); }

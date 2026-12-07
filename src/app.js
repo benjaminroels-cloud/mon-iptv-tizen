@@ -106,7 +106,7 @@
       if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
       L.check().then(null, function () { /* hors ligne : on réessaiera */ });
       ui.toast(t('lic.trialToast', { n: left }), 5000);
-    }
+    } else if (L.required()) L.verify().then(null, function () { /* hors ligne : licence gardée */ });
     continueBoot();
   };
 
