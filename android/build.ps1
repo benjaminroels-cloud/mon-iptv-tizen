@@ -3,7 +3,7 @@
 # Outils attendus dans $Tools : jdk17\, sdk\ (cmdline-tools, platforms;android-34, build-tools;34.0.0, platform-tools), gradle\
 param(
   [switch]$Install,
-  [switch]$Public,   # APK publié (docs/tv.apk, téléchargeable par l'appli Downloader) : sans les avatars personnels
+  [switch]$Public,   # APK publié (site/tv.apk, téléchargeable par l'appli Downloader) : sans les avatars personnels
 
   [string]$Tv = "192.168.86.32",   # Chromecast (réseau Google Wifi)
   [string]$Tools = "$env:USERPROFILE\android-tools"
@@ -21,8 +21,8 @@ $adb = "$Tools\sdk\platform-tools\adb.exe"
 # 1. Coquille : loader.js partagé avec Tizen, adresse du code distant
 $base = (Get-Content "$root\shell\remote-base.txt" -Raw).Trim()
 if (-not $base.EndsWith("/")) { $base += "/" }
-# Version publique : son propre code (docs/public/, mis à jour par node publish-public.js après validation à la maison)
-if ($Public) { $base += "public/" }
+# Version publique : son propre site sans le nom du vendeur (https://moniptv.github.io/, mis à jour par node publish-public.js après validation à la maison)
+if ($Public) { $base = "https://moniptv.github.io/" }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText("$assets\loader.js", (Get-Content "$root\shell\loader.js" -Raw -Encoding UTF8).Replace("__REMOTE_BASE__", $base), $utf8)
 
@@ -75,8 +75,8 @@ New-Item -ItemType Directory -Force "$root\build" | Out-Null
 Copy-Item "$here\app\build\outputs\apk\release\app-release.apk" "$root\build\MonIPTV.apk" -Force
 Write-Host "APK : $root\build\MonIPTV.apk"
 if ($Public) {
-  Copy-Item "$root\build\MonIPTV.apk" "$root\docs\tv.apk" -Force
-  Write-Host "Publié après push : docs/tv.apk (code chargé depuis ${base})"
+  Copy-Item "$root\build\MonIPTV.apk" "$root\site\tv.apk" -Force
+  Write-Host "Publié par node publish-public.js : site/tv.apk (code chargé depuis ${base})"
 }
 
 # 5. Installation sur le Chromecast (débogage USB activé ; accepter l'autorisation affichée sur la TV)

@@ -13,7 +13,7 @@
 import qrcode from 'qrcode-generator';
 
 const MAX_DEVICES = 2;
-const LEGAL = 'https://benjaminroels-cloud.github.io/mon-iptv-tizen/legal.html';
+const LEGAL = 'https://moniptv.github.io/legal.html';
 const CODE_RE = /^[A-Z2-9]{8}$/; // code appareil généré par la TV (sans 0/O/1/I)
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
