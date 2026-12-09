@@ -51,16 +51,19 @@ Copy-Item "$root\shell\banner.png" "$draw\banner.png" -Force
 Copy-Item "$root\shell\logo.png" "$assets\logo.png" -Force
 
 # 3. Clé de signature locale (créée une fois ; la garder : une autre clé oblige à désinstaller l'appli)
-$ks = "$here\moniptv.keystore"
-$passFile = "$here\keystore.pass"
+# Version publique : sa propre cle (iptvbox.keystore), jamais celle de la version perso
+$ksName = if ($Public) { "iptvbox" } else { "moniptv" }
+$ks = "$here\$ksName.keystore"
+$passFile = "$here\$ksName.pass"
+if (-not $Public) { $passFile = "$here\keystore.pass" }
 if (-not (Test-Path $passFile)) {
   $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
   [IO.File]::WriteAllText($passFile, $pw, $utf8)
 }
 $env:MONIPTV_KS_PASS = (Get-Content $passFile -Raw).Trim()
 if (-not (Test-Path $ks)) {
-  & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -keystore $ks -alias moniptv -keyalg RSA -keysize 2048 -validity 36500 `
-    -storepass $env:MONIPTV_KS_PASS -keypass $env:MONIPTV_KS_PASS -dname "CN=Mon IPTV"
+  & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -keystore $ks -alias $ksName -keyalg RSA -keysize 2048 -validity 36500 `
+    -storepass $env:MONIPTV_KS_PASS -keypass $env:MONIPTV_KS_PASS -dname "CN=IPTV Box"
   if ($LASTEXITCODE) { throw "keytool a échoué" }
 }
 
@@ -68,7 +71,8 @@ if (-not (Test-Path $ks)) {
 [IO.File]::WriteAllText("$here\local.properties", "sdk.dir=" + ($env:ANDROID_HOME -replace '\\', '\\'), $utf8)
 Push-Location $here
 try {
-  & $gradle --no-daemon -q assembleRelease
+  $gp = @(); if ($Public) { $gp = @("-PpublicBuild") }
+  & $gradle --no-daemon -q @gp assembleRelease
   if ($LASTEXITCODE) { throw "gradle a échoué" }
 } finally { Pop-Location }
 New-Item -ItemType Directory -Force "$root\build" | Out-Null

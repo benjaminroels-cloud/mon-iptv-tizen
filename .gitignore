@@ -23,3 +23,5 @@ android/app/src/main/res/drawable/
 server/license/node_modules/
 server/license/.wrangler/
 server/license/.dev.vars
+android/iptvbox.keystore
+android/iptvbox.pass

@@ -58,7 +58,7 @@ public class RelayService extends Service {
         } else {
             nb = new Notification.Builder(this);
         }
-        Notification n = nb.setSmallIcon(R.drawable.icon).setContentTitle("Mon IPTV")
+        Notification n = nb.setSmallIcon(R.drawable.icon).setContentTitle(getApplicationInfo().loadLabel(getPackageManager()))
                 .setContentText("Synchronisation des TV active").setOngoing(true).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);

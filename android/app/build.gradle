@@ -2,18 +2,22 @@ plugins {
     id 'com.android.application'
 }
 
+// APK public (build.ps1 -Public) : autre identifiant, autre nom, autre cle de signature => s'installe a cote de la version perso
+def isPublic = project.hasProperty('publicBuild')
+
 android {
     namespace 'com.moniptv.tv'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.moniptv.tv'
+        applicationId isPublic ? 'com.iptvbox.app' : 'com.moniptv.tv'
+        manifestPlaceholders = [appLabel: isPublic ? 'IPTV Box' : 'Mon IPTV']
         minSdk 24
         targetSdk 34
         versionCode 1
         versionName '1.0'
         // MÃªme adresse que la coquille Tizen (shell/remote-base.txt)
-        buildConfigField 'String', 'REMOTE_BASE', '"https://benjaminroels-cloud.github.io/mon-iptv-tizen/"'
+        buildConfigField 'String', 'REMOTE_BASE', isPublic ? '"https://moniptv.github.io/"' : '"https://benjaminroels-cloud.github.io/mon-iptv-tizen/"'
     }
 
     buildFeatures { buildConfig true }
@@ -21,9 +25,9 @@ android {
     signingConfigs {
         // ClÃ© locale (android/moniptv.keystore, ignorÃ©e par git) : la mÃªme pour chaque mise Ã  jour de l'APK
         local {
-            storeFile file('../moniptv.keystore')
+            storeFile file(isPublic ? '../iptvbox.keystore' : '../moniptv.keystore')
             storePassword System.getenv('MONIPTV_KS_PASS') ?: ''
-            keyAlias 'moniptv'
+            keyAlias isPublic ? 'iptvbox' : 'moniptv'
             keyPassword System.getenv('MONIPTV_KS_PASS') ?: ''
         }
     }
