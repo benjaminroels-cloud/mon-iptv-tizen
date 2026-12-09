@@ -1,6 +1,6 @@
-/* IPTV 1.2.45 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.60 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.45";
+IPTV.VERSION = "1.2.60";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -311,6 +311,10 @@ IPTV.VERSION = "1.2.45";
     'home.reco': 'Recommandé pour vous',
     'home.because': 'Parce que vous avez regardé {title}',
     'home.recent': 'Ajoutés récemment',
+    'perf.title': 'Diagnostic de fluidité',
+    'perf.note': 'Affiche en bas à droite le temps de réaction de chaque flèche (en millisecondes). Se coupe au redémarrage de l\'app.',
+    'perf.on': 'Diagnostic : activé',
+    'perf.off': 'Diagnostic : désactivé',
     'home.topSeries': 'Top 10 des séries du moment',
     'home.topMovies': 'Top 10 des films du moment',
     'home.favs': 'Mes favoris',
@@ -452,7 +456,7 @@ IPTV.VERSION = "1.2.45";
     'lic.titleTrial': 'Essai gratuit : {n} jour(s) restant(s)',
     'lic.intro': 'Débloquez Mon IPTV à vie sur cette TV pour {price}, en une seule fois.',
     'lic.how': 'Scannez le QR code avec votre téléphone et payez : la TV se débloque toute seule.',
-    'lic.legal': 'En payant, vous demandez l’accès immédiat et renoncez au droit de rétractation (art. VI.53 CDE). Conditions : benjaminroels-cloud.github.io/mon-iptv-tizen/legal.html',
+    'lic.legal': 'En payant, vous demandez l’accès immédiat et renoncez au droit de rétractation (art. VI.53 CDE). Conditions : moniptv.github.io/legal.html',
     'lic.code': 'Code de cette TV : {code}',
     'lic.check': 'J\'ai payé : vérifier',
     'lic.restore': 'Déjà acheté ? Récupérer avec mon e-mail',
@@ -517,13 +521,36 @@ IPTV.VERSION = "1.2.45";
     'likes.save': 'Enregistrer',
     'likes.none': 'Aucun style choisi',
     'home.refresh': 'Mettre à jour la playlist',
-    'settings.tmdb': 'Affiches manquantes (TMDB)',
-    'settings.tmdbHint': 'Facultatif : collez une clé API gratuite de themoviedb.org (Compte → Paramètres → API) pour compléter les affiches manquantes.',
+    'settings.tmdb': 'Résumés, affiches et bandes-annonces (TMDB)',
+    'settings.tmdbHint': 'Facultatif et gratuit : connectez votre compte themoviedb.org pour afficher les résumés, les affiches manquantes et les bandes-annonces des films et séries.',
     'settings.tmdbKey': 'Clé API TMDB',
     'settings.tmdbSet': 'Clé enregistrée',
     'settings.tmdbNone': 'Aucune clé',
     'settings.tmdbSaved': 'Clé TMDB enregistrée : les affiches manquantes vont être recherchées',
     'settings.tmdbRemove': 'Supprimer la clé',
+    'sync.modeHub': 'Cette TV est : le relais (appuyer pour changer)',
+    'sync.modeClient': 'Cette TV est : connectée à une autre TV (appuyer pour changer)',
+    'sync.tutoTitle': 'Comment connecter deux TV ?',
+    'sync.t1': 'Les deux TV doivent être allumées et sur le même Wi-Fi. Ouvrez l\'appli une fois sur chacune.',
+    'sync.t2': 'Choisissez la TV qui sert de relais (la plus souvent allumée) : sur elle, laissez « Cette TV est : le relais » et notez l\'adresse affichée.',
+    'sync.t3': 'Sur l\'autre TV : Paramètres → Synchronisation, puis appuyez sur « Cette TV est : le relais » pour passer en « connectée à une autre TV ».',
+    'sync.t4': 'Toujours sur l\'autre TV : « Rechercher le Chromecast sur le Wi-Fi » (ou saisissez l\'adresse notée à l\'étape 2).',
+    'sync.t5': 'Activez la synchronisation puis « Synchroniser maintenant ». Reprise, « vu », favoris et profils sont ensuite partagés. Le relais doit être allumé.',
+    'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
+    'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
+    'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
+    'bk.tutoTitle': 'Comment changer de TV ? (garder profils, favoris et historique)',
+    'bk.t1': 'Les deux TV sont allumées, sur le même Wi-Fi, avec l\'appli ouverte sur chacune.',
+    'bk.t2': 'Sur la nouvelle TV : Paramètres → Sauvegarde → « Recevoir d\'une autre TV ». Elle affiche son adresse : notez-la.',
+    'bk.t3': 'Sur l\'ancienne TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez l\'adresse notée.',
+    'bk.t4': 'Sur la nouvelle TV, confirmez « Remplacer ». Les profils, favoris, « vu » et réglages sont copiés.',
+    'tmdb.qrNote': 'Scannez ce QR code avec l\'appareil photo de votre téléphone : il ouvre la page de TMDB où l\'on obtient la clé API.',
+    'tmdb.t1': 'Scannez le QR code ci-dessus avec votre téléphone. TMDB demande de vous connecter : connectez-vous, ou créez un compte gratuit (un e-mail à confirmer), puis rouvrez le QR code.',
+    'tmdb.t2': 'Sur la page API, demandez une clé (usage personnel). Besoin d\'aide pour le formulaire ? moniptv.github.io/tmdb donne les valeurs à copier.',
+    'tmdb.t3': 'Copiez la « Clé d\'API » (32 caractères), puis ici : « Clé API TMDB » et recopiez-la.',
+    'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
+    'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
+    'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'btn.trailer': 'Bande-annonce',
     'trailer.none': 'Aucune bande-annonce disponible pour ce titre',
     'trailer.loading': 'Chargement de la bande-annonce…',
@@ -648,7 +675,9 @@ IPTV.VERSION = "1.2.45";
     strings: strings,
     t: function (key, vars) {
       if (!Object.prototype.hasOwnProperty.call(strings, key)) return key;
-      return interpolate(strings[key], vars);
+      var out = interpolate(strings[key], vars);
+      // Version publique : le nom du produit est « IPTV Box » (« Mon IPTV » reste le nom de la version de la maison)
+      return window.SHELL_EDITION === 'public' && typeof out === 'string' ? out.replace(/Mon IPTV/g, 'IPTV Box') : out;
     }
   };
 })(window.IPTV);
@@ -1871,7 +1900,7 @@ IPTV.VERSION = "1.2.45";
 
   // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
   // Version publique (vendue) : jamais TMDB (usage commercial interdit sans licence TMDB)
-  function tmdbKey() { return IPTV.license && IPTV.license.required() ? '' : (settings().tmdbKey || '').trim(); }
+  function tmdbKey() { return (settings().tmdbKey || '').trim(); }
   function tmdbGet(path, query) {
     var key = tmdbKey();
     if (!key) return Promise.reject(new Error('pas de clé'));
@@ -3206,7 +3235,8 @@ IPTV.VERSION = "1.2.45";
   }
 
   // ---------- transport ----------
-  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
+  // Une TV Android est le relais, sauf si elle est réglée « se connecte à une autre TV » (deux Google TV ensemble)
+  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet) && store.get('sync.client', false) !== true; }
   function hubIp() { return store.get('sync.hub', ''); }
 
   function http(method, url, body, timeout) {
@@ -3228,6 +3258,7 @@ IPTV.VERSION = "1.2.45";
    */
   function ownIp() {
     try { if (window.webapis && webapis.network && webapis.network.getIp) return String(webapis.network.getIp() || ''); } catch (e) { /* pas d'API */ }
+    try { if (window.AndroidApp && AndroidApp.ip) return String(AndroidApp.ip() || ''); } catch (e2) { /* pas d'API */ }
     return '';
   }
   function subnetOf(ip) { var m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '')); return m ? m[1] : ''; }
@@ -3374,7 +3405,7 @@ IPTV.VERSION = "1.2.45";
    * Clés lic.* : propres à l'appareil, exclues des sauvegardes et transferts (store.exportAll/importAll).
    */
   var store = IPTV.store, util = IPTV.util;
-  var BASE = window.LICENSE_BASE || 'https://moniptv-licence.benjamin-roels.workers.dev'; // LICENSE_BASE : banc de dev
+  var BASE = window.LICENSE_BASE || 'https://moniptv-licence.mesapps.workers.dev'; // LICENSE_BASE : banc de dev
   var TRIAL_DAYS = 7, DAY = 86400000;
   var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans 0/O/1/I : lisible sur la TV
 
@@ -3684,6 +3715,48 @@ IPTV.VERSION = "1.2.45";
   }
   nav.move = move;
 
+  /* ---------- diagnostic de fluidité (Paramètres → Mise à jour) ----------
+   * Pour chaque flèche : attente (touche en file car la TV était occupée), calcul (déplacement + focus),
+   * total jusqu'à l'image affichée (deux requestAnimationFrame). Médiane et maximum des 30 derniers appuis.
+   */
+  var perf = { on: false, list: [], box: null };
+  function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s.length ? s[s.length >> 1] : 0; }
+  function perfShow() {
+    if (!perf.box) {
+      perf.box = document.createElement('div');
+      perf.box.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:9999;padding:12px 18px;border-radius:12px;' +
+        'background:rgba(0,0,0,.85);color:#fff;font:24px/1.35 monospace;white-space:pre;pointer-events:none';
+      document.body.appendChild(perf.box);
+    }
+    var L = perf.list, last = L[L.length - 1];
+    function col(k) { return L.map(function (x) { return x[k]; }); }
+    perf.box.textContent = !last ? 'Diagnostic : appuyez sur les flèches' :
+      'Dernier : ' + last.tot + ' ms (attente ' + last.wait + ', calcul ' + last.js + ')\n' +
+      'Médiane : ' + med(col('tot')) + ' ms · max ' + Math.max.apply(null, col('tot')) + ' ms\n' +
+      'Calcul médian : ' + med(col('js')) + ' ms · attente médiane : ' + med(col('wait')) + ' ms\n' +
+      'Appuis : ' + L.length + ' · éléments : ' + document.querySelectorAll('[data-focus]').length;
+  }
+  function timedMove(dir, e) {
+    var t0 = performance.now();
+    var ts = e && e.timeStamp > 0 && e.timeStamp <= t0 ? e.timeStamp : t0;
+    move(dir);
+    var t1 = performance.now();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        perf.list.push({ wait: Math.round(t0 - ts), js: Math.round(t1 - t0), tot: Math.round(performance.now() - ts) });
+        if (perf.list.length > 30) perf.list.shift();
+        perfShow();
+      });
+    });
+  }
+  nav.perf = function (on) {
+    if (on === undefined) return perf.on;
+    perf.on = !!on; perf.list = [];
+    if (perf.on) perfShow();
+    else if (perf.box) { perf.box.parentNode.removeChild(perf.box); perf.box = null; }
+    return perf.on;
+  };
+
   // ---------- touches ----------
   function openKeyboard(inp) {
     if (!IPTV.ui || !IPTV.ui.keyboard) return;
@@ -3749,7 +3822,7 @@ IPTV.VERSION = "1.2.45";
     var layer = nav.top();
     if (code === KEYS.ENTER) { onEnterDown(e, layer); return; }
     if (layer && layer.onKey && layer.onKey(code, e) === true) { e.preventDefault(); return; }
-    if (DIRS[code]) { e.preventDefault(); move(DIRS[code]); return; }
+    if (DIRS[code]) { e.preventDefault(); if (perf.on) timedMove(DIRS[code], e); else move(DIRS[code]); return; }
     if (code === KEYS.BACK) { e.preventDefault(); doBack(layer); }
   }
 
@@ -5256,7 +5329,7 @@ IPTV.VERSION = "1.2.45";
       }
 
       var demo = ui.button(t('setup.demo'), { class: 'btn' }, function () {
-        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint();
+        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint(); save(); // ajoute et charge directement (avant : il fallait deviner d'appuyer sur Enregistrer)
       });
       var buttons = el('div.se-buttons', {}, [
         ui.button(t('source.save'), { class: 'btn primary' }, save),
@@ -5379,7 +5452,14 @@ IPTV.VERSION = "1.2.45";
         if (!item || item === curHero) return;
         curHero = item;
         var img = item.backdrop || item.cover || item.logo || '';
-        heroImg.style.backgroundImage = img ? 'url("' + String(img).replace(/"/g, '%22') + '")' : 'none';
+        // Grande image décodée à part (decode) avant d'être posée : la TV ne bloque plus les flèches pendant le décodage
+        if (!img) heroImg.style.backgroundImage = 'none';
+        else {
+          var pre = new Image(), url = 'url("' + String(img).replace(/"/g, '%22') + '")';
+          var put = function () { if (curHero === item) heroImg.style.backgroundImage = url; };
+          pre.src = img;
+          if (pre.decode) pre.decode().then(put, put); else { pre.onload = put; pre.onerror = put; }
+        }
         heroImg.classList.toggle('contain', item.kind === 'live');
         heroTitle.textContent = item.name || '';
         var meta = [];
@@ -5401,7 +5481,7 @@ IPTV.VERSION = "1.2.45";
         if (!f || !f._item || !rowsBox.contains(f)) return;
         clearTimeout(heroTimer);
         // Grande image du haut changée seulement à l'arrêt : en parcourant une rangée, la TV ne la redessine pas à chaque pas
-        heroTimer = setTimeout(function () { setHero(f._item); }, 250);
+        heroTimer = setTimeout(function () { setHero(f._item); }, 450);
       }
       bus.on('nav:focus', onFocus);
 
@@ -6839,6 +6919,14 @@ IPTV.VERSION = "1.2.45";
       }
       function head(text) { return el('h2.st-h', { text: text }); }
       function note(text) { return el('p.st-note', { text: text }); }
+      // Mode d'emploi pas à pas affiché en bas d'une rubrique
+      function tuto(titleKey, keys) {
+        panel.appendChild(head(t(titleKey)));
+        // Chaque étape est focalisable : la télécommande descend étape par étape et le panneau défile avec le focus
+        keys.forEach(function (k, i) {
+          panel.appendChild(el('p.st-note.st-step', { 'data-focus': '', text: (i + 1) + '. ' + t(k) }));
+        });
+      }
 
       function reloadCatalog() {
         var ld = ui.loading(t('source.loading'));
@@ -6864,6 +6952,17 @@ IPTV.VERSION = "1.2.45";
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
+        // Diagnostic de fluidité (maison seulement, absent de la version publique)
+        if (!IPTV.license.required()) {
+        panel.appendChild(head(t('perf.title')));
+        panel.appendChild(note(t('perf.note')));
+        var pb = btn(t(nav.perf() ? 'perf.on' : 'perf.off'), nav.perf() ? 'on' : '', function () {
+          var on = nav.perf(!nav.perf());
+          pb.textContent = t(on ? 'perf.on' : 'perf.off');
+          pb.classList.toggle('on', on);
+        });
+        panel.appendChild(pb);
+        }
         // Version publique : état de la licence, achat possible pendant l'essai
         var L = IPTV.license;
         if (L.required()) {
@@ -6871,7 +6970,8 @@ IPTV.VERSION = "1.2.45";
           panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
           if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
         }
-        // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        // Canal Test (maison seulement, absent de la version publique) : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        if (!L.required()) {
         var beta = IPTV.app.betaWanted();
         panel.appendChild(head(t('beta.title')));
         panel.appendChild(note(t(IPTV.BETA ? 'beta.running' : 'beta.note')));
@@ -6880,6 +6980,7 @@ IPTV.VERSION = "1.2.45";
           ui.toast(t('beta.restart'), 3000);
           setTimeout(function () { location.reload(); }, 1500);
         }));
+        }
       };
 
       R.sources = function () {
@@ -6947,6 +7048,13 @@ IPTV.VERSION = "1.2.45";
             rerender('tmdbkey');
           }, 'tmdbrm'));
         }
+        // QR code vers la page guidée (fichier fixe publié avec le site ; absent hors ligne ou sur la version de la maison : masqué)
+        var qrImg = el('img.tmdb-qr', { src: IPTV.app.remoteBase() + 'tmdb-qr.svg', alt: '' });
+        var qrBox = el('div.st-step.tmdb-qrbox', { 'data-focus': '' }, [qrImg, el('div.st-note', { text: t('tmdb.qrNote') })]);
+        qrImg.addEventListener('error', function () { qrBox.style.display = 'none'; });
+        panel.appendChild(qrBox);
+        panel.appendChild(note(t('tmdb.attribution')));
+        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4']);
       };
 
       function catAction(kind, c) {
@@ -7233,6 +7341,14 @@ IPTV.VERSION = "1.2.45";
         var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
         panel.appendChild(head(t('sync.title')));
         panel.appendChild(note(t('sync.note')));
+        // Deux Google TV : l'une est le relais, l'autre se connecte à elle (réglage par TV)
+        if (window.AndroidApp && AndroidApp.syncGet) {
+          var asClient = IPTV.store.get('sync.client', false) === true;
+          panel.appendChild(btn(t(asClient ? 'sync.modeClient' : 'sync.modeHub'), '', function () {
+            IPTV.store.set('sync.client', !asClient);
+            rerender('sync-mode');
+          }, 'sync-mode'));
+        }
         if (S.isHub()) {
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
         } else {
@@ -7281,6 +7397,7 @@ IPTV.VERSION = "1.2.45";
           panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
             st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
         }
+        tuto('sync.tutoTitle', window.AndroidApp ? ['sync.t1', 'sync.t2', 'sync.t3', 'sync.t4', 'sync.t5'] : ['sync.s1', 'sync.s2', 'sync.s3']);
       };
 
       R.backup = function () {
@@ -7307,6 +7424,7 @@ IPTV.VERSION = "1.2.45";
             IPTV.app.importFromFile().then(afterImport, function (e) { ui.toast(errMsg(e), 5000); });
           }));
         }
+        if (IPTV.app.canReceive()) tuto('bk.tutoTitle', ['bk.t1', 'bk.t2', 'bk.t3', 'bk.t4']);
       };
 
       R.profile = function () {
@@ -7333,7 +7451,6 @@ IPTV.VERSION = "1.2.45";
       }
 
       SECTIONS.forEach(function (s) {
-        if (s.id === 'tmdb' && IPTV.license.required()) return; // version publique : pas de TMDB
         var b = el('button.st-sec' + (s.id === st.sec ? '.sel' : ''), { 'data-focus': '', type: 'button', 'data-sec': s.id, text: t(s.label) });
         b.addEventListener('click', function () {
           selectSection(s.id);

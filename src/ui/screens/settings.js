@@ -194,7 +194,7 @@
           }, 'tmdbrm'));
         }
         // QR code vers la page guidée (fichier fixe publié avec le site ; absent hors ligne ou sur la version de la maison : masqué)
-        var qrImg = el('img.tmdb-qr', { src: IPTV.app.remoteBase() + 'tmdb-qr.svg', alt: '' });
+        var qrImg = el('img.tmdb-qr', { src: IPTV.app.remoteBase() + 'tmdb-qr.svg?v=' + encodeURIComponent(IPTV.VERSION || ''), alt: '' });
         var qrBox = el('div.st-step.tmdb-qrbox', { 'data-focus': '' }, [qrImg, el('div.st-note', { text: t('tmdb.qrNote') })]);
         qrImg.addEventListener('error', function () { qrBox.style.display = 'none'; });
         panel.appendChild(qrBox);
