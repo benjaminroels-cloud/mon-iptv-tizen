@@ -1,5 +1,5 @@
 /*
- * Licence « Mon IPTV » (version publique) : Cloudflare Worker gratuit + Stripe Checkout.
+ * Licence « IPTV Box » (version publique) : Cloudflare Worker gratuit + Stripe Checkout.
  * Aucune clé dans le code : STRIPE_SECRET_KEY est un secret du Worker (tableau de bord Cloudflare).
  *
  * Parcours : la TV affiche un QR code (/qr?d=CODE) → le téléphone ouvre /buy?d=CODE → paiement Stripe
@@ -20,7 +20,7 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const html = (body, status = 200) => new Response(
   '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<title>Mon IPTV</title><body style="font:18px system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px;text-align:center">' +
+  '<title>IPTV Box</title><body style="font:18px system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px;text-align:center">' +
   body + '</body></html>', { status, headers: { ...cors, 'Content-Type': 'text/html; charset=utf-8' } });
 
 async function stripe(env, method, path, params) {
@@ -76,7 +76,7 @@ export default {
           'line_items[0][quantity]': '1',
           'line_items[0][price_data][currency]': 'eur',
           'line_items[0][price_data][unit_amount]': String(env.PRICE_CENTS || 600),
-          'line_items[0][price_data][product_data][name]': 'Mon IPTV : licence à vie (1 TV)',
+          'line_items[0][price_data][product_data][name]': 'IPTV Box : licence à vie (1 TV)',
           // Accès immédiat demandé, renonciation au droit de rétractation (art. VI.53, 13° CDE) : rappelé au-dessus du bouton Payer
           'custom_text[submit][message]': 'En payant, je demande l’accès immédiat à la licence et je reconnais perdre mon droit de rétractation une fois la licence activée. Conditions : ' + LEGAL,
           // Case à cocher des conditions : seulement si l'URL des conditions est renseignée dans Stripe (Paramètres → Détails publics)

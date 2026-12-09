@@ -148,7 +148,7 @@
       }
 
       var demo = ui.button(t('setup.demo'), { class: 'btn' }, function () {
-        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint();
+        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint(); save(); // ajoute et charge directement (avant : il fallait deviner d'appuyer sur Enregistrer)
       });
       var buttons = el('div.se-buttons', {}, [
         ui.button(t('source.save'), { class: 'btn primary' }, save),

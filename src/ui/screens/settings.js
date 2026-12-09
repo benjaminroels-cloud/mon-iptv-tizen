@@ -89,7 +89,8 @@
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
-        // Diagnostic de fluidité : compteur en bas à droite (temps de chaque flèche), jusqu'au redémarrage
+        // Diagnostic de fluidité (maison seulement, absent de la version publique)
+        if (!IPTV.license.required()) {
         panel.appendChild(head(t('perf.title')));
         panel.appendChild(note(t('perf.note')));
         var pb = btn(t(nav.perf() ? 'perf.on' : 'perf.off'), nav.perf() ? 'on' : '', function () {
@@ -98,6 +99,7 @@
           pb.classList.toggle('on', on);
         });
         panel.appendChild(pb);
+        }
         // Version publique : état de la licence, achat possible pendant l'essai
         var L = IPTV.license;
         if (L.required()) {
@@ -105,7 +107,8 @@
           panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
           if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
         }
-        // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        // Canal Test (maison seulement, absent de la version publique) : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        if (!L.required()) {
         var beta = IPTV.app.betaWanted();
         panel.appendChild(head(t('beta.title')));
         panel.appendChild(note(t(IPTV.BETA ? 'beta.running' : 'beta.note')));
@@ -114,6 +117,7 @@
           ui.toast(t('beta.restart'), 3000);
           setTimeout(function () { location.reload(); }, 1500);
         }));
+        }
       };
 
       R.sources = function () {

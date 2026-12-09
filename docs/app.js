@@ -1,6 +1,6 @@
-/* IPTV 1.2.49 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.52 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.49";
+IPTV.VERSION = "1.2.52";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -652,7 +652,9 @@ IPTV.VERSION = "1.2.49";
     strings: strings,
     t: function (key, vars) {
       if (!Object.prototype.hasOwnProperty.call(strings, key)) return key;
-      return interpolate(strings[key], vars);
+      var out = interpolate(strings[key], vars);
+      // Version publique : le nom du produit est « IPTV Box » (« Mon IPTV » reste le nom de la version de la maison)
+      return window.SHELL_EDITION === 'public' && typeof out === 'string' ? out.replace(/Mon IPTV/g, 'IPTV Box') : out;
     }
   };
 })(window.IPTV);
@@ -5302,7 +5304,7 @@ IPTV.VERSION = "1.2.49";
       }
 
       var demo = ui.button(t('setup.demo'), { class: 'btn' }, function () {
-        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint();
+        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint(); save(); // ajoute et charge directement (avant : il fallait deviner d'appuyer sur Enregistrer)
       });
       var buttons = el('div.se-buttons', {}, [
         ui.button(t('source.save'), { class: 'btn primary' }, save),
@@ -6917,7 +6919,8 @@ IPTV.VERSION = "1.2.49";
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
-        // Diagnostic de fluidité : compteur en bas à droite (temps de chaque flèche), jusqu'au redémarrage
+        // Diagnostic de fluidité (maison seulement, absent de la version publique)
+        if (!IPTV.license.required()) {
         panel.appendChild(head(t('perf.title')));
         panel.appendChild(note(t('perf.note')));
         var pb = btn(t(nav.perf() ? 'perf.on' : 'perf.off'), nav.perf() ? 'on' : '', function () {
@@ -6926,6 +6929,7 @@ IPTV.VERSION = "1.2.49";
           pb.classList.toggle('on', on);
         });
         panel.appendChild(pb);
+        }
         // Version publique : état de la licence, achat possible pendant l'essai
         var L = IPTV.license;
         if (L.required()) {
@@ -6933,7 +6937,8 @@ IPTV.VERSION = "1.2.49";
           panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
           if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
         }
-        // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        // Canal Test (maison seulement, absent de la version publique) : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        if (!L.required()) {
         var beta = IPTV.app.betaWanted();
         panel.appendChild(head(t('beta.title')));
         panel.appendChild(note(t(IPTV.BETA ? 'beta.running' : 'beta.note')));
@@ -6942,6 +6947,7 @@ IPTV.VERSION = "1.2.49";
           ui.toast(t('beta.restart'), 3000);
           setTimeout(function () { location.reload(); }, 1500);
         }));
+        }
       };
 
       R.sources = function () {

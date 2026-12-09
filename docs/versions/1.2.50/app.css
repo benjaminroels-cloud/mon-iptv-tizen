@@ -50,12 +50,15 @@ button { font: inherit; color: inherit; background: none; border: 0; outline: no
 input { font: inherit; color: inherit; outline: none; }
 img { display: block; }
 
-[data-focus] { position: relative; outline: none; transition: transform 150ms, box-shadow 150ms; }
+/* Seul le zoom est animé : animer l'ombre floue redessine l'élément à chaque image sur la TV */
+[data-focus] { position: relative; outline: none; transition: transform 150ms; }
+/* Affiches : zoom instantané (mesuré sur la Samsung : le dessin, pas le code, faisait ~110 ms par flèche) */
+.poster[data-focus] { transition: none; }
 
-/* Focus très visible */
+/* Focus très visible (halo court : un flou de 40 px coûte cher à dessiner autour des grandes affiches) */
 .focused {
   transform: scale(1.08);
-  box-shadow: 0 0 0 6px #fff, 0 0 40px rgba(0, 176, 255, .8);
+  box-shadow: 0 0 0 6px #fff, 0 0 14px rgba(0, 176, 255, .9);
   z-index: 20;
 }
 
@@ -69,7 +72,7 @@ body.kid {
   --text2: #C9C2F0;
   background: linear-gradient(160deg, #1A0B3D 0%, #0B3D5C 100%);
 }
-body.kid .focused { box-shadow: 0 0 0 6px #fff, 0 0 44px rgba(255, 214, 0, .85); }
+body.kid .focused { box-shadow: 0 0 0 6px #fff, 0 0 14px rgba(255, 214, 0, .9); }
 
 
 /* ---- css/components.css ---- */
@@ -105,6 +108,17 @@ body.kid .focused { box-shadow: 0 0 0 6px #fff, 0 0 44px rgba(255, 214, 0, .85);
 .poster-kid .poster-img { width: 300px; height: 450px; }
 .poster-kid .poster-title { font-size: 28px; font-weight: 700; }
 body.kid .poster-img { border: 4px solid rgba(255, 214, 0, .55); }
+/* Top 10 : grand numéro détouré à gauche de l'affiche, qui passe derrière elle */
+.poster.ranked { position: relative; box-sizing: content-box; padding-left: 118px; }
+.poster.ranked .poster-img { z-index: 1; }
+.poster-rank {
+  position: absolute; left: -4px; bottom: 58px; z-index: 0; pointer-events: none;
+  font-size: 250px; font-weight: 900; line-height: .8; letter-spacing: -24px;
+  /* Chiffre plein, sans contour : un contour sur 250 px est très lent à dessiner sur la Samsung (mesuré) */
+  color: rgba(255, 255, 255, .22);
+}
+.poster.ranked.focused { box-shadow: none; transform-origin: 70% 50%; }
+.poster.ranked.focused .poster-img { box-shadow: 0 0 0 6px #fff, 0 0 14px rgba(0, 176, 255, .9); }
 
 /* ---------- Badges ---------- */
 .badge { position: absolute; pointer-events: none; }
@@ -402,12 +416,18 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .dt-tab.sel { background: var(--grad); color: #fff; font-weight: 700; }
 .dt-tab-new { position: absolute; top: -12px; right: 6px; padding: 0 10px; border-radius: 6px; background: #E50914; color: #fff; font-size: 20px; font-weight: 800; line-height: 26px; }
 .dt-eps { position: absolute; left: 112px; right: 112px; top: 476px; bottom: 30px; overflow: hidden; padding: 12px 16px; }
-.ep { position: relative; display: flex; align-items: center; width: 100%; height: 96px; padding: 0 28px; margin-bottom: 12px; border-radius: var(--radius); background: var(--card2); overflow: hidden; }
-.ep.focused { transform: scale(1.03); }
-.ep-num { flex: 0 0 auto; width: 80px; font-size: 40px; font-weight: 800; color: var(--text2); }
+.ep { position: relative; display: flex; align-items: center; width: 100%; height: 176px; padding: 0 28px 0 16px; margin-bottom: 14px; border-radius: var(--radius); background: var(--card2); overflow: hidden; text-align: left; }
+.ep.focused { transform: scale(1.02); }
+/* Vignette 16:9 de l'épisode, numéro en bas à gauche */
+.ep-shot { position: relative; flex: 0 0 auto; width: 256px; height: 144px; margin-right: 26px; border-radius: 10px; overflow: hidden; background: var(--card) center / cover no-repeat; }
+.ep-shot.fallback::before { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(11, 15, 26, .55); }
+.ep-num { position: absolute; left: 0; bottom: 0; padding: 2px 12px; border-top-right-radius: 10px; background: rgba(0, 0, 0, .65); font-size: 26px; font-weight: 800; color: #fff; z-index: 1; }
+.ep-shot.fallback .ep-num { left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; padding: 0; background: none; font-size: 64px; }
 .ep-body { flex: 1 1 auto; min-width: 0; }
 .ep-name { font-size: 30px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ep-sub { margin-top: 2px; font-size: 24px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-sub { margin-top: 2px; font-size: 22px; color: var(--text2); }
+.ep-plot { margin-top: 6px; font-size: 22px; line-height: 1.3; color: #C9CEE6; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.ep-plot:empty { display: none; }
 .ep-state { flex: 0 0 auto; display: flex; align-items: center; margin-left: 20px; }
 .ep-check { width: 48px; height: 48px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; }
 .ep-corner { width: 0; height: 0; border-top: 44px solid #FFC400; border-left: 44px solid transparent; }
@@ -640,6 +660,7 @@ body.kid .waiter { background: linear-gradient(160deg, #1A0B3D 0%, #0B3D5C 100%)
 .waiter-dots i:nth-child(2) { animation-delay: 200ms; }
 .waiter-dots i:nth-child(3) { animation-delay: 400ms; }
 @keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+.lic-legal { font-size: 22px; color: var(--text2); line-height: 1.35; margin-top: -6px; }
 
 
 /* ---- css/player.css ---- */
@@ -770,4 +791,15 @@ body.playing .toasts { visibility: visible; }
 .vol-bar { position: relative; flex: 1 1 auto; width: 14px; margin: 18px 0; border-radius: 7px; background: rgba(255, 255, 255, .2); overflow: hidden; }
 .vol-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--grad); border-radius: 7px; }
 .vol-num { font-size: 32px; font-weight: 800; }
+
+/* Barre de progression sélectionnée (façon Prime Video) : barre épaisse, curseur rond */
+.osd-barbox.on .osd-bar { height: 16px; margin: 14px 0; border-radius: 8px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+.osd-knob { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px rgba(0, 176, 255, .45), 0 4px 14px rgba(0, 0, 0, .5); }
+
+/* Miniature au-dessus du curseur (Chromecast) */
+.osd-bubble.thumb { display: flex; flex-direction: column; align-items: center; padding: 8px 8px 6px; border-radius: 16px; bottom: 34px; }
+.osd-tw { width: 384px; height: 216px; border-radius: 10px; overflow: hidden; background: #1E2540 linear-gradient(110deg, #1E2540 40%, #2A3358 50%, #1E2540 60%); }
+.osd-bubble.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 200ms ease; }
+.osd-bubble.thumb img.ok { opacity: 1; }
+.osd-bubble.thumb span { margin-top: 6px; }
 

@@ -405,7 +405,9 @@
     strings: strings,
     t: function (key, vars) {
       if (!Object.prototype.hasOwnProperty.call(strings, key)) return key;
-      return interpolate(strings[key], vars);
+      var out = interpolate(strings[key], vars);
+      // Version publique : le nom du produit est « IPTV Box » (« Mon IPTV » reste le nom de la version de la maison)
+      return window.SHELL_EDITION === 'public' && typeof out === 'string' ? out.replace(/Mon IPTV/g, 'IPTV Box') : out;
     }
   };
 })(window.IPTV);

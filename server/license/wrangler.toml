@@ -1,4 +1,4 @@
-# Worker de licence « Mon IPTV » (offre gratuite Cloudflare). Secret à définir dans le tableau de bord ou :
+# Worker de licence « IPTV Box » (offre gratuite Cloudflare). Secret à définir dans le tableau de bord ou :
 #   npx wrangler secret put STRIPE_SECRET_KEY   (clé « sk_test_… » pour les essais, « sk_live_… » ensuite)
 name = "moniptv-licence"
 main = "src/index.js"
