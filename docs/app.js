@@ -1,6 +1,6 @@
-/* IPTV 1.2.56 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.57 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.56";
+IPTV.VERSION = "1.2.57";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -543,6 +543,11 @@ IPTV.VERSION = "1.2.56";
     'tmdb.t2': 'Sur cette page, affichez la clé en gros, groupée par 4 caractères.',
     'tmdb.t3': 'Ici, appuyez sur « Clé API TMDB » et recopiez la clé.',
     'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
+    'bk.tutoTitle': 'Comment changer de TV ? (garder profils, favoris et historique)',
+    'bk.t1': 'Les deux TV sont allumées, sur le même Wi-Fi, avec l\'appli ouverte sur chacune.',
+    'bk.t2': 'Sur la nouvelle TV : Paramètres → Sauvegarde → « Recevoir d\'une autre TV ». Elle affiche son adresse : notez-la.',
+    'bk.t3': 'Sur l\'ancienne TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez l\'adresse notée.',
+    'bk.t4': 'Sur la nouvelle TV, confirmez « Remplacer ». Les profils, favoris, « vu » et réglages sont copiés.',
     'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
     'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'btn.trailer': 'Bande-annonce',
@@ -7413,6 +7418,7 @@ IPTV.VERSION = "1.2.56";
             IPTV.app.importFromFile().then(afterImport, function (e) { ui.toast(errMsg(e), 5000); });
           }));
         }
+        if (IPTV.app.canReceive()) tuto('bk.tutoTitle', ['bk.t1', 'bk.t2', 'bk.t3', 'bk.t4']);
       };
 
       R.profile = function () {
