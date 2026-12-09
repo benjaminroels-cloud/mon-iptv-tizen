@@ -1,6 +1,6 @@
-/* IPTV 1.2.52 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.53 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.52";
+IPTV.VERSION = "1.2.53";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -521,13 +521,30 @@ IPTV.VERSION = "1.2.52";
     'likes.save': 'Enregistrer',
     'likes.none': 'Aucun style choisi',
     'home.refresh': 'Mettre à jour la playlist',
-    'settings.tmdb': 'Affiches manquantes (TMDB)',
-    'settings.tmdbHint': 'Facultatif : collez une clé API gratuite de themoviedb.org (Compte → Paramètres → API) pour compléter les affiches manquantes.',
+    'settings.tmdb': 'Résumés, affiches et bandes-annonces (TMDB)',
+    'settings.tmdbHint': 'Facultatif et gratuit : connectez votre compte themoviedb.org pour afficher les résumés, les affiches manquantes et les bandes-annonces des films et séries.',
     'settings.tmdbKey': 'Clé API TMDB',
     'settings.tmdbSet': 'Clé enregistrée',
     'settings.tmdbNone': 'Aucune clé',
     'settings.tmdbSaved': 'Clé TMDB enregistrée : les affiches manquantes vont être recherchées',
     'settings.tmdbRemove': 'Supprimer la clé',
+    'sync.modeHub': 'Cette TV est : le relais (appuyer pour changer)',
+    'sync.modeClient': 'Cette TV est : connectée à une autre TV (appuyer pour changer)',
+    'sync.tutoTitle': 'Comment connecter deux TV ?',
+    'sync.t1': 'Les deux TV doivent être allumées et sur le même Wi-Fi. Ouvrez l\'appli une fois sur chacune.',
+    'sync.t2': 'Choisissez la TV qui sert de relais (la plus souvent allumée) : sur elle, laissez « Cette TV est : le relais » et notez l\'adresse affichée.',
+    'sync.t3': 'Sur l\'autre TV : Paramètres → Synchronisation, puis appuyez sur « Cette TV est : le relais » pour passer en « connectée à une autre TV ».',
+    'sync.t4': 'Toujours sur l\'autre TV : « Rechercher le Chromecast sur le Wi-Fi » (ou saisissez l\'adresse notée à l\'étape 2).',
+    'sync.t5': 'Activez la synchronisation puis « Synchroniser maintenant ». Reprise, « vu », favoris et profils sont ensuite partagés. Le relais doit être allumé.',
+    'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
+    'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
+    'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
+    'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
+    'tmdb.t1': 'Sur un téléphone ou un ordinateur, ouvrez themoviedb.org et créez un compte gratuit (adresse e-mail à confirmer).',
+    'tmdb.t2': 'Connecté, ouvrez votre profil → Paramètres → API, puis demandez une clé (usage personnel, nom d\'appli libre).',
+    'tmdb.t3': 'Copiez la « Clé d\'API » (ou le « Jeton d\'accès en lecture »), longue suite de lettres et de chiffres.',
+    'tmdb.t4': 'Ici, appuyez sur « Clé API TMDB » et saisissez ou collez la clé. Astuce : envoyez-vous la clé par message pour la copier-coller depuis un téléphone.',
+    'tmdb.t5': 'Les résumés, les affiches manquantes et le bouton « Bande-annonce » apparaissent alors sur les fiches des films et séries.',
     'btn.trailer': 'Bande-annonce',
     'trailer.none': 'Aucune bande-annonce disponible pour ce titre',
     'trailer.loading': 'Chargement de la bande-annonce…',
@@ -3212,7 +3229,8 @@ IPTV.VERSION = "1.2.52";
   }
 
   // ---------- transport ----------
-  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
+  // Une TV Android est le relais, sauf si elle est réglée « se connecte à une autre TV » (deux Google TV ensemble)
+  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet) && store.get('sync.client', false) !== true; }
   function hubIp() { return store.get('sync.hub', ''); }
 
   function http(method, url, body, timeout) {
@@ -3234,6 +3252,7 @@ IPTV.VERSION = "1.2.52";
    */
   function ownIp() {
     try { if (window.webapis && webapis.network && webapis.network.getIp) return String(webapis.network.getIp() || ''); } catch (e) { /* pas d'API */ }
+    try { if (window.AndroidApp && AndroidApp.ip) return String(AndroidApp.ip() || ''); } catch (e2) { /* pas d'API */ }
     return '';
   }
   function subnetOf(ip) { var m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '')); return m ? m[1] : ''; }
@@ -6894,6 +6913,11 @@ IPTV.VERSION = "1.2.52";
       }
       function head(text) { return el('h2.st-h', { text: text }); }
       function note(text) { return el('p.st-note', { text: text }); }
+      // Mode d'emploi pas à pas affiché en bas d'une rubrique
+      function tuto(titleKey, keys) {
+        panel.appendChild(head(t(titleKey)));
+        keys.forEach(function (k, i) { panel.appendChild(note((i + 1) + '. ' + t(k))); });
+      }
 
       function reloadCatalog() {
         var ld = ui.loading(t('source.loading'));
@@ -7015,6 +7039,7 @@ IPTV.VERSION = "1.2.52";
             rerender('tmdbkey');
           }, 'tmdbrm'));
         }
+        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4', 'tmdb.t5']);
       };
 
       function catAction(kind, c) {
@@ -7301,6 +7326,14 @@ IPTV.VERSION = "1.2.52";
         var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
         panel.appendChild(head(t('sync.title')));
         panel.appendChild(note(t('sync.note')));
+        // Deux Google TV : l'une est le relais, l'autre se connecte à elle (réglage par TV)
+        if (window.AndroidApp && AndroidApp.syncGet) {
+          var asClient = IPTV.store.get('sync.client', false) === true;
+          panel.appendChild(btn(t(asClient ? 'sync.modeClient' : 'sync.modeHub'), '', function () {
+            IPTV.store.set('sync.client', !asClient);
+            rerender('sync-mode');
+          }, 'sync-mode'));
+        }
         if (S.isHub()) {
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
         } else {
@@ -7349,6 +7382,7 @@ IPTV.VERSION = "1.2.52";
           panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
             st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
         }
+        tuto('sync.tutoTitle', window.AndroidApp ? ['sync.t1', 'sync.t2', 'sync.t3', 'sync.t4', 'sync.t5'] : ['sync.s1', 'sync.s2', 'sync.s3']);
       };
 
       R.backup = function () {

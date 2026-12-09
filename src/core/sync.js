@@ -170,7 +170,8 @@
   }
 
   // ---------- transport ----------
-  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
+  // Une TV Android est le relais, sauf si elle est réglée « se connecte à une autre TV » (deux Google TV ensemble)
+  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet) && store.get('sync.client', false) !== true; }
   function hubIp() { return store.get('sync.hub', ''); }
 
   function http(method, url, body, timeout) {
@@ -192,6 +193,7 @@
    */
   function ownIp() {
     try { if (window.webapis && webapis.network && webapis.network.getIp) return String(webapis.network.getIp() || ''); } catch (e) { /* pas d'API */ }
+    try { if (window.AndroidApp && AndroidApp.ip) return String(AndroidApp.ip() || ''); } catch (e2) { /* pas d'API */ }
     return '';
   }
   function subnetOf(ip) { var m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '')); return m ? m[1] : ''; }

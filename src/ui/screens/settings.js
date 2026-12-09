@@ -64,6 +64,11 @@
       }
       function head(text) { return el('h2.st-h', { text: text }); }
       function note(text) { return el('p.st-note', { text: text }); }
+      // Mode d'emploi pas à pas affiché en bas d'une rubrique
+      function tuto(titleKey, keys) {
+        panel.appendChild(head(t(titleKey)));
+        keys.forEach(function (k, i) { panel.appendChild(note((i + 1) + '. ' + t(k))); });
+      }
 
       function reloadCatalog() {
         var ld = ui.loading(t('source.loading'));
@@ -185,6 +190,7 @@
             rerender('tmdbkey');
           }, 'tmdbrm'));
         }
+        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4', 'tmdb.t5']);
       };
 
       function catAction(kind, c) {
@@ -471,6 +477,14 @@
         var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
         panel.appendChild(head(t('sync.title')));
         panel.appendChild(note(t('sync.note')));
+        // Deux Google TV : l'une est le relais, l'autre se connecte à elle (réglage par TV)
+        if (window.AndroidApp && AndroidApp.syncGet) {
+          var asClient = IPTV.store.get('sync.client', false) === true;
+          panel.appendChild(btn(t(asClient ? 'sync.modeClient' : 'sync.modeHub'), '', function () {
+            IPTV.store.set('sync.client', !asClient);
+            rerender('sync-mode');
+          }, 'sync-mode'));
+        }
         if (S.isHub()) {
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
         } else {
@@ -519,6 +533,7 @@
           panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
             st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
         }
+        tuto('sync.tutoTitle', window.AndroidApp ? ['sync.t1', 'sync.t2', 'sync.t3', 'sync.t4', 'sync.t5'] : ['sync.s1', 'sync.s2', 'sync.s3']);
       };
 
       R.backup = function () {
