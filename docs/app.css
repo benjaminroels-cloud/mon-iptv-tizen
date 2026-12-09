@@ -496,6 +496,8 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .st-h { font-size: 40px; margin-bottom: 22px; }
 .st-big { font-size: 34px; margin-bottom: 26px; }
 .st-note { font-size: 26px; color: var(--text2); margin-bottom: 16px; line-height: 1.35; }
+.st-step { padding: 10px 16px; border-radius: 14px; border: 2px solid transparent; }
+.st-step.focused { background: var(--a1); color: #fff; border-color: #fff; }
 .st-tabs { display: flex; flex-wrap: wrap; margin-bottom: 18px; }
 .st-tabs .btn { margin: 0 16px 10px 0; }
 .st-panel > .btn { margin-bottom: 16px; display: flex; }

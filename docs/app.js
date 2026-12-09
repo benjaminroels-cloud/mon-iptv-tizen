@@ -1,6 +1,6 @@
-/* IPTV 1.2.53 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.54 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.53";
+IPTV.VERSION = "1.2.54";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -6916,7 +6916,10 @@ IPTV.VERSION = "1.2.53";
       // Mode d'emploi pas à pas affiché en bas d'une rubrique
       function tuto(titleKey, keys) {
         panel.appendChild(head(t(titleKey)));
-        keys.forEach(function (k, i) { panel.appendChild(note((i + 1) + '. ' + t(k))); });
+        // Chaque étape est focalisable : la télécommande descend étape par étape et le panneau défile avec le focus
+        keys.forEach(function (k, i) {
+          panel.appendChild(el('p.st-note.st-step', { 'data-focus': '', text: (i + 1) + '. ' + t(k) }));
+        });
       }
 
       function reloadCatalog() {
