@@ -555,6 +555,8 @@ body.kid .dt-shade { background: linear-gradient(90deg, #1A0B3D 20%, rgba(26, 11
 .lic-code { font-size: 36px; font-weight: 800; letter-spacing: 3px; }
 .lic-btns { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 30px; }
 .lic-status { min-height: 44px; margin-top: 20px; color: #FFD54F; }
+.tmdb-qrbox { display: flex; align-items: center; gap: 24px; margin: 8px 0 16px; }
+.tmdb-qr { width: 260px; height: 260px; flex: 0 0 auto; border-radius: 20px; background: #fff; padding: 12px; }
 .lic-qr { width: 420px; height: 420px; flex: 0 0 auto; border-radius: 24px; background: #fff; padding: 16px; }
 
 /* =====================================================================

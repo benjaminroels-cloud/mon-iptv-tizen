@@ -1,6 +1,6 @@
-/* IPTV 1.2.57 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.58 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.57";
+IPTV.VERSION = "1.2.58";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -539,7 +539,7 @@ IPTV.VERSION = "1.2.57";
     'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
     'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
     'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
-    'tmdb.t1': 'Sur votre téléphone, ouvrez moniptv.github.io/tmdb : une page vous guide pas à pas (compte gratuit, clé, copier-coller).',
+    'tmdb.t1': 'Scannez le QR code ci-dessus avec votre téléphone (ou ouvrez moniptv.github.io/tmdb) : une page vous guide pas à pas (compte gratuit, clé, copier-coller).',
     'tmdb.t2': 'Sur cette page, affichez la clé en gros, groupée par 4 caractères.',
     'tmdb.t3': 'Ici, appuyez sur « Clé API TMDB » et recopiez la clé.',
     'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
@@ -548,6 +548,7 @@ IPTV.VERSION = "1.2.57";
     'bk.t2': 'Sur la nouvelle TV : Paramètres → Sauvegarde → « Recevoir d\'une autre TV ». Elle affiche son adresse : notez-la.',
     'bk.t3': 'Sur l\'ancienne TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez l\'adresse notée.',
     'bk.t4': 'Sur la nouvelle TV, confirmez « Remplacer ». Les profils, favoris, « vu » et réglages sont copiés.',
+    'tmdb.qrNote': 'Scannez ce QR code avec l\'appareil photo de votre téléphone.',
     'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
     'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'btn.trailer': 'Bande-annonce',
@@ -7047,6 +7048,11 @@ IPTV.VERSION = "1.2.57";
             rerender('tmdbkey');
           }, 'tmdbrm'));
         }
+        // QR code vers la page guidée (fichier fixe publié avec le site ; absent hors ligne ou sur la version de la maison : masqué)
+        var qrImg = el('img.tmdb-qr', { src: IPTV.app.remoteBase() + 'tmdb-qr.svg', alt: '' });
+        var qrBox = el('div.st-step.tmdb-qrbox', { 'data-focus': '' }, [qrImg, el('div.st-note', { text: t('tmdb.qrNote') })]);
+        qrImg.addEventListener('error', function () { qrBox.style.display = 'none'; });
+        panel.appendChild(qrBox);
         panel.appendChild(note(t('tmdb.attribution')));
         tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4']);
       };
