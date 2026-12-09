@@ -46,9 +46,11 @@ Write-Host ("Avatars personnels : " + $entries.Count)
 # 2. Icône, bannière de l'écran d'accueil Google TV (16:9) et logo de l'écran de chargement : shell\icon.png, banner.png, logo.png
 $draw = "$here\app\src\main\res\drawable"
 New-Item -ItemType Directory -Force $draw | Out-Null
-Copy-Item "$root\shell\icon.png" "$draw\icon.png" -Force
-Copy-Item "$root\shell\banner.png" "$draw\banner.png" -Force
-Copy-Item "$root\shell\logo.png" "$assets\logo.png" -Force
+# Version publique : logo IPTV BOX (shell\make-logo-public.ps1), sans le nom de la version perso
+$lg = if ($Public) { "$root\shell\public" } else { "$root\shell" }
+Copy-Item "$lg\icon.png" "$draw\icon.png" -Force
+Copy-Item "$lg\banner.png" "$draw\banner.png" -Force
+Copy-Item "$lg\logo.png" "$assets\logo.png" -Force
 
 # 3. Clé de signature locale (créée une fois ; la garder : une autre clé oblige à désinstaller l'appli)
 # Version publique : sa propre cle (iptvbox.keystore), jamais celle de la version perso
