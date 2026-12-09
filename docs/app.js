@@ -1,6 +1,6 @@
-/* IPTV 1.2.54 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.55 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.54";
+IPTV.VERSION = "1.2.55";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -539,6 +539,7 @@ IPTV.VERSION = "1.2.54";
     'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
     'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
     'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
+    'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
     'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'tmdb.t1': 'Sur un téléphone ou un ordinateur, ouvrez themoviedb.org et créez un compte gratuit (adresse e-mail à confirmer).',
     'tmdb.t2': 'Connecté, ouvrez votre profil → Paramètres → API, puis demandez une clé (usage personnel, nom d\'appli libre).',
@@ -1894,7 +1895,7 @@ IPTV.VERSION = "1.2.54";
 
   // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
   // Version publique (vendue) : jamais TMDB (usage commercial interdit sans licence TMDB)
-  function tmdbKey() { return IPTV.license && IPTV.license.required() ? '' : (settings().tmdbKey || '').trim(); }
+  function tmdbKey() { return (settings().tmdbKey || '').trim(); }
   function tmdbGet(path, query) {
     var key = tmdbKey();
     if (!key) return Promise.reject(new Error('pas de clé'));
@@ -7042,6 +7043,7 @@ IPTV.VERSION = "1.2.54";
             rerender('tmdbkey');
           }, 'tmdbrm'));
         }
+        panel.appendChild(note(t('tmdb.attribution')));
         tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4', 'tmdb.t5']);
       };
 
@@ -7438,7 +7440,6 @@ IPTV.VERSION = "1.2.54";
       }
 
       SECTIONS.forEach(function (s) {
-        if (s.id === 'tmdb' && IPTV.license.required()) return; // version publique : pas de TMDB
         var b = el('button.st-sec' + (s.id === st.sec ? '.sel' : ''), { 'data-focus': '', type: 'button', 'data-sec': s.id, text: t(s.label) });
         b.addEventListener('click', function () {
           selectSection(s.id);

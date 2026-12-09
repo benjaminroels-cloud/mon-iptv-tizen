@@ -292,6 +292,7 @@
     'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
     'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
     'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
+    'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
     'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'tmdb.t1': 'Sur un téléphone ou un ordinateur, ouvrez themoviedb.org et créez un compte gratuit (adresse e-mail à confirmer).',
     'tmdb.t2': 'Connecté, ouvrez votre profil → Paramètres → API, puis demandez une clé (usage personnel, nom d\'appli libre).',

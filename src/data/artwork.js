@@ -54,7 +54,7 @@
 
   // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
   // Version publique (vendue) : jamais TMDB (usage commercial interdit sans licence TMDB)
-  function tmdbKey() { return IPTV.license && IPTV.license.required() ? '' : (settings().tmdbKey || '').trim(); }
+  function tmdbKey() { return (settings().tmdbKey || '').trim(); }
   function tmdbGet(path, query) {
     var key = tmdbKey();
     if (!key) return Promise.reject(new Error('pas de clé'));
