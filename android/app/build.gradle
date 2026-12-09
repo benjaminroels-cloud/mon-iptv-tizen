@@ -22,6 +22,10 @@ android {
 
     buildFeatures { buildConfig true }
 
+    if (isPublic) {
+        sourceSets { release { manifest.srcFile 'src/publicOverlay/AndroidManifest.xml' } }
+    }
+
     signingConfigs {
         // ClÃ© locale (android/moniptv.keystore, ignorÃ©e par git) : la mÃªme pour chaque mise Ã  jour de l'APK
         local {
