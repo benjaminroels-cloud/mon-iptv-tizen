@@ -73,7 +73,7 @@ if (-not (Test-Path $ks)) {
 [IO.File]::WriteAllText("$here\local.properties", "sdk.dir=" + ($env:ANDROID_HOME -replace '\\', '\\'), $utf8)
 Push-Location $here
 try {
-  $gp = @(); if ($Public) { $gp = @("-PpublicBuild") }
+  $gp = @(); if ($Public) { $vc = [int]([DateTime]::UtcNow - [DateTime]"2026-01-01").TotalMinutes; $gp = @("-PpublicBuild", "-Pvc=$vc") }  # numero de version croissant : Android rafraichit l'icone et le nom
   & $gradle --no-daemon -q @gp assembleRelease
   if ($LASTEXITCODE) { throw "gradle a échoué" }
 } finally { Pop-Location }

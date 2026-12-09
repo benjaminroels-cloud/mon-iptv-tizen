@@ -14,7 +14,7 @@ android {
         manifestPlaceholders = [appLabel: isPublic ? 'IPTV Box' : 'Mon IPTV']
         minSdk 24
         targetSdk 34
-        versionCode 1
+        versionCode isPublic ? (project.findProperty('vc') ?: '2').toInteger() : 1
         versionName '1.0'
         // MÃªme adresse que la coquille Tizen (shell/remote-base.txt)
         buildConfigField 'String', 'REMOTE_BASE', isPublic ? '"https://moniptv.github.io/"' : '"https://benjaminroels-cloud.github.io/mon-iptv-tizen/"'
