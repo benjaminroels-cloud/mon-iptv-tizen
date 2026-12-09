@@ -194,7 +194,7 @@
           }, 'tmdbrm'));
         }
         panel.appendChild(note(t('tmdb.attribution')));
-        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4', 'tmdb.t5']);
+        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4']);
       };
 
       function catAction(kind, c) {

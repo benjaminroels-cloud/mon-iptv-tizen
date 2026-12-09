@@ -1,6 +1,6 @@
-/* IPTV 1.2.55 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.56 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.55";
+IPTV.VERSION = "1.2.56";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -539,13 +539,12 @@ IPTV.VERSION = "1.2.55";
     'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
     'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
     'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
+    'tmdb.t1': 'Sur votre téléphone, ouvrez moniptv.github.io/tmdb : une page vous guide pas à pas (compte gratuit, clé, copier-coller).',
+    'tmdb.t2': 'Sur cette page, affichez la clé en gros, groupée par 4 caractères.',
+    'tmdb.t3': 'Ici, appuyez sur « Clé API TMDB » et recopiez la clé.',
+    'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
     'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
     'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
-    'tmdb.t1': 'Sur un téléphone ou un ordinateur, ouvrez themoviedb.org et créez un compte gratuit (adresse e-mail à confirmer).',
-    'tmdb.t2': 'Connecté, ouvrez votre profil → Paramètres → API, puis demandez une clé (usage personnel, nom d\'appli libre).',
-    'tmdb.t3': 'Copiez la « Clé d\'API » (ou le « Jeton d\'accès en lecture »), longue suite de lettres et de chiffres.',
-    'tmdb.t4': 'Ici, appuyez sur « Clé API TMDB » et saisissez ou collez la clé. Astuce : envoyez-vous la clé par message pour la copier-coller depuis un téléphone.',
-    'tmdb.t5': 'Les résumés, les affiches manquantes et le bouton « Bande-annonce » apparaissent alors sur les fiches des films et séries.',
     'btn.trailer': 'Bande-annonce',
     'trailer.none': 'Aucune bande-annonce disponible pour ce titre',
     'trailer.loading': 'Chargement de la bande-annonce…',
@@ -7044,7 +7043,7 @@ IPTV.VERSION = "1.2.55";
           }, 'tmdbrm'));
         }
         panel.appendChild(note(t('tmdb.attribution')));
-        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4', 'tmdb.t5']);
+        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4']);
       };
 
       function catAction(kind, c) {

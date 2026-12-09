@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IPTV Box : activer les résumés et bandes-annonces</title>
+<style>
+  :root { --bg:#0B1020; --card:#151C33; --text:#F2F4FF; --mut:#B5BCD9; --a:#7C5CFF; --ok:#7DE8A8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:18px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:26px; margin:8px 0 6px; }
+  p.lead { color:var(--mut); margin:0 0 20px; }
+  .step { background:var(--card); border-radius:16px; padding:16px 18px; margin:14px 0; }
+  .step h2 { font-size:19px; margin:0 0 8px; }
+  .step p { margin:6px 0; color:var(--mut); }
+  a.btn, button.btn { display:inline-block; margin:8px 8px 4px 0; padding:12px 18px; border:0; border-radius:12px; background:linear-gradient(135deg,#4FB2EC,var(--a)); color:#fff; font:700 17px system-ui; text-decoration:none; cursor:pointer; }
+  .val { display:flex; gap:8px; align-items:center; margin:8px 0; }
+  .val code { flex:1; padding:10px 12px; border-radius:10px; background:#05070D; border:1px solid #2A3358; color:var(--ok); font:600 16px ui-monospace,Consolas,monospace; word-break:break-all; }
+  .val button { padding:10px 14px; border:0; border-radius:10px; background:#2A3358; color:#fff; font:600 15px system-ui; cursor:pointer; }
+  input { width:100%; padding:12px; border-radius:10px; border:1px solid #2A3358; background:#05070D; color:var(--text); font:16px ui-monospace,Consolas,monospace; }
+  #big { margin-top:12px; font:700 30px/1.5 ui-monospace,Consolas,monospace; color:var(--ok); letter-spacing:2px; word-break:break-word; }
+  small { color:var(--mut); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Résumés et bandes-annonces</h1>
+  <p class="lead">Un compte gratuit sur TMDB, une clé à recopier une seule fois sur la TV : 5 minutes.</p>
+
+  <div class="step">
+    <h2>1. Créer un compte gratuit</h2>
+    <p>Saisissez un e-mail et un mot de passe, puis cliquez sur le lien de confirmation reçu par e-mail.</p>
+    <a class="btn" href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">Créer mon compte TMDB</a>
+    <p><small>Déjà un compte ? Passez à l'étape 2.</small></p>
+  </div>
+
+  <div class="step">
+    <h2>2. Demander la clé</h2>
+    <p>Connecté, ouvrez la page API, demandez une clé « Développeur » (usage personnel) et recopiez ces valeurs si le formulaire les demande :</p>
+    <a class="btn" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Ouvrir la page API</a>
+    <div class="val"><code>IPTV Box</code><button data-copy="IPTV Box">Copier</button></div>
+    <div class="val"><code>https://moniptv.github.io</code><button data-copy="https://moniptv.github.io">Copier</button></div>
+    <div class="val"><code>Affiche les résumés et bandes-annonces dans mon lecteur IPTV personnel</code><button data-copy="Affiche les résumés et bandes-annonces dans mon lecteur IPTV personnel">Copier</button></div>
+    <p><small>Les libellés du formulaire peuvent changer. Votre nom et votre adresse sont demandés par TMDB, pas par nous.</small></p>
+  </div>
+
+  <div class="step">
+    <h2>3. Afficher la clé en gros</h2>
+    <p>Copiez la <strong>« Clé d'API »</strong> (32 caractères, pas le long « Jeton d'accès ») et collez-la ici. Elle s'affiche groupée par 4 pour la recopier facilement sur la TV. Elle reste sur votre téléphone : rien n'est envoyé.</p>
+    <input id="k" type="text" placeholder="Collez la clé d'API ici" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="big"></div>
+  </div>
+
+  <div class="step">
+    <h2>4. Sur la TV</h2>
+    <p>IPTV Box → <strong>Paramètres</strong> → <strong>Résumés, affiches et bandes-annonces (TMDB)</strong> → <strong>Clé API TMDB</strong>, puis saisissez la clé. Le bouton « Bande-annonce » apparaît ensuite sur les fiches des films et séries.</p>
+  </div>
+
+  <p><small>Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</small></p>
+</main>
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-copy');
+      var done = function () { b.textContent = 'Copié'; setTimeout(function () { b.textContent = 'Copier'; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, done); else done();
+    });
+  });
+  var k = document.getElementById('k'), big = document.getElementById('big');
+  k.addEventListener('input', function () {
+    var v = k.value.replace(/\s+/g, '');
+    big.textContent = v.replace(/(.{4})/g, '$1 ').trim();
+  });
+</script>
+</body>
+</html>
