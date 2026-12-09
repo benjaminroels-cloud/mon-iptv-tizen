@@ -1,6 +1,6 @@
-/* IPTV 1.2.58 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.60 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.58";
+IPTV.VERSION = "1.2.60";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -539,16 +539,16 @@ IPTV.VERSION = "1.2.58";
     'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
     'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
     'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
-    'tmdb.t1': 'Scannez le QR code ci-dessus avec votre téléphone (ou ouvrez moniptv.github.io/tmdb) : une page vous guide pas à pas (compte gratuit, clé, copier-coller).',
-    'tmdb.t2': 'Sur cette page, affichez la clé en gros, groupée par 4 caractères.',
-    'tmdb.t3': 'Ici, appuyez sur « Clé API TMDB » et recopiez la clé.',
-    'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
     'bk.tutoTitle': 'Comment changer de TV ? (garder profils, favoris et historique)',
     'bk.t1': 'Les deux TV sont allumées, sur le même Wi-Fi, avec l\'appli ouverte sur chacune.',
     'bk.t2': 'Sur la nouvelle TV : Paramètres → Sauvegarde → « Recevoir d\'une autre TV ». Elle affiche son adresse : notez-la.',
     'bk.t3': 'Sur l\'ancienne TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez l\'adresse notée.',
     'bk.t4': 'Sur la nouvelle TV, confirmez « Remplacer ». Les profils, favoris, « vu » et réglages sont copiés.',
-    'tmdb.qrNote': 'Scannez ce QR code avec l\'appareil photo de votre téléphone.',
+    'tmdb.qrNote': 'Scannez ce QR code avec l\'appareil photo de votre téléphone : il ouvre la page de TMDB où l\'on obtient la clé API.',
+    'tmdb.t1': 'Scannez le QR code ci-dessus avec votre téléphone. TMDB demande de vous connecter : connectez-vous, ou créez un compte gratuit (un e-mail à confirmer), puis rouvrez le QR code.',
+    'tmdb.t2': 'Sur la page API, demandez une clé (usage personnel). Besoin d\'aide pour le formulaire ? moniptv.github.io/tmdb donne les valeurs à copier.',
+    'tmdb.t3': 'Copiez la « Clé d\'API » (32 caractères), puis ici : « Clé API TMDB » et recopiez-la.',
+    'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
     'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
     'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'btn.trailer': 'Bande-annonce',
