@@ -10,3 +10,21 @@ PRICE_CENTS = "600"   # prix de la licence à vie, en centimes d'euro
 [[kv_namespaces]]
 binding = "LIC"
 id = "6e64b0556a4f4c34a5ef8b979b6ac3f7"
+
+# Limitation de débit par adresse (liaisons « ratelimit », 10 ou 60 s) : RL = usage normal, RL_STRICT = récupération de licence
+[[ratelimits]]
+name = "RL"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+[[ratelimits]]
+name = "RL_STRICT"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# Secrets à définir : npx wrangler secret put STRIPE_SECRET_KEY  puis  npx wrangler secret put STRIPE_WEBHOOK_SECRET
+# Webhook Stripe (Développeurs → Webhooks) : https://moniptv-licence.mesapps.workers.dev/stripe-webhook ; événements : charge.refunded, charge.dispute.created

@@ -13,6 +13,7 @@
 
     <application
         android:label="${appLabel}"
+        android:allowBackup="${allowBackup}"
         android:icon="@drawable/icon"
         android:banner="@drawable/banner"
         android:usesCleartextTraffic="true"

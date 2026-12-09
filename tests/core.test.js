@@ -1227,3 +1227,16 @@ test('sync : catégories masquées / ordre / Enfant partagés entre TV (ids de p
   assert.ok(doc3.cats.at > doc1.cats.at);
   assert.deepEqual(I.sync.mergeDocs(doc1, doc3).cats.hidden.movie, []);
 });
+
+test('sync.mergeDocs : favoris fusionnés (une liste plus récente sans chaînes ne les efface pas), retraits respectés', () => {
+  const S = H.fresh().sync;
+  const mk = (favs, favsAt, favsDel) => ({ deleted: {}, profiles: { p1: { meta: { id: 'p1', name: 'B', created: 1 }, watch: {}, favs, favsAt, favsDel } } });
+  const tv = mk(['live1', 'film1', 'live2'], 10, {}), cast = mk(['film1', 'film2'], 50, {});
+  const m = S.mergeDocs(tv, cast).profiles.p1;
+  assert.deepEqual(m.favs.slice().sort(), ['film1', 'film2', 'live1', 'live2']);
+  // retrait volontaire de live2 sur la TV (plus récent que l'ajout) : reste retiré
+  const tv2 = mk(['live1', 'film1'], 60, { live2: 60 });
+  const m2 = S.mergeDocs(S.mergeDocs(tv, cast), tv2).profiles.p1;
+  assert.deepEqual(m2.favs.slice().sort(), ['film1', 'film2', 'live1']);
+  assert.deepEqual(S.mergeDocs(tv, cast).profiles.p1.favs.slice().sort(), S.mergeDocs(cast, tv).profiles.p1.favs.slice().sort());
+});

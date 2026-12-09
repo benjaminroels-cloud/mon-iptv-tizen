@@ -45,10 +45,24 @@
       out.profiles[id] = {
         meta: ts(my.updated || my.created) > ts(mx.updated || mx.created) ? my : mx,
         watch: mergeWatch(obj(x.watch), obj(y.watch)),
-        favs: fy > fx ? (y.favs || []) : (x.favs || []),
+        favs: null,
         favKeys: Object.assign({}, obj(x.favKeys), obj(y.favKeys)), // œuvre de chaque favori (lien entre playlists)
         favsAt: Math.max(fx, fy)
       };
+      // Favoris : union des deux listes (jamais écrasés) ; un favori retiré est mémorisé (favsDel) et reste retiré
+      // tant qu'une liste ne le contient pas avec une date plus récente que le retrait
+      var dx = obj(x.favsDel), dy = obj(y.favsDel), del = {}, favs = [], seen = {};
+      Object.keys(dx).concat(Object.keys(dy)).forEach(function (k) { del[k] = Math.max(ts(dx[k]), ts(dy[k])); });
+      var first = fy > fx ? (y.favs || []) : (x.favs || []), second = fy > fx ? (x.favs || []) : (y.favs || []);
+      first.concat(second).forEach(function (f) {
+        if (seen[f]) return;
+        seen[f] = true;
+        var addedAt = Math.max((x.favs || []).indexOf(f) >= 0 ? fx : 0, (y.favs || []).indexOf(f) >= 0 ? fy : 0);
+        if (del[f] && del[f] >= addedAt) return;
+        favs.push(f);
+      });
+      out.profiles[id].favs = favs;
+      out.profiles[id].favsDel = del;
     });
     return out;
   }
@@ -122,6 +136,7 @@
         watch: obj(store.get(pkey(p.id, 'watch'), {})),
         favs: store.get(pkey(p.id, 'favs'), []) || [],
         favKeys: obj(store.get(pkey(p.id, 'favKeys'), {})),
+        favsDel: obj(store.get(pkey(p.id, 'favsDel'), {})),
         favsAt: ts(store.get(pkey(p.id, 'favsAt'), 0))
       };
     });
@@ -157,9 +172,13 @@
       if (JSON.stringify(w) !== JSON.stringify(obj(store.get(pkey(id, 'watch'), {})))) {
         store.set(pkey(id, 'watch'), w); changed.watch = true;
       }
-      if (ts(r.favsAt) > ts(store.get(pkey(id, 'favsAt'), 0))) {
-        store.set(pkey(id, 'favs'), r.favs || []);
-        store.set(pkey(id, 'favsAt'), ts(r.favsAt));
+      // Le document est déjà la fusion des deux côtés : on l'adopte dès qu'il diffère (liste ou retraits)
+      var rf = r.favs || [], rd = obj(r.favsDel);
+      if (JSON.stringify(rf) !== JSON.stringify(store.get(pkey(id, 'favs'), []) || [])
+        || JSON.stringify(rd) !== JSON.stringify(obj(store.get(pkey(id, 'favsDel'), {})))) {
+        store.set(pkey(id, 'favs'), rf);
+        store.set(pkey(id, 'favsDel'), rd);
+        store.set(pkey(id, 'favsAt'), Math.max(ts(r.favsAt), ts(store.get(pkey(id, 'favsAt'), 0))));
         changed.favs = true;
       }
       var fk = obj(r.favKeys);
@@ -173,6 +192,8 @@
   // Une TV Android est le relais, sauf si elle est réglée « se connecte à une autre TV » (deux Google TV ensemble)
   function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet) && store.get('sync.client', false) !== true; }
   function hubIp() { return store.get('sync.hub', ''); }
+  // Code de couplage du relais (version publique : le relais refuse /sync sans lui) ; saisi une fois sur l'autre TV
+  function hubKey() { return encodeURIComponent(String(store.get('sync.key', '') || '')); }
 
   function http(method, url, body, timeout) {
     return new Promise(function (resolve, reject) {
@@ -244,7 +265,8 @@
     // Document illisible (fichier abîmé par une coupure) : erreur de synchro, jamais un plantage au démarrage
     if (isHub()) return new Promise(function (resolve) { resolve(JSON.parse(AndroidApp.syncGet())); });
     if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
-    return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
+    return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync?k=' + hubKey()).then(function (r) {
+      if (r.status === 401) throw new Error('code de couplage incorrect');
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
       return JSON.parse(r.text);
     });
@@ -253,8 +275,9 @@
   function hubPut(rev, doc) {
     var s = JSON.stringify(doc);
     if (isHub()) return Promise.resolve(AndroidApp.syncPut(rev, s) >= 0);
-    return http('POST', 'http://' + hubIp() + ':' + PORT + '/sync?rev=' + rev, s).then(function (r) {
+    return http('POST', 'http://' + hubIp() + ':' + PORT + '/sync?rev=' + rev + '&k=' + hubKey(), s).then(function (r) {
       if (r.status === 409) return false;
+      if (r.status === 401) throw new Error('code de couplage incorrect');
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
       return true;
     });
@@ -264,6 +287,8 @@
   var running = null, lastOk = 0, lastErr = '', lastFind = 0;
   var FIND_EVERY = 10 * 60000; // relais éteint : nouvelle recherche au plus toutes les 10 min
 
+  sync.setKey = function (k) { store.set('sync.key', String(k || '').toUpperCase().replace(/[^A-Z2-9]/g, '')); };
+  sync.key = function () { return String(store.get('sync.key', '') || ''); };
   sync.enabled = function () { return store.get('sync.on', false) === true; };
   sync.status = function () { return { ok: lastOk, err: lastErr }; };
 
@@ -275,7 +300,7 @@
     // Relais injoignable (éteint, nouvelle adresse) : on le cherche sur le réseau puis on réessaie une fois
     function attempt() {
       return once().catch(function (e) {
-        if (isHub() || searched || /^HTTP/.test(e && e.message)) throw e;
+        if (isHub() || searched || /^HTTP/.test(e && e.message) || /couplage/.test(e && e.message)) throw e;
         if (!force && Date.now() - lastFind < FIND_EVERY) throw e;
         searched = true; lastFind = Date.now();
         return discover().then(function (ip) {

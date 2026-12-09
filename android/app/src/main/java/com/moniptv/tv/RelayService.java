@@ -35,6 +35,34 @@ public class RelayService extends Service {
     private static final String CHANNEL = "relay";
     private static final Object LOCK = new Object();
 
+    /** Code de couplage (8 caractères) : en version publique, /sync exige ce code ; généré au premier appel, jamais réaffiché ailleurs que dans les Paramètres */
+    static String key(Context c) {
+        synchronized (LOCK) {
+            android.content.SharedPreferences p = c.getSharedPreferences("relay", Context.MODE_PRIVATE);
+            String k = p.getString("key", "");
+            if (k.length() != 8) {
+                String alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                java.security.SecureRandom r = new java.security.SecureRandom();
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 8; i++) sb.append(alpha.charAt(r.nextInt(alpha.length())));
+                k = sb.toString();
+                p.edit().putString("key", k).apply();
+            }
+            return k;
+        }
+    }
+
+    /** Paramètre k= de la ligne de requête ; vide si absent */
+    private static String queryKey(String first) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[?&]k=([A-Za-z0-9]*)").matcher(first);
+        return m.find() ? m.group(1).toUpperCase() : "";
+    }
+
+    private boolean authorized(String first) {
+        if (!BuildConfig.PUBLIC) return true; // TV de la maison : comportement d'origine
+        return java.security.MessageDigest.isEqual(queryKey(first).getBytes(StandardCharsets.UTF_8), key(this).getBytes(StandardCharsets.UTF_8));
+    }
+
     /** Réception d'un transfert : posé par MainActivity pendant que l'écran « Recevoir » est ouvert */
     interface Receiver { void onTransfer(String data, String from); }
     static volatile Receiver receiver = null;
@@ -107,7 +135,9 @@ public class RelayService extends Service {
         }
         String status = "200 OK", body = "MonIPTV";
         Receiver r = receiver;
-        if (first.startsWith("GET /sync")) {
+        if ((first.startsWith("GET /sync") || first.startsWith("POST /sync")) && !authorized(first)) {
+            status = "401 Unauthorized"; body = "key"; // code de couplage absent ou incorrect
+        } else if (first.startsWith("GET /sync")) {
             body = syncGet(this);
         } else if (first.startsWith("POST /sync")) {
             int rev = -1;

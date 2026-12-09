@@ -106,15 +106,18 @@
   };
   profiles.toggleFav = function (itemId) {
     var keys = favKeys(), f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId, keys); });
+    var del = profiles.data('favsDel', {}) || {}; // retraits datés : la synchro fusionne les listes sans ressusciter ce qu'on retire
     if (had) {
-      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { delete keys[x]; return false; } return true; });
+      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { del[x] = Date.now(); delete keys[x]; return false; } return true; });
     } else {
       f.unshift(itemId);
+      delete del[itemId];
       var k = ck(itemId);
       if (k) keys[itemId] = k;
     }
     profiles.setData('favs', f);
     profiles.setData('favKeys', keys);
+    profiles.setData('favsDel', del);
     profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;

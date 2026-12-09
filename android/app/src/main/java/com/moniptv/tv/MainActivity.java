@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
 
     private void setupWeb() {
         // Inspection par adb (appareil autorisé seulement) : transfert des données depuis la Samsung, diagnostic
-        WebView.setWebContentsDebuggingEnabled(true);
+        WebView.setWebContentsDebuggingEnabled(!BuildConfig.PUBLIC); // version publique : jamais d'inspection (licence, données)
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -412,6 +412,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String ip() { return localIp(); }
         @JavascriptInterface public int transferPort() { return TRANSFER_PORT; }
         @JavascriptInterface public void setReceiving(boolean on) { RelayService.receiver = on ? transferReceiver : null; }
+        // Version publique : seul du code signé par le vendeur est exécuté (CodeSig) ; hors version publique tout est accepté
+        @JavascriptInterface public boolean requireSig() { return BuildConfig.PUBLIC; }
+        @JavascriptInterface public boolean verifyCode(String version, String js, String css, String sig) {
+            return !BuildConfig.PUBLIC || CodeSig.verify(version, js, css, sig);
+        }
+        // Empreinte de l'appareil (hachée, jamais l'identifiant brut) : l'essai gratuit n'est pas relancé par un effacement des données
+        @JavascriptInterface public String deviceId() {
+            try {
+                String id = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+                return CodeSig.sha256("iptvbox:" + (id == null ? "" : id));
+            } catch (Exception e) { return ""; }
+        }
+        // Code de couplage du relais (version publique) ; vide sinon
+        @JavascriptInterface public String syncKey() { return BuildConfig.PUBLIC ? RelayService.key(MainActivity.this) : ""; }
         @JavascriptInterface public String syncGet() { return RelayService.syncGet(MainActivity.this); }
         @JavascriptInterface public int syncPut(int rev, String doc) { return RelayService.syncPut(MainActivity.this, rev, doc); }
     }

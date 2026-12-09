@@ -14,7 +14,7 @@
   var license = { TRIAL_DAYS: TRIAL_DAYS };
 
   license.required = function () {
-    if (window.SHELL_EDITION === 'public') return true;
+    if (window.SHELL_EDITION === 'public') return true; // @PUBLIC_FORCE@ (publish-public.js : remplacé par « return true; » dans le code publié)
     return typeof location !== 'undefined' && /[?&]public\b/.test(location.search || ''); // ?public : banc de dev
   };
 
@@ -30,13 +30,36 @@
   };
 
   license.paid = function () { return store.get('lic.paid', false) === true; };
+  license.recoveryKey = function () { return String(store.get('lic.rk', '') || ''); };
+
+  // Heure de référence : jamais en arrière de la plus grande heure déjà vue (reculer l'horloge ne rallonge pas l'essai),
+  // corrigée par l'écart mesuré avec le serveur (license.initTrial)
+  function clock(now) {
+    now = (now || Date.now()) + Number(store.get('lic.skew', 0));
+    var max = Number(store.get('lic.maxNow', 0));
+    if (now < max) now = max; else store.set('lic.maxNow', now);
+    return now;
+  }
+
+  // Début de l'essai donné par le serveur pour cet appareil (effacer les données ou réinstaller ne le relance pas). Hors ligne : date locale.
+  license.initTrial = function () {
+    var h = '';
+    try { if (window.AndroidApp && AndroidApp.deviceId) h = String(AndroidApp.deviceId() || ''); } catch (e) { /* pas d'identifiant */ }
+    if (!/^[0-9a-f]{64}$/.test(h)) return Promise.resolve(false);
+    return util.fetchJSON(BASE + '/trial?d=' + license.code() + '&h=' + h + '&t=' + Date.now(), 8000).then(function (r) {
+      if (!r || !r.start || !r.now) return false;
+      store.set('lic.start', r.start);
+      store.set('lic.skew', r.now - Date.now());
+      return true;
+    });
+  };
 
   // Jours d'essai restants (0 = terminé) ; démarre au premier appel
   license.trialLeft = function (now) {
-    now = now || Date.now();
+    now = clock(now);
     var s = Number(store.get('lic.start', 0));
-    if (!s || s > now) { s = now; store.set('lic.start', s); }
-    return Math.max(0, Math.ceil((s + TRIAL_DAYS * DAY - now) / DAY));
+    if (!s) { s = now; store.set('lic.start', s); }
+    return Math.max(0, Math.min(TRIAL_DAYS, Math.ceil((s + TRIAL_DAYS * DAY - now) / DAY)));
   };
 
   license.blocked = function () { return license.required() && !license.paid() && license.trialLeft() <= 0; };
@@ -47,7 +70,7 @@
   // Demande au serveur si l'achat est fait ; true si débloqué
   license.check = function () {
     return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
-      if (r && r.paid) store.set('lic.paid', true);
+      if (r && r.paid) { store.set('lic.paid', true); if (r.rk) store.set('lic.rk', r.rk); }
       return license.paid();
     });
   };
@@ -58,12 +81,13 @@
   license.verify = function () {
     return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
       if (r && r.paid === false && !r.error) store.del('lic.paid');
+      else if (r && r.paid && r.rk) store.set('lic.rk', r.rk);
       return license.paid();
     });
   };
 
   // Réinstallation : récupère l'achat avec l'e-mail donné au paiement
-  license.restore = function (email) {
+  license.restore = function (email, key) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest(); // POST : l'e-mail ne passe pas dans l'adresse
       x.open('POST', BASE + '/restore?d=' + license.code(), true);
@@ -72,11 +96,11 @@
       x.onload = function () {
         var r = null;
         try { r = JSON.parse(x.responseText); } catch (e) { /* réponse invalide */ }
-        if (r && r.paid) store.set('lic.paid', true);
+        if (r && r.paid) { store.set('lic.paid', true); if (r.rk) store.set('lic.rk', r.rk); }
         resolve(license.paid());
       };
       x.onerror = x.ontimeout = function () { reject(new Error('réseau')); };
-      x.send(JSON.stringify({ email: String(email || '').trim() }));
+      x.send(JSON.stringify({ email: String(email || '').trim(), key: String(key || '').trim() }));
     });
   };
 

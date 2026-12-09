@@ -7,7 +7,8 @@
   'use strict';
   var REMOTE_BASE = '__REMOTE_BASE__'; // ex. https://utilisateur.github.io/depot/ (remplacé par shell/package.ps1)
   var SHELL_VERSION = 1;
-  var K = { ver: 'shell.code.v', js: 'shell.code.js', css: 'shell.code.css' };
+  var K = { ver: 'shell.code.v', js: 'shell.code.js', css: 'shell.code.css', sig: 'shell.code.sig' };
+  var sigRefused = false; // le code téléchargé n'avait pas une signature valide : jamais exécuté
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -37,14 +38,18 @@
       var v = JSON.parse(txt);
       var cur = get(K.ver);
       if (v.minShell && v.minShell > SHELL_VERSION) console.warn('[shell] cette version demande une coquille plus récente');
-      if (cur === v.version && get(K.js)) return { version: v.version, updated: false };
+      // APK public : code signé obligatoire (AndroidApp.verifyCode) ; un cache sans signature vérifiée est retéléchargé
+      var need = !!(window.AndroidApp && AndroidApp.requireSig && AndroidApp.requireSig());
+      if (cur === v.version && get(K.js) && (!need || (v.sig && get(K.sig) === v.sig))) return { version: v.version, updated: false };
       var q = '?v=' + encodeURIComponent(v.version) + '&t=' + t;
       return Promise.all([
         fetchText(REMOTE_BASE + (v.js || 'app.js') + q, 30000),
         fetchText(REMOTE_BASE + (v.css || 'app.css') + q, 30000)
       ]).then(function (r) {
+        if (need && !(v.sig && AndroidApp.verifyCode(String(v.version), r[0], r[1], String(v.sig)))) { sigRefused = true; throw new Error('signature'); }
         // Écrit le code avant la version : une écriture interrompue ne laisse pas une version incohérente
         if (!set(K.js, r[0]) || !set(K.css, r[1])) throw new Error('stockage plein');
+        set(K.sig, need ? String(v.sig) : '');
         set(K.ver, v.version);
         return { version: v.version, updated: true, previous: cur };
       });
@@ -56,7 +61,8 @@
     if (running) return;
     var js = get(K.js), css = get(K.css);
     if (!js) {
-      message('Connexion Internet requise au premier lancement', 'Vérifiez la connexion de la TV puis relancez l\'application.');
+      if (sigRefused) message('Mise à jour refusée', 'Le code téléchargé n\'est pas authentique. Réinstallez l\'application depuis la page officielle.');
+      else message('Connexion Internet requise au premier lancement', 'Vérifiez la connexion de la TV puis relancez l\'application.');
       return;
     }
     running = true;

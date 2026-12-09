@@ -102,10 +102,16 @@
     // Version publique : essai gratuit puis licence (jamais sur les TV de la maison, cf. core/license.js)
     var L = IPTV.license;
     if (L.required() && !L.paid()) {
-      var left = L.trialLeft();
-      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
-      L.check().then(null, function () { /* hors ligne : on réessaiera */ });
-      ui.toast(t('lic.trialToast', { n: left }), 5000);
+      // Début de l'essai fixé par le serveur (par appareil) avant de compter les jours ; injoignable : date locale
+      var afterTrial = function () {
+        var left = L.trialLeft();
+        if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
+        L.check().then(null, function () { /* hors ligne : on réessaiera */ });
+        ui.toast(t('lic.trialToast', { n: left }), 5000);
+        continueBoot();
+      };
+      L.initTrial().then(afterTrial, afterTrial);
+      return;
     } else if (L.required()) L.verify().then(null, function () { /* hors ligne : licence gardée */ });
     continueBoot();
   };

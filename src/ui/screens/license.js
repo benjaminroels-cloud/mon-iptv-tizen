@@ -24,8 +24,11 @@
         if (done) return;
         done = true;
         stop();
-        ui.toast(t('lic.thanks'), 5000);
-        if (params.onDone) params.onDone(); else ui.back();
+        var go = function () { if (params.onDone) params.onDone(); else ui.back(); };
+        var rk = L.recoveryKey();
+        if (!rk) { ui.toast(t('lic.thanks'), 5000); go(); return; }
+        // Code de récupération à noter : il sert à réinstaller la licence (avec l'e-mail du paiement)
+        ui.popup({ title: t('lic.thanks'), body: t('lic.rkNote', { key: rk }), buttons: [{ label: t('btn.close'), value: true, primary: true }] }).then(go, go);
       }
       function check(manual) {
         if (manual) status.textContent = t('lic.checking');
@@ -43,10 +46,13 @@
         ui.button(t('lic.restore'), { class: 'btn' }, function () {
           ui.keyboard('', { title: t('lic.email') }).then(function (email) {
             if (!email) return;
-            status.textContent = t('lic.checking');
-            L.restore(email).then(function (ok) {
-              if (ok) unlocked(); else status.textContent = t('lic.unknownEmail');
-            }, function () { status.textContent = t('lic.offline'); });
+            ui.keyboard('', { title: t('lic.recoveryKey') }).then(function (key) {
+              if (!key) return;
+              status.textContent = t('lic.checking');
+              L.restore(email, key).then(function (ok) {
+                if (ok) unlocked(); else status.textContent = t('lic.unknownEmail');
+              }, function () { status.textContent = t('lic.offline'); });
+            });
           });
         })
       ];

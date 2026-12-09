@@ -11,7 +11,8 @@ android {
 
     defaultConfig {
         applicationId isPublic ? 'com.iptvbox.app' : 'com.moniptv.tv'
-        manifestPlaceholders = [appLabel: isPublic ? 'IPTV Box' : 'Mon IPTV']
+        manifestPlaceholders = [appLabel: isPublic ? 'IPTV Box' : 'Mon IPTV', allowBackup: isPublic ? 'false' : 'true']
+        buildConfigField 'boolean', 'PUBLIC', isPublic.toString()
         minSdk 24
         targetSdk 34
         versionCode isPublic ? (project.findProperty('vc') ?: '2').toInteger() : 1

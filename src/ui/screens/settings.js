@@ -113,6 +113,7 @@
         if (L.required()) {
           panel.appendChild(head(t('lic.section')));
           panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
+          if (L.paid() && L.recoveryKey()) panel.appendChild(note(t('lic.rkShow', { key: L.recoveryKey() })));
           if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
         }
         // Canal Test (maison seulement, absent de la version publique) : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
@@ -496,6 +497,8 @@
         }
         if (S.isHub()) {
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
+          var pk = AndroidApp.syncKey ? String(AndroidApp.syncKey() || '') : '';
+          if (pk) panel.appendChild(el('p.st-big', { text: t('sync.keyIs', { key: pk.slice(0, 4) + '-' + pk.slice(4) }) }));
         } else {
           var ip = IPTV.store.get('sync.hub', '');
           // Recherche sur le Wi-Fi (le Chromecast peut changer d'adresse) ; elle est aussi refaite seule si le relais ne répond plus
@@ -511,6 +514,17 @@
             });
           }, 'sync-find');
           panel.appendChild(fb);
+          if (window.SHELL_EDITION === 'public') {
+            var sk = S.key();
+            panel.appendChild(btn(sk ? t('sync.keySet', { key: sk.slice(0, 4) + '-' + sk.slice(4) }) : t('sync.keyEnter'), sk ? '' : 'primary', function () {
+              ui.keyboard(sk, { title: t('sync.keyTitle') }).then(function (v) {
+                if (v === null || v === undefined) return;
+                S.setKey(v);
+                rerender('sync-key');
+                S.now();
+              });
+            }, 'sync-key'));
+          }
           panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), '', function () {
             ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
               var nip = String(v || '').trim();
