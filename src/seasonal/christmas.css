@@ -2,18 +2,9 @@
 .xmas-snow { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 600; pointer-events: none; }
 
 /* Chapeau sur le logo (pompon qui se balance) */
-/* Posé sur la tête de la télé du logo (coin haut gauche de son cadre), incliné comme lui */
-.xmas-hat { position: absolute; width: 44%; left: 9%; top: -1%; transform: rotate(-30deg); pointer-events: none; z-index: 3; }
+/* Bonnet de la tuile sélectionnée : pompon qui se balance */
 .xmas-hat > img, .xmas-pom img { display: block; width: 100%; height: auto; }
 .xmas-pom { position: absolute; width: 32%; left: 80%; top: 58%; transform-origin: 40% 0; animation: xmas-pom 3s ease-in-out infinite; }
-.intro-in .xmas-hat.on-prof { opacity: 0; }
-.xmas-hat.on-prof { left: 74px; top: 39px; width: 66px; }
-/* Splash : le chapeau dépasse du logo (le reflet, qui exigeait le rognage, est remplacé par la neige) */
-.xmas .intro-logo { overflow: visible; }
-.xmas .intro-logo img { border-radius: 48px; }
-.xmas .intro-shine { display: none; }
-.menu-logo .xmas-hat { width: 30px; left: 20px; top: 4px; }
-.menu-logo { position: relative; }
 @keyframes xmas-pom { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
 
 /* Étoile filante du splash et sa poussière dorée */

@@ -220,7 +220,7 @@
     if (level === 'full') { void bonnet.offsetWidth; bonnet.classList.add('pop'); }
   }
 
-  /* ---------- décor : chapeaux, accueil, flocons, clochettes, étoile ---------- */
+  /* ---------- décor : logo, accueil, flocons, clochettes, étoile ---------- */
   function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
   function greetText(box) {
     var p = IPTV.profiles.current(), c = XMAS.countdown(new Date());
@@ -233,12 +233,11 @@
   function decorate() {
     queued = false;
     if (!root || !active) return;
-    each('.intro-logo, .menu-logo', function (n) { if (!n.querySelector('.xmas-hat')) n.appendChild(makeHat()); });
-    // Logo de l'écran des profils : une image seule, le chapeau est posé à côté, aux mêmes coordonnées
-    each('.prof-logo', function (n) {
-      if (n.nextSibling && n.nextSibling.classList && n.nextSibling.classList.contains('xmas-hat')) return;
-      var h = makeHat(); h.classList.add('on-prof');
-      n.parentNode.insertBefore(h, n.nextSibling);
+    // Logos : remplacés par la version « bonnet porté » (l'image d'origine est remise hors saison)
+    each('.intro-logo img, .prof-logo, .menu-logo-img', function (n) {
+      if (n.getAttribute('data-orig')) return;
+      n.setAttribute('data-orig', n.src);
+      n.src = IPTV.xmasArt[n.classList.contains('menu-logo-img') ? 'logoMark' : 'logoFull'].src;
     });
     each('.home', function (home) {
       var box = home.querySelector('.xmas-greet');
@@ -272,6 +271,7 @@
   function later() { if (!queued) { queued = true; setTimeout(decorate, 120); } }
 
   function undecorate() {
+    each('img[data-orig]', function (n) { n.src = n.getAttribute('data-orig'); n.removeAttribute('data-orig'); });
     each('.xmas-drift, .xmas-dust, .xmas-hat, .xmas-greet, .xmas-flake, .xmas-bell, .xmas-star, .xmas-deer, .xmas-garland, .xmas-bonnet', function (n) { n.parentNode.removeChild(n); });
   }
 
