@@ -31,9 +31,9 @@
 @keyframes xmas-dust { 0% { transform: scale(0) rotate(0); opacity: 0; } 35% { transform: scale(1.2) rotate(35deg); opacity: 1; } 100% { transform: translateY(46px) scale(.3) rotate(90deg); opacity: 0; } }
 
 /* Accueil : carte de vœux (houx, titre doré à reflet, compte à rebours, scintillements) */
-.xmas-greet { position: absolute; right: 60px; top: 124px; z-index: 4; text-align: right; pointer-events: none; padding: 20px 28px 14px 40px;
+.xmas-greet { position: absolute; right: 60px; top: 140px; z-index: 4; text-align: right; pointer-events: none; padding: 20px 28px 14px 40px;
   border-radius: 26px; border: 2px solid rgba(247, 201, 72, .65); background: linear-gradient(135deg, rgba(122, 10, 24, .88), rgba(60, 8, 22, .82)); }
-.xmas-holly { position: absolute; left: -36px; top: -36px; width: 90px; transform: rotate(-24deg); }
+.xmas-holly { position: absolute; left: -30px; top: -22px; width: 64px; transform: rotate(-24deg); }
 .xmas-holly img { display: block; width: 100%; height: auto; }
 .xmas-title { position: relative; display: inline-block; overflow: hidden; font-size: 42px; font-weight: 800; line-height: 1.25; color: #ffd45c; text-shadow: 0 1px 0 #8a5a00, 0 3px 10px rgba(0, 0, 0, .55); }
 .xmas-shine { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); transform: translateX(-120px) skewX(-20deg); animation: xmas-shine 4s linear infinite; }
@@ -46,7 +46,7 @@
 @keyframes xmas-twinkle { 0%, 100% { transform: scale(.35) rotate(0); opacity: .2; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
 
 /* Congère statique */
-.xmas-drift { position: absolute; left: 0; bottom: 0; width: 1920px; height: 40px; z-index: 40; pointer-events: none; }
+.xmas-drift { position: absolute; left: 0; bottom: 0; width: 1920px; height: 20px; z-index: 39; pointer-events: none; }
 .xmas-drift svg { display: block; width: 100%; height: 100%; }
 .playing .xmas-drift { display: none; }
 
@@ -60,10 +60,14 @@
 
 /* Bonnet sur le coin haut droit de la tuile */
 .xmas .poster, .xmas .prof-tile, .xmas .ep { position: relative; }
-.xmas-bonnet { position: absolute; right: -12px; top: -20px; width: 78px; transform: rotate(18deg); pointer-events: none; z-index: 7; }
+/* Coin haut GAUCHE, hors de l'affiche : le V vert et le triangle jaune (à droite) restent visibles */
+.xmas-bonnet { position: absolute; left: -24px; top: -7px; width: 52px; transform: scale(-1, 1) rotate(16deg); pointer-events: none; z-index: 7; }
+.xmas .badge, .xmas .xmas-flake { z-index: 8; } /* badges au-dessus de la guirlande */
+.xmas .poster.focused .badge-fav { left: 38px; } /* le cœur glisse à droite du bonnet */
+.xmas .poster.ranked .xmas-bonnet { left: 96px; }
 .xmas-bonnet > img { display: block; width: 100%; height: auto; }
 .xmas-bonnet.pop { animation: xmas-pop .35s cubic-bezier(.34, 1.8, .64, 1); }
-@keyframes xmas-pop { 0% { transform: scale(0) rotate(18deg); } 100% { transform: scale(1) rotate(18deg); } }
+@keyframes xmas-pop { 0% { transform: scale(0, 0) rotate(16deg); } 100% { transform: scale(-1, 1) rotate(16deg); } }
 
 /* Flocon près des badges, ruban « nouvelle saison » rouge et or avec clochette */
 .xmas-flake { position: absolute; width: 26px; height: 26px; pointer-events: none; z-index: 4; animation: xmas-flake .4s cubic-bezier(.34, 1.8, .64, 1); }
@@ -79,10 +83,11 @@
 @keyframes xmas-bell { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(14deg); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(7deg); } }
 
 /* Traîneau et rennes des profils enfants (traversée + balancement du galop) */
-.xmas-deer { position: absolute; left: 0; bottom: 10px; width: 440px; z-index: 550; pointer-events: none; animation: xmas-deer 12s linear forwards; }
+/* Dans la bande d'aide du bas, DERRIÈRE son texte (z-index 40) : ne cache ni affiches ni titres */
+.xmas-deer { position: absolute; left: 0; bottom: 0; width: 180px; z-index: 35; pointer-events: none; animation: xmas-deer 12s linear forwards; }
 .xmas-deer img { display: block; width: 100%; height: auto; animation: xmas-gallop .55s ease-in-out infinite alternate; }
-@keyframes xmas-deer { 0% { transform: translate(-460px, 0); } 25% { transform: translate(140px, -14px); } 50% { transform: translate(740px, 0); } 75% { transform: translate(1340px, -14px); } 100% { transform: translate(1940px, 0); } }
-@keyframes xmas-gallop { from { transform: translateY(0) rotate(-.8deg); } to { transform: translateY(-9px) rotate(.8deg); } }
+@keyframes xmas-deer { 0% { transform: translate(-200px, 0); } 25% { transform: translate(335px, -3px); } 50% { transform: translate(870px, 0); } 75% { transform: translate(1405px, -3px); } 100% { transform: translate(1940px, 0); } }
+@keyframes xmas-gallop { from { transform: translateY(0) rotate(-.6deg); } to { transform: translateY(-3px) rotate(.6deg); } }
 
 /* Animations réduites : plus de mouvement, seulement des fondus. Désactivées : éléments fixes. */
 .anim-reduced .xmas-pom, .anim-reduced .xmas-shine, .anim-reduced .xg, .anim-reduced .xmas-bell, .anim-reduced .xmas-flake,

@@ -1,6 +1,6 @@
-/* IPTV 1.2.66 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.67 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.66";
+IPTV.VERSION = "1.2.67";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -3677,7 +3677,7 @@ IPTV.VERSION = "1.2.66";
     return c;
   }
   // 3 plans : lointain (petit, pâle, lent), moyen, et quelques cristaux proches qui tournent
-  var LAYERS = [{ s: 6, ds: 4, v: 20, a: 0.45 }, { s: 11, ds: 7, v: 38, a: 0.85 }, { s: 20, ds: 12, v: 55, a: 0.8 }];
+  var LAYERS = [{ s: 6, ds: 4, v: 20, a: 0.4 }, { s: 10, ds: 5, v: 38, a: 0.6 }, { s: 18, ds: 8, v: 55, a: 0.45 }];
   function flake(anywhere) {
     var r = Math.random(), z = r < 0.5 ? 0 : r < 0.84 ? 1 : 2, L = LAYERS[z];
     return { z: z, x: Math.random() * 1920, y: anywhere ? Math.random() * 1080 : -40, s: L.s + Math.random() * L.ds, v: L.v + Math.random() * 20,
@@ -3785,7 +3785,7 @@ IPTV.VERSION = "1.2.66";
     if (garland.parentNode) garland.parentNode.removeChild(garland);
     if (bonnet.parentNode) bonnet.parentNode.removeChild(bonnet);
     if (!active || !elm || !elm.classList) return;
-    if (!(elm.classList.contains('poster') || elm.classList.contains('prof-tile') || elm.classList.contains('ep'))) return;
+    if (!(elm.classList.contains('poster') || elm.classList.contains('prof-tile'))) return; // pas sur les épisodes : lignes de texte
     (elm.querySelector('.poster-img') || elm.querySelector('.prof-avatar') || elm).appendChild(garland);
     elm.appendChild(bonnet);
     drawGarland();
