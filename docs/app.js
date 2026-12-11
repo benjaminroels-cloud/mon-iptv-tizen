@@ -1,6 +1,6 @@
-/* IPTV 1.2.67 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.68 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.67";
+IPTV.VERSION = "1.2.68";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
