@@ -1,6 +1,6 @@
-/* IPTV 1.2.49 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.64 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.49";
+IPTV.VERSION = "1.2.64";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -465,7 +465,11 @@ IPTV.VERSION = "1.2.49";
     'lic.checking': 'Vérification…',
     'lic.notYet': 'Paiement pas encore reçu. Il arrive en général en quelques secondes.',
     'lic.offline': 'Serveur de licence injoignable : vérifiez la connexion Internet.',
-    'lic.unknownEmail': 'Aucun achat trouvé avec cet e-mail.',
+    'lic.unknownEmail': 'Aucun achat trouvé : vérifiez l\'e-mail et le code de récupération.',
+    'lic.recoveryKey': 'Code de récupération (remis à l\'achat, ex. ABCD-EFGH-JKLM)',
+    'lic.rkNote': 'Notez ce code de récupération : {key}. Il permet de réinstaller la licence (avec l\'e-mail du paiement).',
+    'lic.rkShow': 'Code de récupération : {key}',
+
     'lic.thanks': 'Merci ! Mon IPTV est débloquée à vie sur cette TV.',
     'lic.trialToast': 'Essai gratuit : {n} jour(s) restant(s). Licence à vie : Paramètres.',
     'lic.trialLeft': 'Essai gratuit : {n} jour(s) restant(s).',
@@ -507,6 +511,21 @@ IPTV.VERSION = "1.2.49";
     'btn.delete': 'Supprimer',
     'btn.edit': 'Modifier',
     'btn.add': 'Ajouter',
+    'xmas.section': 'Noël et animations',
+    'xmas.modeTitle': 'Mode Noël',
+    'xmas.mode.auto': 'Auto',
+    'xmas.mode.on': 'Toujours',
+    'xmas.mode.off': 'Désactivé',
+    'xmas.modeNote': 'Auto : actif du 1er au 31 décembre, puis se désactive tout seul.',
+    'xmas.animTitle': 'Animations',
+    'xmas.anim.full': 'Complètes',
+    'xmas.anim.reduced': 'Réduites',
+    'xmas.anim.off': 'Désactivées',
+    'xmas.hello': 'Joyeux Noël, {name}',
+    'xmas.count': 'Plus que {n} jours avant Noël',
+    'xmas.countOne': 'Plus qu\'un jour avant Noël',
+    'xmas.merry': 'Joyeux Noël !',
+    'xmas.holidays': 'Bonnes fêtes !',
     'btn.close': 'Fermer',
     'btn.fix': 'Corriger',
     'btn.ignore': 'Ignorer',
@@ -521,13 +540,40 @@ IPTV.VERSION = "1.2.49";
     'likes.save': 'Enregistrer',
     'likes.none': 'Aucun style choisi',
     'home.refresh': 'Mettre à jour la playlist',
-    'settings.tmdb': 'Affiches manquantes (TMDB)',
-    'settings.tmdbHint': 'Facultatif : collez une clé API gratuite de themoviedb.org (Compte → Paramètres → API) pour compléter les affiches manquantes.',
+    'settings.tmdb': 'Résumés, affiches et bandes-annonces (TMDB)',
+    'settings.tmdbHint': 'Facultatif et gratuit : connectez votre compte themoviedb.org pour afficher les résumés, les affiches manquantes et les bandes-annonces des films et séries.',
     'settings.tmdbKey': 'Clé API TMDB',
     'settings.tmdbSet': 'Clé enregistrée',
     'settings.tmdbNone': 'Aucune clé',
     'settings.tmdbSaved': 'Clé TMDB enregistrée : les affiches manquantes vont être recherchées',
     'settings.tmdbRemove': 'Supprimer la clé',
+    'sync.keyIs': 'Code de couplage de cette TV : {key}',
+    'sync.keyEnter': 'Saisir le code de couplage de la TV relais',
+    'sync.keySet': 'Code de couplage : {key} (modifier)',
+    'sync.keyTitle': 'Code de couplage affiché sur la TV relais (Paramètres → Synchronisation)',
+    'sync.modeHub': 'Cette TV est : le relais (appuyer pour changer)',
+    'sync.modeClient': 'Cette TV est : connectée à une autre TV (appuyer pour changer)',
+    'sync.tutoTitle': 'Comment connecter deux TV ?',
+    'sync.t1': 'Les deux TV doivent être allumées et sur le même Wi-Fi. Ouvrez l\'appli une fois sur chacune.',
+    'sync.t2': 'Choisissez la TV qui sert de relais (la plus souvent allumée) : sur elle, laissez « Cette TV est : le relais » et notez l\'adresse et le code de couplage affichés.',
+    'sync.t3': 'Sur l\'autre TV : Paramètres → Synchronisation, puis appuyez sur « Cette TV est : le relais » pour passer en « connectée à une autre TV ».',
+    'sync.t4': 'Toujours sur l\'autre TV : « Rechercher le Chromecast sur le Wi-Fi » (ou saisissez l\'adresse notée à l\'étape 2), puis « Saisir le code de couplage » : le code est affiché sur la TV relais.',
+    'sync.t5': 'Activez la synchronisation puis « Synchroniser maintenant ». Reprise, « vu », favoris et profils sont ensuite partagés. Le relais doit être allumé.',
+    'sync.s1': 'Le Chromecast et cette TV sont sur le même Wi-Fi, le Chromecast est allumé et Mon IPTV y a été ouverte une fois.',
+    'sync.s2': 'Faites d\'abord un transfert (Sauvegarde) pour avoir les mêmes profils sur les deux TV.',
+    'sync.s3': 'Ici : « Rechercher le Chromecast sur le Wi-Fi », puis activez la synchronisation.',
+    'bk.tutoTitle': 'Comment changer de TV ? (garder profils, favoris et historique)',
+    'bk.t1': 'Les deux TV sont allumées, sur le même Wi-Fi, avec l\'appli ouverte sur chacune.',
+    'bk.t2': 'Sur la nouvelle TV : Paramètres → Sauvegarde → « Recevoir d\'une autre TV ». Elle affiche son adresse : notez-la.',
+    'bk.t3': 'Sur l\'ancienne TV : Paramètres → Sauvegarde → « Envoyer vers une autre TV », puis saisissez l\'adresse notée.',
+    'bk.t4': 'Sur la nouvelle TV, confirmez « Remplacer ». Les profils, favoris, « vu » et réglages sont copiés.',
+    'tmdb.qrNote': 'Scannez ce QR code avec l\'appareil photo de votre téléphone : il ouvre la page de TMDB où l\'on obtient la clé API.',
+    'tmdb.t1': 'Scannez le QR code ci-dessus avec votre téléphone. TMDB demande de vous connecter : connectez-vous, ou créez un compte gratuit (un e-mail à confirmer), puis rouvrez le QR code.',
+    'tmdb.t2': 'Sur la page API, demandez une clé (usage personnel). Besoin d\'aide pour le formulaire ? moniptv.github.io/tmdb donne les valeurs à copier.',
+    'tmdb.t3': 'Copiez la « Clé d\'API » (32 caractères), puis ici : « Clé API TMDB » et recopiez-la.',
+    'tmdb.t4': 'Ouvrez la fiche d\'un film ou d\'une série : le bouton « Bande-annonce » et le résumé apparaissent.',
+    'tmdb.attribution': 'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.',
+    'tmdb.tutoTitle': 'Comment connecter TMDB ? (gratuit)',
     'btn.trailer': 'Bande-annonce',
     'trailer.none': 'Aucune bande-annonce disponible pour ce titre',
     'trailer.loading': 'Chargement de la bande-annonce…',
@@ -652,7 +698,9 @@ IPTV.VERSION = "1.2.49";
     strings: strings,
     t: function (key, vars) {
       if (!Object.prototype.hasOwnProperty.call(strings, key)) return key;
-      return interpolate(strings[key], vars);
+      var out = interpolate(strings[key], vars);
+      // Version publique : le nom du produit est « IPTV Box » (« Mon IPTV » reste le nom de la version de la maison)
+      return window.SHELL_EDITION === 'public' && typeof out === 'string' ? out.replace(/Mon IPTV/g, 'IPTV Box') : out;
     }
   };
 })(window.IPTV);
@@ -1875,7 +1923,7 @@ IPTV.VERSION = "1.2.49";
 
   // Clé v3 (32 caractères) en paramètre, jeton v4 (long) en en-tête
   // Version publique (vendue) : jamais TMDB (usage commercial interdit sans licence TMDB)
-  function tmdbKey() { return IPTV.license && IPTV.license.required() ? '' : (settings().tmdbKey || '').trim(); }
+  function tmdbKey() { return (settings().tmdbKey || '').trim(); }
   function tmdbGet(path, query) {
     var key = tmdbKey();
     if (!key) return Promise.reject(new Error('pas de clé'));
@@ -2264,15 +2312,18 @@ IPTV.VERSION = "1.2.49";
   };
   profiles.toggleFav = function (itemId) {
     var keys = favKeys(), f = profiles.favs(), had = f.some(function (x) { return sameItem(x, itemId, keys); });
+    var del = profiles.data('favsDel', {}) || {}; // retraits datés : la synchro fusionne les listes sans ressusciter ce qu'on retire
     if (had) {
-      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { delete keys[x]; return false; } return true; });
+      f = f.filter(function (x) { if (sameItem(x, itemId, keys)) { del[x] = Date.now(); delete keys[x]; return false; } return true; });
     } else {
       f.unshift(itemId);
+      delete del[itemId];
       var k = ck(itemId);
       if (k) keys[itemId] = k;
     }
     profiles.setData('favs', f);
     profiles.setData('favKeys', keys);
+    profiles.setData('favsDel', del);
     profiles.setData('favsAt', Date.now());
     IPTV.bus.emit('favs:changed', itemId);
     return !had;
@@ -3085,10 +3136,24 @@ IPTV.VERSION = "1.2.49";
       out.profiles[id] = {
         meta: ts(my.updated || my.created) > ts(mx.updated || mx.created) ? my : mx,
         watch: mergeWatch(obj(x.watch), obj(y.watch)),
-        favs: fy > fx ? (y.favs || []) : (x.favs || []),
+        favs: null,
         favKeys: Object.assign({}, obj(x.favKeys), obj(y.favKeys)), // œuvre de chaque favori (lien entre playlists)
         favsAt: Math.max(fx, fy)
       };
+      // Favoris : union des deux listes (jamais écrasés) ; un favori retiré est mémorisé (favsDel) et reste retiré
+      // tant qu'une liste ne le contient pas avec une date plus récente que le retrait
+      var dx = obj(x.favsDel), dy = obj(y.favsDel), del = {}, favs = [], seen = {};
+      Object.keys(dx).concat(Object.keys(dy)).forEach(function (k) { del[k] = Math.max(ts(dx[k]), ts(dy[k])); });
+      var first = fy > fx ? (y.favs || []) : (x.favs || []), second = fy > fx ? (x.favs || []) : (y.favs || []);
+      first.concat(second).forEach(function (f) {
+        if (seen[f]) return;
+        seen[f] = true;
+        var addedAt = Math.max((x.favs || []).indexOf(f) >= 0 ? fx : 0, (y.favs || []).indexOf(f) >= 0 ? fy : 0);
+        if (del[f] && del[f] >= addedAt) return;
+        favs.push(f);
+      });
+      out.profiles[id].favs = favs;
+      out.profiles[id].favsDel = del;
     });
     return out;
   }
@@ -3162,6 +3227,7 @@ IPTV.VERSION = "1.2.49";
         watch: obj(store.get(pkey(p.id, 'watch'), {})),
         favs: store.get(pkey(p.id, 'favs'), []) || [],
         favKeys: obj(store.get(pkey(p.id, 'favKeys'), {})),
+        favsDel: obj(store.get(pkey(p.id, 'favsDel'), {})),
         favsAt: ts(store.get(pkey(p.id, 'favsAt'), 0))
       };
     });
@@ -3197,9 +3263,13 @@ IPTV.VERSION = "1.2.49";
       if (JSON.stringify(w) !== JSON.stringify(obj(store.get(pkey(id, 'watch'), {})))) {
         store.set(pkey(id, 'watch'), w); changed.watch = true;
       }
-      if (ts(r.favsAt) > ts(store.get(pkey(id, 'favsAt'), 0))) {
-        store.set(pkey(id, 'favs'), r.favs || []);
-        store.set(pkey(id, 'favsAt'), ts(r.favsAt));
+      // Le document est déjà la fusion des deux côtés : on l'adopte dès qu'il diffère (liste ou retraits)
+      var rf = r.favs || [], rd = obj(r.favsDel);
+      if (JSON.stringify(rf) !== JSON.stringify(store.get(pkey(id, 'favs'), []) || [])
+        || JSON.stringify(rd) !== JSON.stringify(obj(store.get(pkey(id, 'favsDel'), {})))) {
+        store.set(pkey(id, 'favs'), rf);
+        store.set(pkey(id, 'favsDel'), rd);
+        store.set(pkey(id, 'favsAt'), Math.max(ts(r.favsAt), ts(store.get(pkey(id, 'favsAt'), 0))));
         changed.favs = true;
       }
       var fk = obj(r.favKeys);
@@ -3210,8 +3280,11 @@ IPTV.VERSION = "1.2.49";
   }
 
   // ---------- transport ----------
-  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet); }
+  // Une TV Android est le relais, sauf si elle est réglée « se connecte à une autre TV » (deux Google TV ensemble)
+  function isHub() { return !!(window.AndroidApp && AndroidApp.syncGet) && store.get('sync.client', false) !== true; }
   function hubIp() { return store.get('sync.hub', ''); }
+  // Code de couplage du relais (version publique : le relais refuse /sync sans lui) ; saisi une fois sur l'autre TV
+  function hubKey() { return encodeURIComponent(String(store.get('sync.key', '') || '')); }
 
   function http(method, url, body, timeout) {
     return new Promise(function (resolve, reject) {
@@ -3232,6 +3305,7 @@ IPTV.VERSION = "1.2.49";
    */
   function ownIp() {
     try { if (window.webapis && webapis.network && webapis.network.getIp) return String(webapis.network.getIp() || ''); } catch (e) { /* pas d'API */ }
+    try { if (window.AndroidApp && AndroidApp.ip) return String(AndroidApp.ip() || ''); } catch (e2) { /* pas d'API */ }
     return '';
   }
   function subnetOf(ip) { var m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '')); return m ? m[1] : ''; }
@@ -3282,7 +3356,8 @@ IPTV.VERSION = "1.2.49";
     // Document illisible (fichier abîmé par une coupure) : erreur de synchro, jamais un plantage au démarrage
     if (isHub()) return new Promise(function (resolve) { resolve(JSON.parse(AndroidApp.syncGet())); });
     if (!hubIp()) return Promise.reject(new Error('relais introuvable'));
-    return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync').then(function (r) {
+    return http('GET', 'http://' + hubIp() + ':' + PORT + '/sync?k=' + hubKey()).then(function (r) {
+      if (r.status === 401) throw new Error('code de couplage incorrect');
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
       return JSON.parse(r.text);
     });
@@ -3291,8 +3366,9 @@ IPTV.VERSION = "1.2.49";
   function hubPut(rev, doc) {
     var s = JSON.stringify(doc);
     if (isHub()) return Promise.resolve(AndroidApp.syncPut(rev, s) >= 0);
-    return http('POST', 'http://' + hubIp() + ':' + PORT + '/sync?rev=' + rev, s).then(function (r) {
+    return http('POST', 'http://' + hubIp() + ':' + PORT + '/sync?rev=' + rev + '&k=' + hubKey(), s).then(function (r) {
       if (r.status === 409) return false;
+      if (r.status === 401) throw new Error('code de couplage incorrect');
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
       return true;
     });
@@ -3302,6 +3378,8 @@ IPTV.VERSION = "1.2.49";
   var running = null, lastOk = 0, lastErr = '', lastFind = 0;
   var FIND_EVERY = 10 * 60000; // relais éteint : nouvelle recherche au plus toutes les 10 min
 
+  sync.setKey = function (k) { store.set('sync.key', String(k || '').toUpperCase().replace(/[^A-Z2-9]/g, '')); };
+  sync.key = function () { return String(store.get('sync.key', '') || ''); };
   sync.enabled = function () { return store.get('sync.on', false) === true; };
   sync.status = function () { return { ok: lastOk, err: lastErr }; };
 
@@ -3313,7 +3391,7 @@ IPTV.VERSION = "1.2.49";
     // Relais injoignable (éteint, nouvelle adresse) : on le cherche sur le réseau puis on réessaie une fois
     function attempt() {
       return once().catch(function (e) {
-        if (isHub() || searched || /^HTTP/.test(e && e.message)) throw e;
+        if (isHub() || searched || /^HTTP/.test(e && e.message) || /couplage/.test(e && e.message)) throw e;
         if (!force && Date.now() - lastFind < FIND_EVERY) throw e;
         searched = true; lastFind = Date.now();
         return discover().then(function (ip) {
@@ -3385,7 +3463,7 @@ IPTV.VERSION = "1.2.49";
   var license = { TRIAL_DAYS: TRIAL_DAYS };
 
   license.required = function () {
-    if (window.SHELL_EDITION === 'public') return true;
+    if (window.SHELL_EDITION === 'public') return true; // @PUBLIC_FORCE@ (publish-public.js : remplacé par « return true; » dans le code publié)
     return typeof location !== 'undefined' && /[?&]public\b/.test(location.search || ''); // ?public : banc de dev
   };
 
@@ -3401,13 +3479,36 @@ IPTV.VERSION = "1.2.49";
   };
 
   license.paid = function () { return store.get('lic.paid', false) === true; };
+  license.recoveryKey = function () { return String(store.get('lic.rk', '') || ''); };
+
+  // Heure de référence : jamais en arrière de la plus grande heure déjà vue (reculer l'horloge ne rallonge pas l'essai),
+  // corrigée par l'écart mesuré avec le serveur (license.initTrial)
+  function clock(now) {
+    now = (now || Date.now()) + Number(store.get('lic.skew', 0));
+    var max = Number(store.get('lic.maxNow', 0));
+    if (now < max) now = max; else store.set('lic.maxNow', now);
+    return now;
+  }
+
+  // Début de l'essai donné par le serveur pour cet appareil (effacer les données ou réinstaller ne le relance pas). Hors ligne : date locale.
+  license.initTrial = function () {
+    var h = '';
+    try { if (window.AndroidApp && AndroidApp.deviceId) h = String(AndroidApp.deviceId() || ''); } catch (e) { /* pas d'identifiant */ }
+    if (!/^[0-9a-f]{64}$/.test(h)) return Promise.resolve(false);
+    return util.fetchJSON(BASE + '/trial?d=' + license.code() + '&h=' + h + '&t=' + Date.now(), 8000).then(function (r) {
+      if (!r || !r.start || !r.now) return false;
+      store.set('lic.start', r.start);
+      store.set('lic.skew', r.now - Date.now());
+      return true;
+    });
+  };
 
   // Jours d'essai restants (0 = terminé) ; démarre au premier appel
   license.trialLeft = function (now) {
-    now = now || Date.now();
+    now = clock(now);
     var s = Number(store.get('lic.start', 0));
-    if (!s || s > now) { s = now; store.set('lic.start', s); }
-    return Math.max(0, Math.ceil((s + TRIAL_DAYS * DAY - now) / DAY));
+    if (!s) { s = now; store.set('lic.start', s); }
+    return Math.max(0, Math.min(TRIAL_DAYS, Math.ceil((s + TRIAL_DAYS * DAY - now) / DAY)));
   };
 
   license.blocked = function () { return license.required() && !license.paid() && license.trialLeft() <= 0; };
@@ -3418,7 +3519,7 @@ IPTV.VERSION = "1.2.49";
   // Demande au serveur si l'achat est fait ; true si débloqué
   license.check = function () {
     return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
-      if (r && r.paid) store.set('lic.paid', true);
+      if (r && r.paid) { store.set('lic.paid', true); if (r.rk) store.set('lic.rk', r.rk); }
       return license.paid();
     });
   };
@@ -3429,12 +3530,13 @@ IPTV.VERSION = "1.2.49";
   license.verify = function () {
     return util.fetchJSON(BASE + '/status?d=' + license.code() + '&t=' + Date.now(), 15000).then(function (r) {
       if (r && r.paid === false && !r.error) store.del('lic.paid');
+      else if (r && r.paid && r.rk) store.set('lic.rk', r.rk);
       return license.paid();
     });
   };
 
   // Réinstallation : récupère l'achat avec l'e-mail donné au paiement
-  license.restore = function (email) {
+  license.restore = function (email, key) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest(); // POST : l'e-mail ne passe pas dans l'adresse
       x.open('POST', BASE + '/restore?d=' + license.code(), true);
@@ -3443,15 +3545,279 @@ IPTV.VERSION = "1.2.49";
       x.onload = function () {
         var r = null;
         try { r = JSON.parse(x.responseText); } catch (e) { /* réponse invalide */ }
-        if (r && r.paid) store.set('lic.paid', true);
+        if (r && r.paid) { store.set('lic.paid', true); if (r.rk) store.set('lic.rk', r.rk); }
         resolve(license.paid());
       };
       x.onerror = x.ontimeout = function () { reject(new Error('réseau')); };
-      x.send(JSON.stringify({ email: String(email || '').trim() }));
+      x.send(JSON.stringify({ email: String(email || '').trim(), key: String(key || '').trim() }));
     });
   };
 
   IPTV.license = license;
+})(window.IPTV);
+
+
+/* ---- seasonal/christmas.js ---- */
+(function (IPTV) {
+  'use strict';
+  /*
+   * Mode Noël (module saisonnier isolé : seasonal/christmas.js + .css).
+   * Pour le retirer : enlever ces deux fichiers du manifest.json et l'appel IPTV.xmas.init() de app.js.
+   * Actif du 1er au 31 décembre (heure locale) en « Auto » ; « Toujours » / « Désactivé » par profil.
+   * Animations (par profil) : full = tout ; reduced = fondus seulement ; off = éléments fixes.
+   * Seuls transform et opacity sont animés ; la neige tient dans un seul canvas.
+   */
+  var XMAS = {};
+  var MODES = ['auto', 'on', 'off'], LEVELS = ['full', 'reduced', 'off'];
+
+  /* ---------- logique pure (testée) ---------- */
+  XMAS.isActive = function (date, mode) {
+    if (mode === 'on') return true;
+    if (mode === 'off') return false;
+    return date.getMonth() === 11;
+  };
+  // Jours restants avant le 25 décembre (0 les 24-25 et après : voir message)
+  XMAS.daysLeft = function (date) {
+    var y = date.getFullYear(), now = Date.UTC(y, date.getMonth(), date.getDate());
+    var xmas = Date.UTC(y, 11, 25);
+    if (now > Date.UTC(y, 11, 31)) xmas = Date.UTC(y + 1, 11, 25);
+    return Math.round((xmas - now) / 86400000);
+  };
+  XMAS.countdown = function (date) {
+    var m = date.getMonth(), d = date.getDate();
+    if (m === 11 && (d === 24 || d === 25)) return { key: 'xmas.merry' };
+    if (m === 11 && d >= 26) return { key: 'xmas.holidays' };
+    var n = XMAS.daysLeft(date);
+    return { key: n === 1 ? 'xmas.countOne' : 'xmas.count', n: n };
+  };
+
+  /* ---------- réglages par profil ---------- */
+  function profileValue(name, def) {
+    var P = IPTV.profiles, id = P.currentId() || IPTV.store.get('lastProfile', null);
+    return id ? IPTV.store.get('p.' + id + '.' + name, def) : def;
+  }
+  XMAS.mode = function () { var v = profileValue('xmas', 'auto'); return MODES.indexOf(v) < 0 ? 'auto' : v; };
+  XMAS.anim = function () { var v = profileValue('anim', 'full'); return LEVELS.indexOf(v) < 0 ? 'full' : v; };
+  XMAS.setMode = function (v) { IPTV.profiles.setData('xmas', v); XMAS.refresh(); };
+  XMAS.setAnim = function (v) { IPTV.profiles.setData('anim', v); XMAS.refresh(); };
+  XMAS.active = function () { return XMAS.isActive(new Date(), XMAS.mode()); };
+
+  /* ---------- ressources vectorielles ---------- */
+  var HAT = '<svg viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="M16 74C18 40 40 10 66 8c22-2 34 14 40 38-10-10-20-12-26-8 8 10 14 24 16 36z" fill="#d6212a"/>' +
+    '<path d="M16 74C24 52 40 36 58 28" stroke="#ff5a5f" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>' +
+    '<rect x="8" y="68" width="96" height="22" rx="11" fill="#fff"/></svg>';
+  var POM = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="13" fill="#fff"/><circle cx="11" cy="11" r="5" fill="#eef3ff"/></svg>';
+  var FLAKE = '<svg viewBox="-12 -12 24 24" xmlns="http://www.w3.org/2000/svg"><g stroke="#e8f6ff" stroke-width="2.4" stroke-linecap="round">' +
+    '<path d="M0-10V10M-8.7-5L8.7 5M-8.7 5L8.7-5M-3-8l3 3 3-3M-3 8l3-3 3 3"/></g></svg>';
+  var BELL = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3a6 6 0 00-6 6v5l-2 3h16l-2-3V9a6 6 0 00-6-6z" fill="#f7c948" stroke="#b9860b"/><circle cx="12" cy="20" r="2.4" fill="#b9860b"/></svg>';
+  var STAR = '<svg viewBox="0 0 220 40" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="xg" x1="0" x2="1"><stop offset="0" stop-color="#ffd76a" stop-opacity="0"/><stop offset="1" stop-color="#ffd76a"/></linearGradient></defs>' +
+    '<path d="M0 20H190" stroke="url(#xg)" stroke-width="4"/><path d="M198 6l4 10 11 1-8 7 3 11-10-6-10 6 3-11-8-7 11-1z" fill="#ffe38a"/></svg>';
+  var DEER = '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg" fill="#8a5a33"><ellipse cx="52" cy="48" rx="30" ry="17"/><path d="M30 58l-6 26h6l9-24zM46 62l-1 24h6l5-24zM66 62l8 23h6l-7-27zM76 54l17 28h6L86 48z"/>' +
+    '<path d="M72 44l14-22 12 4-8 28z"/><ellipse cx="95" cy="22" rx="13" ry="9"/><circle cx="108" cy="24" r="4.5" fill="#d6212a"/><circle cx="96" cy="19" r="2" fill="#222"/>' +
+    '<path d="M90 14c-6-8-4-12-2-12M88 8l-8-2M92 13c0-9 4-11 7-10M96 6l8-2" stroke="#6b4424" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="22" cy="42" r="5"/></svg>';
+
+  function svgEl(cls, svg) { var e = document.createElement('span'); e.className = cls; e.innerHTML = svg; return e; }
+  function makeHat() {
+    var h = svgEl('xmas-hat', HAT);
+    var p = svgEl('xmas-pom', POM);
+    h.appendChild(p);
+    return h;
+  }
+
+  /* ---------- état ---------- */
+  var root = null, active = false, level = 'full', timers = {}, observer = null, queued = false;
+  function isKid() { var p = IPTV.profiles.current(); return !!(p && p.type === 'kid'); }
+  function full() { return active && level === 'full'; }
+  function playing() { return document.body.classList.contains('playing'); } // posé par le lecteur
+  function t(k, v) { return IPTV.i18n.t(k, v); }
+
+  /* ---------- neige : un canvas, un requestAnimationFrame ---------- */
+  var snow = { canvas: null, ctx: null, flakes: [], sprite: null, raf: 0, last: 0, frames: 0, since: 0, limit: 0 };
+  function baseCount() { return window.AndroidApp ? 20 : 40; } // Chromecast : moitié moins que la TV
+  function wanted() { var n = Math.round(baseCount() * (isKid() ? 1.4 : 1)); return snow.limit ? Math.min(n, snow.limit) : n; }
+  function sprite() {
+    var c = document.createElement('canvas'); c.width = c.height = 24;
+    var x = c.getContext('2d'), g = x.createRadialGradient(12, 12, 1, 12, 12, 11);
+    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.5, 'rgba(235,245,255,.7)'); g.addColorStop(1, 'rgba(235,245,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(12, 12, 11, 0, 6.3); x.fill();
+    return c;
+  }
+  function flake(anywhere) {
+    return { x: Math.random() * 1920, y: anywhere ? Math.random() * 1080 : -20, s: 8 + Math.random() * 12, v: 28 + Math.random() * 42,
+      a: Math.random() * 6.28, w: 0.6 + Math.random() * 0.9, d: 14 + Math.random() * 22 };
+  }
+  function snowFrame(ts) {
+    snow.raf = requestAnimationFrame(snowFrame);
+    if (!snow.canvas.parentNode) root.appendChild(snow.canvas); // l'écran a été reconstruit
+    var dt = snow.last ? Math.min(0.05, (ts - snow.last) / 1000) : 0.016;
+    snow.last = ts;
+    // Cadence mesurée : sous 45 images/s sur 3 s, moitié moins de flocons (jamais sous 8)
+    snow.frames++;
+    if (!snow.since) snow.since = ts;
+    if (ts - snow.since > 3000) {
+      if (snow.frames / ((ts - snow.since) / 1000) < 45 && snow.flakes.length > 8) snow.limit = Math.max(8, Math.floor(snow.flakes.length / 2));
+      snow.frames = 0; snow.since = ts;
+    }
+    var n = wanted();
+    while (snow.flakes.length < n) snow.flakes.push(flake(true));
+    if (snow.flakes.length > n) snow.flakes.length = n;
+    var ctx = snow.ctx;
+    ctx.clearRect(0, 0, 1920, 1080);
+    for (var i = 0; i < snow.flakes.length; i++) {
+      var f = snow.flakes[i];
+      f.y += f.v * dt; f.a += f.w * dt;
+      if (f.y > 1090) { snow.flakes[i] = f = flake(false); }
+      ctx.drawImage(snow.sprite, f.x + Math.sin(f.a) * f.d, f.y, f.s, f.s);
+    }
+  }
+  function snowStart() {
+    if (snow.raf || !root) return;
+    if (!snow.canvas) {
+      snow.canvas = document.createElement('canvas');
+      snow.canvas.className = 'xmas-snow'; snow.canvas.width = 1920; snow.canvas.height = 1080;
+      snow.ctx = snow.canvas.getContext('2d');
+      if (!snow.ctx) return;
+      snow.sprite = sprite();
+    }
+    if (!snow.canvas.parentNode) root.appendChild(snow.canvas);
+    snow.last = 0; snow.since = 0; snow.frames = 0;
+    snow.raf = requestAnimationFrame(snowFrame);
+  }
+  function snowStop() {
+    if (snow.raf) cancelAnimationFrame(snow.raf);
+    snow.raf = 0;
+    if (snow.canvas && snow.canvas.parentNode) snow.canvas.parentNode.removeChild(snow.canvas);
+  }
+
+  /* ---------- renne (profils enfants) ---------- */
+  function deerLater() {
+    clearTimeout(timers.deer);
+    timers.deer = setTimeout(function () {
+      if (full() && isKid() && !playing() && !document.hidden && root) {
+        var d = svgEl('xmas-deer', DEER);
+        root.appendChild(d);
+        setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 12500);
+      }
+      deerLater();
+    }, 45000 + Math.random() * 15000);
+  }
+
+  /* ---------- guirlande + bonnet qui suivent le focus ---------- */
+  var garland = null, bonnet = null;
+  function buildGarland() {
+    var g = document.createElement('span'); g.className = 'xmas-garland';
+    for (var c = 0; c < 4; c++) {
+      var layer = document.createElement('span'); layer.className = 'xg xg' + c;
+      ['t', 'b', 'l', 'r'].forEach(function (s) { var i = document.createElement('i'); i.className = s; layer.appendChild(i); });
+      g.appendChild(layer);
+    }
+    return g;
+  }
+  function onFocus(elm) {
+    if (!garland) return;
+    if (garland.parentNode) garland.parentNode.removeChild(garland);
+    if (bonnet.parentNode) bonnet.parentNode.removeChild(bonnet);
+    if (!active || !elm || !elm.classList) return;
+    if (!(elm.classList.contains('poster') || elm.classList.contains('prof-tile') || elm.classList.contains('ep'))) return;
+    (elm.querySelector('.poster-img') || elm.querySelector('.prof-avatar') || elm).appendChild(garland);
+    elm.appendChild(bonnet);
+    // relance le « pop » (lecture forcée d'une propriété pour redémarrer l'animation)
+    bonnet.classList.remove('pop');
+    if (level === 'full') { void bonnet.offsetWidth; bonnet.classList.add('pop'); }
+  }
+
+  /* ---------- décor : chapeaux, accueil, flocons, clochettes, étoile ---------- */
+  function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
+  function greetText(box) {
+    var p = IPTV.profiles.current(), c = XMAS.countdown(new Date());
+    var title = t('xmas.hello', { name: p ? p.name : '' });
+    var sub = t(c.key, { n: c.n });
+    var h = box.querySelector('.xmas-title-text'), s = box.querySelector('.xmas-count');
+    if (h.textContent !== title) h.textContent = title;
+    if (s.textContent !== sub) s.textContent = sub;
+  }
+  function decorate() {
+    queued = false;
+    if (!root || !active) return;
+    each('.intro-logo, .menu-logo', function (n) { if (!n.querySelector('.xmas-hat')) n.appendChild(makeHat()); });
+    // Logo de l'écran des profils : une image seule, le chapeau est posé à côté, aux mêmes coordonnées
+    each('.prof-logo', function (n) {
+      if (n.nextSibling && n.nextSibling.classList && n.nextSibling.classList.contains('xmas-hat')) return;
+      var h = makeHat(); h.classList.add('on-prof');
+      n.parentNode.insertBefore(h, n.nextSibling);
+    });
+    each('.home', function (home) {
+      var box = home.querySelector('.xmas-greet');
+      if (!box) {
+        box = document.createElement('div'); box.className = 'xmas-greet';
+        box.innerHTML = '<div class="xmas-title"><span class="xmas-title-text"></span><span class="xmas-shine"></span></div><div class="xmas-count"></div>';
+        home.appendChild(box);
+      }
+      greetText(box);
+    });
+    each('.badge-done, .badge-corner', function (b) {
+      if (b.nextSibling && b.nextSibling.classList && b.nextSibling.classList.contains('xmas-flake')) return;
+      var f = svgEl('xmas-flake ' + (b.classList.contains('badge-done') ? 'at-done' : 'at-corner'), FLAKE);
+      b.parentNode.insertBefore(f, b.nextSibling);
+    });
+    // Mêmes badges dans la liste des épisodes
+    each('.ep-check, .ep-corner', function (b) {
+      if (b.nextSibling && b.nextSibling.classList && b.nextSibling.classList.contains('xmas-flake')) return;
+      b.parentNode.insertBefore(svgEl('xmas-flake in-ep', FLAKE), b.nextSibling);
+    });
+    each('.badge-ribbon.season', function (r) { if (!r.querySelector('.xmas-bell')) r.appendChild(svgEl('xmas-bell', BELL)); });
+    each('.intro', function (i) {
+      if (level === 'full' && !i.querySelector('.xmas-star')) i.appendChild(svgEl('xmas-star', STAR));
+    });
+  }
+  // Regroupe les changements (défilement rapide des rangées) : au plus un passage toutes les 120 ms
+  function later() { if (!queued) { queued = true; setTimeout(decorate, 120); } }
+
+  function undecorate() {
+    each('.xmas-hat, .xmas-greet, .xmas-flake, .xmas-bell, .xmas-star, .xmas-deer, .xmas-garland, .xmas-bonnet', function (n) { n.parentNode.removeChild(n); });
+  }
+
+  /* ---------- application de l'état ---------- */
+  XMAS.refresh = function () {
+    if (!root) return;
+    var was = active;
+    active = XMAS.active();
+    level = XMAS.anim();
+    var body = document.body;
+    body.classList.toggle('xmas', active);
+    body.classList.toggle('anim-reduced', level === 'reduced');
+    body.classList.toggle('anim-off', level === 'off');
+    if (full() && !playing() && !document.hidden) snowStart(); else snowStop();
+    if (!active) { if (was) undecorate(); return; }
+    decorate();
+    if (IPTV.nav.current) onFocus(IPTV.nav.current());
+  };
+
+  XMAS.init = function () {
+    if (observer || !IPTV.ui || !IPTV.ui.root) return;
+    root = IPTV.ui.root;
+    garland = buildGarland();
+    bonnet = svgEl('xmas-bonnet', HAT);
+    observer = new MutationObserver(function () { if (active) later(); });
+    observer.observe(root, { childList: true, subtree: true });
+    IPTV.bus.on('nav:focus', onFocus);
+    IPTV.bus.on('profile:selected', function () { snow.limit = 0; XMAS.refresh(); });
+    // Lecture vidéo : neige arrêtée dès que le lecteur pose la classe « playing », relancée ensuite
+    var wasPlaying = false;
+    new MutationObserver(function () {
+      if (playing() === wasPlaying) return;
+      wasPlaying = playing();
+      if (wasPlaying) snowStop(); else XMAS.refresh();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', function () { XMAS.refresh(); });
+    // Passage de minuit (1er décembre / 1er janvier) sans redémarrage, et texte du compte à rebours
+    timers.day = setInterval(function () { if (XMAS.active() !== active) XMAS.refresh(); else if (active) later(); }, 20000);
+    deerLater();
+    XMAS.refresh();
+  };
+
+  IPTV.xmas = XMAS;
 })(window.IPTV);
 
 
@@ -5302,7 +5668,7 @@ IPTV.VERSION = "1.2.49";
       }
 
       var demo = ui.button(t('setup.demo'), { class: 'btn' }, function () {
-        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint();
+        st.type = 'm3u'; st.name = 'Démo'; st.url = IPTV.app.demoUrl(); st.epgUrl = ''; paint(); save(); // ajoute et charge directement (avant : il fallait deviner d'appuyer sur Enregistrer)
       });
       var buttons = el('div.se-buttons', {}, [
         ui.button(t('source.save'), { class: 'btn primary' }, save),
@@ -6844,6 +7210,7 @@ IPTV.VERSION = "1.2.49";
     { id: 'refresh', label: 'settings.refresh' },
     { id: 'backup', label: 'settings.backup' },
     { id: 'sync', label: 'sync.title' },
+    { id: 'season', label: 'xmas.section' },
     { id: 'profile', label: 'settings.switchProfile' }
   ];
   var KIND_LABEL = { live: 'settings.live', movie: 'settings.movies', series: 'settings.series' };
@@ -6892,6 +7259,14 @@ IPTV.VERSION = "1.2.49";
       }
       function head(text) { return el('h2.st-h', { text: text }); }
       function note(text) { return el('p.st-note', { text: text }); }
+      // Mode d'emploi pas à pas affiché en bas d'une rubrique
+      function tuto(titleKey, keys) {
+        panel.appendChild(head(t(titleKey)));
+        // Chaque étape est focalisable : la télécommande descend étape par étape et le panneau défile avec le focus
+        keys.forEach(function (k, i) {
+          panel.appendChild(el('p.st-note.st-step', { 'data-focus': '', text: (i + 1) + '. ' + t(k) }));
+        });
+      }
 
       function reloadCatalog() {
         var ld = ui.loading(t('source.loading'));
@@ -6917,7 +7292,8 @@ IPTV.VERSION = "1.2.49";
           }, function (e) { b.textContent = t('update.check'); ui.toast(t('error.network') + ' (' + errMsg(e) + ')'); });
         });
         panel.appendChild(b);
-        // Diagnostic de fluidité : compteur en bas à droite (temps de chaque flèche), jusqu'au redémarrage
+        // Diagnostic de fluidité (maison seulement, absent de la version publique)
+        if (!IPTV.license.required()) {
         panel.appendChild(head(t('perf.title')));
         panel.appendChild(note(t('perf.note')));
         var pb = btn(t(nav.perf() ? 'perf.on' : 'perf.off'), nav.perf() ? 'on' : '', function () {
@@ -6926,14 +7302,17 @@ IPTV.VERSION = "1.2.49";
           pb.classList.toggle('on', on);
         });
         panel.appendChild(pb);
+        }
         // Version publique : état de la licence, achat possible pendant l'essai
         var L = IPTV.license;
         if (L.required()) {
           panel.appendChild(head(t('lic.section')));
           panel.appendChild(note(L.paid() ? t('lic.active') : t('lic.trialLeft', { n: L.trialLeft() })));
+          if (L.paid() && L.recoveryKey()) panel.appendChild(note(t('lic.rkShow', { key: L.recoveryKey() })));
           if (!L.paid()) panel.appendChild(btn(t('lic.buy'), 'primary', function () { ui.show('license', { canSkip: true }); }));
         }
-        // Canal Test : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        // Canal Test (maison seulement, absent de la version publique) : charge docs/beta/ au lieu de la version publiée (voir app.betaWanted)
+        if (!L.required()) {
         var beta = IPTV.app.betaWanted();
         panel.appendChild(head(t('beta.title')));
         panel.appendChild(note(t(IPTV.BETA ? 'beta.running' : 'beta.note')));
@@ -6942,6 +7321,7 @@ IPTV.VERSION = "1.2.49";
           ui.toast(t('beta.restart'), 3000);
           setTimeout(function () { location.reload(); }, 1500);
         }));
+        }
       };
 
       R.sources = function () {
@@ -7009,6 +7389,13 @@ IPTV.VERSION = "1.2.49";
             rerender('tmdbkey');
           }, 'tmdbrm'));
         }
+        // QR code vers la page guidée (fichier fixe publié avec le site ; absent hors ligne ou sur la version de la maison : masqué)
+        var qrImg = el('img.tmdb-qr', { src: IPTV.app.remoteBase() + 'tmdb-qr.svg?v=' + encodeURIComponent(IPTV.VERSION || ''), alt: '' });
+        var qrBox = el('div.st-step.tmdb-qrbox', { 'data-focus': '' }, [qrImg, el('div.st-note', { text: t('tmdb.qrNote') })]);
+        qrImg.addEventListener('error', function () { qrBox.style.display = 'none'; });
+        panel.appendChild(qrBox);
+        panel.appendChild(note(t('tmdb.attribution')));
+        tuto('tmdb.tutoTitle', ['tmdb.t1', 'tmdb.t2', 'tmdb.t3', 'tmdb.t4']);
       };
 
       function catAction(kind, c) {
@@ -7295,8 +7682,18 @@ IPTV.VERSION = "1.2.49";
         var S = IPTV.sync, on = IPTV.store.get('sync.on', false) === true;
         panel.appendChild(head(t('sync.title')));
         panel.appendChild(note(t('sync.note')));
+        // Deux Google TV : l'une est le relais, l'autre se connecte à elle (réglage par TV)
+        if (window.AndroidApp && AndroidApp.syncGet) {
+          var asClient = IPTV.store.get('sync.client', false) === true;
+          panel.appendChild(btn(t(asClient ? 'sync.modeClient' : 'sync.modeHub'), '', function () {
+            IPTV.store.set('sync.client', !asClient);
+            rerender('sync-mode');
+          }, 'sync-mode'));
+        }
         if (S.isHub()) {
           panel.appendChild(note(t('sync.hubIs', { ip: AndroidApp.ip() || '?' })));
+          var pk = AndroidApp.syncKey ? String(AndroidApp.syncKey() || '') : '';
+          if (pk) panel.appendChild(el('p.st-big', { text: t('sync.keyIs', { key: pk.slice(0, 4) + '-' + pk.slice(4) }) }));
         } else {
           var ip = IPTV.store.get('sync.hub', '');
           // Recherche sur le Wi-Fi (le Chromecast peut changer d'adresse) ; elle est aussi refaite seule si le relais ne répond plus
@@ -7312,6 +7709,17 @@ IPTV.VERSION = "1.2.49";
             });
           }, 'sync-find');
           panel.appendChild(fb);
+          if (window.SHELL_EDITION === 'public') {
+            var sk = S.key();
+            panel.appendChild(btn(sk ? t('sync.keySet', { key: sk.slice(0, 4) + '-' + sk.slice(4) }) : t('sync.keyEnter'), sk ? '' : 'primary', function () {
+              ui.keyboard(sk, { title: t('sync.keyTitle') }).then(function (v) {
+                if (v === null || v === undefined) return;
+                S.setKey(v);
+                rerender('sync-key');
+                S.now();
+              });
+            }, 'sync-key'));
+          }
           panel.appendChild(btn(ip ? t('sync.hubIp', { ip: ip }) : t('sync.setHub'), '', function () {
             ui.keyboard(ip || '192.168.', { title: t('sync.hubTitle') }).then(function (v) {
               var nip = String(v || '').trim();
@@ -7343,6 +7751,25 @@ IPTV.VERSION = "1.2.49";
           panel.appendChild(note(st.err ? t('sync.failed', { err: st.err }) :
             st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
         }
+        tuto('sync.tutoTitle', window.AndroidApp ? ['sync.t1', 'sync.t2', 'sync.t3', 'sync.t4', 'sync.t5'] : ['sync.s1', 'sync.s2', 'sync.s3']);
+      };
+
+      // Mode Noël et niveau d'animation (par profil)
+      R.season = function () {
+        panel.appendChild(head(t('xmas.section')));
+        var X = IPTV.xmas;
+        function choice(titleKey, values, current, labelPrefix, apply, key) {
+          panel.appendChild(note(t(titleKey)));
+          values.forEach(function (v) {
+            panel.appendChild(btn(t(labelPrefix + v), current === v ? 'primary' : '', function () {
+              apply(v);
+              rerender(key + v);
+            }, key + v));
+          });
+        }
+        choice('xmas.modeTitle', ['auto', 'on', 'off'], X.mode(), 'xmas.mode.', X.setMode, 'xm-');
+        panel.appendChild(note(t('xmas.modeNote')));
+        choice('xmas.animTitle', ['full', 'reduced', 'off'], X.anim(), 'xmas.anim.', X.setAnim, 'xa-');
       };
 
       R.backup = function () {
@@ -7369,6 +7796,7 @@ IPTV.VERSION = "1.2.49";
             IPTV.app.importFromFile().then(afterImport, function (e) { ui.toast(errMsg(e), 5000); });
           }));
         }
+        if (IPTV.app.canReceive()) tuto('bk.tutoTitle', ['bk.t1', 'bk.t2', 'bk.t3', 'bk.t4']);
       };
 
       R.profile = function () {
@@ -7395,7 +7823,6 @@ IPTV.VERSION = "1.2.49";
       }
 
       SECTIONS.forEach(function (s) {
-        if (s.id === 'tmdb' && IPTV.license.required()) return; // version publique : pas de TMDB
         var b = el('button.st-sec' + (s.id === st.sec ? '.sel' : ''), { 'data-focus': '', type: 'button', 'data-sec': s.id, text: t(s.label) });
         b.addEventListener('click', function () {
           selectSection(s.id);
@@ -7494,8 +7921,11 @@ IPTV.VERSION = "1.2.49";
         if (done) return;
         done = true;
         stop();
-        ui.toast(t('lic.thanks'), 5000);
-        if (params.onDone) params.onDone(); else ui.back();
+        var go = function () { if (params.onDone) params.onDone(); else ui.back(); };
+        var rk = L.recoveryKey();
+        if (!rk) { ui.toast(t('lic.thanks'), 5000); go(); return; }
+        // Code de récupération à noter : il sert à réinstaller la licence (avec l'e-mail du paiement)
+        ui.popup({ title: t('lic.thanks'), body: t('lic.rkNote', { key: rk }), buttons: [{ label: t('btn.close'), value: true, primary: true }] }).then(go, go);
       }
       function check(manual) {
         if (manual) status.textContent = t('lic.checking');
@@ -7513,10 +7943,13 @@ IPTV.VERSION = "1.2.49";
         ui.button(t('lic.restore'), { class: 'btn' }, function () {
           ui.keyboard('', { title: t('lic.email') }).then(function (email) {
             if (!email) return;
-            status.textContent = t('lic.checking');
-            L.restore(email).then(function (ok) {
-              if (ok) unlocked(); else status.textContent = t('lic.unknownEmail');
-            }, function () { status.textContent = t('lic.offline'); });
+            ui.keyboard('', { title: t('lic.recoveryKey') }).then(function (key) {
+              if (!key) return;
+              status.textContent = t('lic.checking');
+              L.restore(email, key).then(function (ok) {
+                if (ok) unlocked(); else status.textContent = t('lic.unknownEmail');
+              }, function () { status.textContent = t('lic.offline'); });
+            });
           });
         })
       ];
@@ -8565,6 +8998,7 @@ IPTV.VERSION = "1.2.49";
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
     introStart();
+    if (IPTV.xmas) IPTV.xmas.init(); // mode Noël (seasonal/christmas.js)
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);
     // « Hors ligne » de la coquille = réseau lent au démarrage (> 4 s) le plus souvent : message seulement si vraiment injoignable
     if (opts.offline) {
@@ -8574,10 +9008,16 @@ IPTV.VERSION = "1.2.49";
     // Version publique : essai gratuit puis licence (jamais sur les TV de la maison, cf. core/license.js)
     var L = IPTV.license;
     if (L.required() && !L.paid()) {
-      var left = L.trialLeft();
-      if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
-      L.check().then(null, function () { /* hors ligne : on réessaiera */ });
-      ui.toast(t('lic.trialToast', { n: left }), 5000);
+      // Début de l'essai fixé par le serveur (par appareil) avant de compter les jours ; injoignable : date locale
+      var afterTrial = function () {
+        var left = L.trialLeft();
+        if (left <= 0) { ui.reset('license', { onDone: continueBoot }); introEnd(false); return; }
+        L.check().then(null, function () { /* hors ligne : on réessaiera */ });
+        ui.toast(t('lic.trialToast', { n: left }), 5000);
+        continueBoot();
+      };
+      L.initTrial().then(afterTrial, afterTrial);
+      return;
     } else if (L.required()) L.verify().then(null, function () { /* hors ligne : licence gardée */ });
     continueBoot();
   };
