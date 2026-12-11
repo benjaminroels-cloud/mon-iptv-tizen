@@ -21,6 +21,7 @@
     "core/reco.js",
     "core/sync.js",
     "core/license.js",
+    "seasonal/christmas-art.js",
     "seasonal/christmas.js",
     "ui/nav.js",
     "ui/components.js",

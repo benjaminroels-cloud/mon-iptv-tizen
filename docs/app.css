@@ -813,10 +813,9 @@ body.playing .toasts { visibility: visible; }
 .xmas-snow { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 600; pointer-events: none; }
 
 /* Chapeau sur le logo (pompon qui se balance) */
-.xmas-hat { position: absolute; width: 46%; left: -6%; top: -16%; transform: rotate(-18deg); pointer-events: none; z-index: 3; }
-.xmas-hat > svg { display: block; width: 100%; height: auto; }
-.xmas-pom { position: absolute; width: 30%; left: 74%; top: 36%; transform-origin: 20% -40%; animation: xmas-pom 3s ease-in-out infinite; }
-.xmas-pom svg { display: block; width: 100%; height: auto; }
+.xmas-hat { position: absolute; width: 50%; left: -9%; top: -17%; transform: rotate(-20deg); pointer-events: none; z-index: 3; }
+.xmas-hat > img, .xmas-pom img { display: block; width: 100%; height: auto; }
+.xmas-pom { position: absolute; width: 32%; left: 80%; top: 58%; transform-origin: 40% 0; animation: xmas-pom 3s ease-in-out infinite; }
 .intro-in .xmas-hat.on-prof { opacity: 0; }
 .xmas-hat.on-prof { left: 50px; top: 14px; width: 74px; }
 /* Splash : le chapeau dépasse du logo (le reflet, qui exigeait le rognage, est remplacé par la neige) */
@@ -845,8 +844,8 @@ body.playing .toasts { visibility: visible; }
 /* Accueil : carte de vœux (houx, titre doré à reflet, compte à rebours, scintillements) */
 .xmas-greet { position: absolute; right: 60px; top: 124px; z-index: 4; text-align: right; pointer-events: none; padding: 20px 28px 14px 40px;
   border-radius: 26px; border: 2px solid rgba(247, 201, 72, .65); background: linear-gradient(135deg, rgba(122, 10, 24, .88), rgba(60, 8, 22, .82)); }
-.xmas-holly { position: absolute; left: -30px; top: -30px; width: 76px; transform: rotate(-24deg); }
-.xmas-holly svg { display: block; width: 100%; }
+.xmas-holly { position: absolute; left: -36px; top: -36px; width: 90px; transform: rotate(-24deg); }
+.xmas-holly img { display: block; width: 100%; height: auto; }
 .xmas-title { position: relative; display: inline-block; overflow: hidden; font-size: 42px; font-weight: 800; line-height: 1.25; color: #ffd45c; text-shadow: 0 1px 0 #8a5a00, 0 3px 10px rgba(0, 0, 0, .55); }
 .xmas-shine { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); transform: translateX(-120px) skewX(-20deg); animation: xmas-shine 4s linear infinite; }
 @keyframes xmas-shine { 0% { transform: translateX(-120px) skewX(-20deg); } 45%, 100% { transform: translateX(900px) skewX(-20deg); } }
@@ -873,7 +872,7 @@ body.playing .toasts { visibility: visible; }
 /* Bonnet sur le coin haut droit de la tuile */
 .xmas .poster, .xmas .prof-tile, .xmas .ep { position: relative; }
 .xmas-bonnet { position: absolute; right: -12px; top: -20px; width: 78px; transform: rotate(18deg); pointer-events: none; z-index: 7; }
-.xmas-bonnet > svg { display: block; width: 100%; height: auto; }
+.xmas-bonnet > img { display: block; width: 100%; height: auto; }
 .xmas-bonnet.pop { animation: xmas-pop .35s cubic-bezier(.34, 1.8, .64, 1); }
 @keyframes xmas-pop { 0% { transform: scale(0) rotate(18deg); } 100% { transform: scale(1) rotate(18deg); } }
 
@@ -886,17 +885,15 @@ body.playing .toasts { visibility: visible; }
 .has-ribbon .xmas-flake.at-done, .has-ribbon .xmas-flake.at-corner { top: 46px; }
 @keyframes xmas-flake { 0% { transform: scale(0); } 100% { transform: scale(1); } }
 .xmas .badge-ribbon.season { background: linear-gradient(180deg, #e50914, #a30610); border-top: 3px solid #f7c948; border-bottom: 3px solid #f7c948; color: #ffe9a8; padding-right: 30px; }
-.xmas-bell { position: absolute; right: 4px; top: 50%; width: 24px; margin-top: -12px; transform-origin: 50% 0; animation: xmas-bell 1.8s ease-in-out infinite; }
-.xmas-bell svg { display: block; width: 100%; }
+.xmas-bell { position: absolute; right: 2px; top: 50%; width: 30px; margin-top: -16px; transform-origin: 50% 0; animation: xmas-bell 1.8s ease-in-out infinite; }
+.xmas-bell img { display: block; width: 100%; height: auto; }
 @keyframes xmas-bell { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(14deg); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(7deg); } }
 
-/* Traîneau et rennes des profils enfants */
-.xmas-deer { position: absolute; left: 0; bottom: 14px; width: 400px; z-index: 550; pointer-events: none; animation: xmas-deer 12s linear forwards; }
-.xmas-deer svg { display: block; width: 100%; overflow: visible; }
-@keyframes xmas-deer { 0% { transform: translate(-420px, 0); } 25% { transform: translate(170px, -14px); } 50% { transform: translate(760px, 0); } 75% { transform: translate(1350px, -14px); } 100% { transform: translate(1940px, 0); } }
-.xmas-leg { animation: xmas-leg .5s ease-in-out infinite alternate; }
-.xmas-leg.l2 { animation-delay: -.5s; }
-@keyframes xmas-leg { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+/* Traîneau et rennes des profils enfants (traversée + balancement du galop) */
+.xmas-deer { position: absolute; left: 0; bottom: 10px; width: 440px; z-index: 550; pointer-events: none; animation: xmas-deer 12s linear forwards; }
+.xmas-deer img { display: block; width: 100%; height: auto; animation: xmas-gallop .55s ease-in-out infinite alternate; }
+@keyframes xmas-deer { 0% { transform: translate(-460px, 0); } 25% { transform: translate(140px, -14px); } 50% { transform: translate(740px, 0); } 75% { transform: translate(1340px, -14px); } 100% { transform: translate(1940px, 0); } }
+@keyframes xmas-gallop { from { transform: translateY(0) rotate(-.8deg); } to { transform: translateY(-9px) rotate(.8deg); } }
 
 /* Animations réduites : plus de mouvement, seulement des fondus. Désactivées : éléments fixes. */
 .anim-reduced .xmas-pom, .anim-reduced .xmas-shine, .anim-reduced .xg, .anim-reduced .xmas-bell, .anim-reduced .xmas-flake,

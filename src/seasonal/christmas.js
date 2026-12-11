@@ -44,38 +44,14 @@
 
   /* ---------- ressources vectorielles ---------- */
   var uid = 0; // identifiants de dégradés uniques (plusieurs copies d'un même dessin dans la page)
-  function lg(id, a, b, c) {
-    return '<linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset=".55" stop-color="' + b +
-      '"/><stop offset="1" stop-color="' + c + '"/></linearGradient>';
-  }
-  // Boules de fourrure : [x, y, rayon]
-  function fur(list) {
-    return list.map(function (c) { return '<circle cx="' + c[0] + '" cy="' + (c[1] + 2.5) + '" r="' + c[2] + '" fill="#c9d6ee"/>'; }).join('') +
-      list.map(function (c) { return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + (c[2] - 0.6) + '" fill="#fff"/>'; }).join('');
-  }
-  function hatSvg() {
-    var id = 'xh' + (++uid), band = [], i;
-    for (i = 0; i < 10; i++) band.push([16 + i * 9.8, 78 + (i % 2 ? 1.5 : -1) - Math.sin(i / 9 * Math.PI) * 3, 10]);
-    return '<svg viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg"><defs>' + lg(id, '#ff5560', '#d41f2c', '#8e0f1c') + '</defs>' +
-      '<path d="M15 76C17 44 36 14 62 7c24-6 41 8 47 38-9-11-21-15-29-10 11 11 18 25 20 41z" fill="url(#' + id + ')"/>' +
-      '<path d="M80 35c11 11 18 25 20 41l-16 1c2-17-2-31-4-42z" fill="#7d0b17" opacity=".55"/>' +
-      '<path d="M27 66C31 45 45 25 64 17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/>' +
-      '<path d="M54 68c1-14 8-27 20-34" stroke="#7d0b17" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".5"/>' +
-      fur(band) + '</svg>';
-  }
-  var POM = '<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">' +
-    fur([[20, 20, 13], [11, 15, 7], [29, 15, 7], [11, 26, 7], [29, 26, 7], [20, 9, 7], [20, 30, 7]]) + '<circle cx="15" cy="14" r="4" fill="#fff"/></svg>';
+  // Illustration Gemini (seasonal/christmas-art.js)
+  function pic(name) { var a = IPTV.xmasArt[name]; return '<img alt="" width="' + a.w + '" height="' + a.h + '" src="' + a.src + '">'; }
   function crystal(color, w) {
     var arm = '<path d="M0 0V-10M0-6l-3-3M0-6l3-3M0-3l-2-2M0-3l2-2" />', g = '';
     for (var a = 0; a < 360; a += 60) g += '<g transform="rotate(' + a + ')">' + arm + '</g>';
     return '<svg viewBox="-12 -12 24 24" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round">' + g + '</g></svg>';
   }
   var FLAKE = crystal('#eaf7ff', 1.8);
-  var BELL = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3.5c-4 0-5.6 3-5.8 7-.1 3-.8 4.600-2.700 6.500h17c-1.900-1.900-2.600-3.500-2.700-6.500-.2-4-1.8-7-5.800-7z" fill="#ffd45c" stroke="#a8740a"/>' +
-    '<path d="M9 7c-1 1.5-1.300 4-1.5 7" stroke="#fff6cf" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="12" cy="19.5" r="2.300" fill="#a8740a"/><path d="M12 3.500l-4-2v4zM12 3.500l4-2v4z" fill="#c8102e"/></svg>';
-  var HOLLY = '<svg viewBox="0 0 64 48" xmlns="http://www.w3.org/2000/svg"><path d="M30 26C22 12 12 8 2 10c4 4 3 8 1 11 5-1 8 2 8 7 4-3 8-2 10 2 2-3 5-4 9-4z" fill="#1f8a46" stroke="#0e5a2b"/>' +
-    '<path d="M34 26C42 12 52 8 62 10c-4 4-3 8-1 11-5-1-8 2-8 7-4-3-8-2-10 2-2-3-5-4-9-4z" fill="#27a356" stroke="#0e5a2b"/>' +
-    '<g fill="#e3202f" stroke="#8e0f1c"><circle cx="27" cy="29" r="6"/><circle cx="38" cy="29" r="6"/><circle cx="32" cy="20" r="6"/></g><g fill="#ffd6d9"><circle cx="25" cy="27" r="1.600"/><circle cx="36" cy="27" r="1.600"/><circle cx="30" cy="18" r="1.600"/></g></svg>';
   var SPARK = '<svg viewBox="-12 -12 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M0-12C1.5-3 3-1.500 12 0 3 1.500 1.500 3 0 12-1.500 3-3 1.500-12 0-3-1.500-1.500-3 0-12z" fill="#ffe9a3"/></svg>';
   function starSvg() {
     var id = 'xs' + (++uid);
@@ -85,24 +61,6 @@
       '<circle cx="288" cy="30" r="28" fill="#ffd76a" opacity=".18"/><circle cx="288" cy="30" r="17" fill="#ffd76a" opacity=".3"/>' +
       '<path d="M288 6c2.500 17 7 21.500 24 24-17 2.500-21.500 7-24 24-2.500-17-7-21.500-24-24 17-2.500 21.500-7 24-24z" fill="#fffbe6"/></svg>';
   }
-  // Renne au galop (les pattes pivotent) ; nose = nez rouge pour le renne de tête
-  function reindeer(x, nose) {
-    function leg(cls, px) { return '<g class="xmas-leg ' + cls + '" style="transform-origin:' + px + 'px 52px"><path d="M' + px + ' 52l-3 14 3 14" stroke="#6e4325" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M' + (px - 1) + ' 80h5" stroke="#2c1a0d" stroke-width="4" stroke-linecap="round"/></g>'; }
-    return '<g transform="translate(' + x + ',0)">' + leg('l2', 30) + leg('l1', 70) +
-      '<ellipse cx="50" cy="48" rx="29" ry="15" fill="#9a6337"/><ellipse cx="50" cy="55" rx="20" ry="6" fill="#c79262" opacity=".7"/>' +
-      '<path d="M66 44l14-22 11 5-9 27z" fill="#9a6337"/><ellipse cx="91" cy="23" rx="13" ry="8.5" fill="#a96f3f" transform="rotate(14 91 23)"/>' +
-      '<path d="M84 17l-9-6 5 11z" fill="#7d4d29"/><circle cx="91" cy="20" r="1.800" fill="#1b120a"/><circle cx="103" cy="27" r="' + (nose ? 4.5 : 3) + '" fill="' + (nose ? '#ff2f3d' : '#3a2414') + '"/>' +
-      '<path d="M86 14c-5-7-3-12 1-14M84 7l-8-3M91 14c0-8 5-11 9-12M95 6l8 1" stroke="#d8b98a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-      '<path d="M66 40c4 8 10 12 16 13" stroke="#c8102e" stroke-width="4" fill="none"/><circle cx="76" cy="51" r="3.500" fill="#ffd45c"/>' +
-      '<path d="M21 42l-9-7 7 13z" fill="#e9d3ae"/>' + leg('l1', 38) + leg('l2', 62) + '</g>';
-  }
-  var DEER = '<svg viewBox="0 0 360 92" xmlns="http://www.w3.org/2000/svg">' +
-    '<path d="M104 52Q160 66 190 46T288 46" stroke="#c8102e" stroke-width="2.5" fill="none"/>' +
-    '<rect x="26" y="26" width="22" height="22" rx="2" fill="#27a356"/><path d="M37 26v22M26 36h22" stroke="#ffd45c" stroke-width="3"/>' +
-    '<rect x="50" y="18" width="26" height="30" rx="2" fill="#2f6fd0"/><path d="M63 18v30M50 31h26" stroke="#fff" stroke-width="3"/><circle cx="84" cy="34" r="13" fill="#8a5a2b"/>' +
-    '<path d="M10 34c8 2 10 14 22 14h66c6 0 10-8 12-18 8 12 3 34-14 38H34C16 68 8 54 10 34z" fill="#c8102e"/><path d="M18 52c12 8 66 8 90 0" stroke="#ffd45c" stroke-width="4" fill="none"/>' +
-    '<path d="M36 68v10M86 68v10M16 78h88c12 0 16-8 11-13" stroke="#ffd45c" stroke-width="4" fill="none" stroke-linecap="round"/>' +
-    reindeer(138, false) + reindeer(240, true) + '</svg>';
   // Congère statique en bas d'écran
   var DRIFT = '<svg viewBox="0 0 1920 40" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
     '<path d="M0 40V18C120 4 210 30 340 27s190-17 320-8 210 20 350 12 220-24 370-14 190 22 300 12 170-26 240-20v31z" fill="#eaf4ff" opacity=".2"/>' +
@@ -110,8 +68,8 @@
 
   function svgEl(cls, svg) { var e = document.createElement('span'); e.className = cls; e.innerHTML = svg; return e; }
   function makeHat() {
-    var h = svgEl('xmas-hat', hatSvg());
-    h.appendChild(svgEl('xmas-pom', POM));
+    var h = svgEl('xmas-hat', pic('hat'));
+    h.appendChild(svgEl('xmas-pom', pic('pom')));
     return h;
   }
 
@@ -206,7 +164,7 @@
     clearTimeout(timers.deer);
     timers.deer = setTimeout(function () {
       if (full() && isKid() && !playing() && !document.hidden && root) {
-        var d = svgEl('xmas-deer', DEER);
+        var d = svgEl('xmas-deer', pic('sleigh'));
         root.appendChild(d);
         setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 12500);
       }
@@ -286,7 +244,7 @@
       var box = home.querySelector('.xmas-greet');
       if (!box) {
         box = document.createElement('div'); box.className = 'xmas-greet';
-        box.innerHTML = '<span class="xmas-holly">' + HOLLY + '</span><div class="xmas-title"><span class="xmas-title-text"></span><span class="xmas-shine"></span></div>' +
+        box.innerHTML = '<span class="xmas-holly">' + pic('holly') + '</span><div class="xmas-title"><span class="xmas-title-text"></span><span class="xmas-shine"></span></div>' +
           '<div class="xmas-count"></div><span class="xmas-twinkle t1">' + SPARK + '</span><span class="xmas-twinkle t2">' + SPARK + '</span><span class="xmas-twinkle t3">' + SPARK + '</span>';
         home.appendChild(box);
       }
@@ -303,7 +261,7 @@
       b.parentNode.insertBefore(svgEl('xmas-flake in-ep', FLAKE), b.nextSibling);
     });
     if (!root.querySelector('.xmas-drift')) root.appendChild(svgEl('xmas-drift', DRIFT));
-    each('.badge-ribbon.season', function (r) { if (!r.querySelector('.xmas-bell')) r.appendChild(svgEl('xmas-bell', BELL)); });
+    each('.badge-ribbon.season', function (r) { if (!r.querySelector('.xmas-bell')) r.appendChild(svgEl('xmas-bell', pic('bell'))); });
     each('.intro', function (i) {
       if (level !== 'full' || i.querySelector('.xmas-star')) return;
       i.appendChild(svgEl('xmas-star', starSvg()));
