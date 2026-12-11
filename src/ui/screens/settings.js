@@ -16,6 +16,7 @@
     { id: 'refresh', label: 'settings.refresh' },
     { id: 'backup', label: 'settings.backup' },
     { id: 'sync', label: 'sync.title' },
+    { id: 'season', label: 'xmas.section' },
     { id: 'profile', label: 'settings.switchProfile' }
   ];
   var KIND_LABEL = { live: 'settings.live', movie: 'settings.movies', series: 'settings.series' };
@@ -557,6 +558,24 @@
             st.ok ? t('sync.last', { time: util.fmtClock(st.ok) }) : ''));
         }
         tuto('sync.tutoTitle', window.AndroidApp ? ['sync.t1', 'sync.t2', 'sync.t3', 'sync.t4', 'sync.t5'] : ['sync.s1', 'sync.s2', 'sync.s3']);
+      };
+
+      // Mode Noël et niveau d'animation (par profil)
+      R.season = function () {
+        panel.appendChild(head(t('xmas.section')));
+        var X = IPTV.xmas;
+        function choice(titleKey, values, current, labelPrefix, apply, key) {
+          panel.appendChild(note(t(titleKey)));
+          values.forEach(function (v) {
+            panel.appendChild(btn(t(labelPrefix + v), current === v ? 'primary' : '', function () {
+              apply(v);
+              rerender(key + v);
+            }, key + v));
+          });
+        }
+        choice('xmas.modeTitle', ['auto', 'on', 'off'], X.mode(), 'xmas.mode.', X.setMode, 'xm-');
+        panel.appendChild(note(t('xmas.modeNote')));
+        choice('xmas.animTitle', ['full', 'reduced', 'off'], X.anim(), 'xmas.anim.', X.setAnim, 'xa-');
       };
 
       R.backup = function () {

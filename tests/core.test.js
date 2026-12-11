@@ -1240,3 +1240,26 @@ test('sync.mergeDocs : favoris fusionnés (une liste plus récente sans chaînes
   assert.deepEqual(m2.favs.slice().sort(), ['film1', 'film2', 'live1']);
   assert.deepEqual(S.mergeDocs(tv, cast).profiles.p1.favs.slice().sort(), S.mergeDocs(cast, tv).profiles.p1.favs.slice().sort());
 });
+
+// ---------------------------------------------------------------- Mode Noël
+test('xmas : activation automatique en décembre, réglage par profil, compte à rebours', () => {
+  const I = H.fresh();
+  const X = I.xmas, d = (m, j, h, mi) => new Date(2026, m, j, h || 0, mi || 0);
+  assert.equal(X.isActive(d(10, 30, 23, 59), 'auto'), false); // 30 novembre
+  assert.equal(X.isActive(d(11, 1), 'auto'), true);          // 1er décembre 00:00
+  assert.equal(X.isActive(d(11, 24), 'auto'), true);
+  assert.equal(X.isActive(d(11, 31, 23, 59), 'auto'), true);
+  assert.equal(X.isActive(new Date(2027, 0, 1, 0, 0), 'auto'), false);
+  assert.equal(X.isActive(new Date(2027, 11, 1), 'auto'), true); // revient chaque année
+  assert.equal(X.isActive(d(5, 1), 'on'), true);
+  assert.equal(X.isActive(d(11, 24), 'off'), false);
+  assert.deepEqual(X.countdown(d(11, 1)), { key: 'xmas.count', n: 24 });
+  assert.deepEqual(X.countdown(d(11, 23)), { key: 'xmas.count', n: 2 });
+  assert.deepEqual(X.countdown(d(11, 24)), { key: 'xmas.merry' });
+  assert.deepEqual(X.countdown(d(11, 25)), { key: 'xmas.merry' });
+  assert.deepEqual(X.countdown(d(11, 26)), { key: 'xmas.holidays' });
+  assert.deepEqual(X.countdown(d(11, 31, 23, 59)), { key: 'xmas.holidays' });
+  assert.deepEqual(X.countdown(d(10, 30)), { key: 'xmas.count', n: 25 });
+  assert.equal(X.mode(), 'auto');
+  assert.equal(X.anim(), 'full');
+});

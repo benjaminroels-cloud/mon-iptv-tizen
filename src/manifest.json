@@ -21,6 +21,7 @@
     "core/reco.js",
     "core/sync.js",
     "core/license.js",
+    "seasonal/christmas.js",
     "ui/nav.js",
     "ui/components.js",
     "ui/screens/profiles.js",
@@ -40,6 +41,7 @@
     "css/base.css",
     "css/components.css",
     "css/screens.css",
-    "css/player.css"
+    "css/player.css",
+    "seasonal/christmas.css"
   ]
 }

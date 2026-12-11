@@ -93,6 +93,7 @@
     IPTV.nav.register();
     ui.init(opts.root || document.getElementById('app'));
     introStart();
+    if (IPTV.xmas) IPTV.xmas.init(); // mode Noël (seasonal/christmas.js)
     if (opts.updated && opts.previous) ui.toast(t('update.applied', { version: opts.version }), 5000);
     // « Hors ligne » de la coquille = réseau lent au démarrage (> 4 s) le plus souvent : message seulement si vraiment injoignable
     if (opts.offline) {
