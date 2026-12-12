@@ -476,7 +476,7 @@
 
   function applyBadges(card) {
     var item = card._item, o = card._opts || {};
-    if (!item) return;
+    if (!item || item.kind === 'match' || item.kind === 'matchcard') return;
     var box = card.querySelector('.poster-img');
     if (!box) return;
     var old = box.querySelectorAll('.badge'), i;
@@ -597,7 +597,7 @@
         var k;
         for (k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) po[k] = opts[k];
         if (opts.itemOpts) { var extra = opts.itemOpts(it) || {}; for (k in extra) po[k] = extra[k]; }
-        track.appendChild(ui.poster(it, po));
+        track.appendChild(it.kind === 'match' || it.kind === 'matchcard' ? ui.matchTile(it, po) : ui.poster(it, po));
       }
     }
     more();

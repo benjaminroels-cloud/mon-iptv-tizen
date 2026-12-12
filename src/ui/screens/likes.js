@@ -12,6 +12,7 @@
       var sel = {};
       IPTV.profiles.likes(params.profileId).forEach(function (id) { sel[id] = true; });
 
+      var club = params.profileId ? IPTV.profiles.club(params.profileId) : null;
       var count = el('div.lk-count');
       var grid = el('div.lk-grid', { 'data-scroll-y': '' });
 
@@ -19,6 +20,20 @@
         var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
         count.textContent = n ? t('likes.count', { n: n }) : t('likes.none');
       }
+
+      // Club de foot favori : enregistré avec les goûts
+      var clubChip = el('button.lk-chip.lk-club', { 'data-focus': '', type: 'button' }, [
+        el('span.lk-label')
+      ]);
+      function paintClub() {
+        clubChip.querySelector('.lk-label').textContent = '⚽ ' + t('club.label') + ' : ' + ui.clubName(club);
+        clubChip.classList.toggle('on', !!club);
+      }
+      clubChip.addEventListener('click', function () {
+        ui.pickClub(club).then(function (r) { if (r) { club = r.club; paintClub(); } IPTV.nav.focus(clubChip); });
+      });
+      paintClub();
+      grid.appendChild(clubChip);
 
       IPTV.genres.list().forEach(function (g) {
         var chip = el('button.lk-chip', { 'data-focus': '', type: 'button' }, [
@@ -40,7 +55,7 @@
 
       var saveBtn = ui.button(t('likes.save'), { class: 'btn primary' }, function () {
         var ids = Object.keys(sel).filter(function (k) { return sel[k]; });
-        IPTV.profiles.setLikes(params.profileId, ids);
+        IPTV.profiles.update(params.profileId, { likes: ids, club: club });
         ui.toast(t('settings.saved'));
         finish();
       });

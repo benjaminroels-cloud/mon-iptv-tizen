@@ -200,3 +200,9 @@ Règles :
 
 ## 5. Flux de démarrage
 `boot` → `store.migrate()` → `nav.register()` → toast MAJ → si aucune source/PIN parent → assistant de première configuration (PIN parent puis source) → `catalog.load()` (cache immédiat) → écran Profils → sélection (PIN si défini) → `newcontent.scan()` → pop-up nouvelles saisons → Accueil.
+
+## Club de foot favori (1.2.70)
+- `profile.club` = id ESPN du club (null = aucun) ; migration 3 : PSG (160) pour « Ben » et « Liham ». Sélecteur : `ui.pickClub` (profil → Club de foot favori, et « Mes goûts »).
+- `src/data/football.js` : calendrier via l'API publique ESPN (sans clé, `/sports/soccer/all/teams/{id}/schedule`), cache `cache.football.<club>`, rafraîchissement 6 h / 15 min le jour du match / 1 min en match, heures de Bruxelles (Intl). Chaîne : EPG de la playlist, sinon table `src/data/football-config.js` (surcharge : `settings.footballBroadcasters`), jamais de chaîne au hasard.
+- UI : `src/ui/match.js` (tuile, carte « Match du jour », fiche, sélecteur) ; rangée « [Club] — Prochains matchs » et carte en tête des recommandations dans `ui/screens/home.js`.
+- Tests : `node --test tests/core.test.js tests/football.test.js`.

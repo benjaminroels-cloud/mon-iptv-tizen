@@ -125,19 +125,22 @@
         name: existing ? existing.name : t('profile.nameDefault', { n: n + 1 }),
         avatar: existing ? existing.avatar : IPTV.avatars.list()[n % IPTV.avatars.list().length].id,
         type: existing ? existing.type : (params.first ? 'adult' : 'adult'),
-        pin: existing ? existing.pin : null
+        pin: existing ? existing.pin : null,
+        club: existing && existing.club ? String(existing.club) : null
       };
 
       var preview = el('div.pe-preview-img');
       var previewName = el('div.pe-preview-name');
       var nameVal = el('span.pe-val');
       var pinVal = el('span.pe-val');
+      var clubVal = el('span.pe-val');
       var avatarBtns = [];
 
       function paint() {
         preview.innerHTML = IPTV.avatars.get(st.avatar);
         previewName.textContent = st.name;
         nameVal.textContent = st.name;
+        clubVal.textContent = ui.clubName(st.club);
         pinVal.textContent = st.pin ? t('profile.pinSet') + ' ••••' : t('profile.none');
         avatarBtns.forEach(function (b) { b.classList.toggle('on', b._id === st.avatar); });
         adultBtn.classList.toggle('on', st.type === 'adult');
@@ -150,6 +153,11 @@
         ui.keyboard(st.name, { title: t('profile.name') }).then(function (v) {
           if (v !== null && String(v).trim()) { st.name = String(v).trim().slice(0, 20); paint(); }
         });
+      });
+
+      var clubRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('club.label') }), clubVal]);
+      clubRow.addEventListener('click', function () {
+        ui.pickClub(st.club).then(function (r) { if (r) { st.club = r.club; paint(); } IPTV.nav.focus(clubRow); });
       });
 
       var adultBtn = ui.button(t('profile.adult'), { class: 'btn pe-toggle' }, function () { st.type = 'adult'; paint(); });
@@ -180,9 +188,9 @@
 
       function save() {
         if (!String(st.name).trim()) { ui.toast(t('profile.nameEmpty')); return; }
-        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club });
         else {
-          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin });
+          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club });
           // étape facultative : choix des goûts, puis retour là où l'on était avant la création
           ui.show('likes', { profileId: np.id, onDone: goBack }, { replace: true });
           return;
@@ -213,7 +221,7 @@
         el('div.pe-body', {}, [
           el('div.pe-preview', {}, [preview, previewName]),
           el('div.pe-form', {}, [
-            nameRow, typeRow,
+            nameRow, typeRow, el('div.pe-line', {}, [clubRow]),
             el('div.pe-line', {}, [pinRow, pinClear]),
             el('div.pe-lbl.pe-avlbl', { text: t('profile.avatar') }),
             grid

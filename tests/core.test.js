@@ -241,7 +241,8 @@ test("store : migration v1 -> v2 (goûts, rafraîchissement 24 h) conserve l'his
   I.store.set('p.b.favs', ['s1:movie:a']);
   const before = JSON.stringify(I.store.get('p.b.watch'));
   I.store.migrate();
-  assert.equal(I.store.get('schema'), 2);
+  assert.equal(I.store.get('schema'), I.store.SCHEMA_VERSION);
+  assert.equal(I.store.get('profiles')[0].club, '160', 'Ben : PSG par migration');
   assert.deepEqual(I.store.get('profiles')[0].likes, []);
   assert.equal(I.store.get('profiles')[0].name, 'Ben');
   assert.equal(I.store.get('settings').refreshHours, 24);
@@ -254,8 +255,9 @@ test("store : migration v1 -> v2 (goûts, rafraîchissement 24 h) conserve l'his
   // Import d'une sauvegarde v1 : re-migrée
   const v1 = JSON.stringify({ app: 'iptv-tizen', schema: 1, at: 1, data: { profiles: [{ id: 'q', name: 'Q' }], 'p.q.watch': { x: { pos: 50 } } } });
   assert.equal(I.store.importAll(v1), true);
-  assert.equal(I.store.get('schema'), 2);
+  assert.equal(I.store.get('schema'), I.store.SCHEMA_VERSION);
   assert.deepEqual(I.store.get('profiles').find((x) => x.id === 'q').likes, []);
+  assert.equal(I.store.get('profiles').find((x) => x.id === 'q').club, undefined, 'autres profils : pas de club');
   assert.deepEqual(I.store.get('p.q.watch'), { x: { pos: 50 } });
 });
 

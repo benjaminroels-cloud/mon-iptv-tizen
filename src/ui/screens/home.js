@@ -4,7 +4,7 @@
   var ui = IPTV.ui, nav = IPTV.nav, bus = IPTV.bus;
   function t(k, v) { return IPTV.i18n.t(k, v); }
 
-  var BUS_EVENTS = ['catalog:updated', 'watch:changed', 'newcontent:changed', 'favs:changed', 'player:closed', 'trending:updated'];
+  var BUS_EVENTS = ['catalog:updated', 'watch:changed', 'newcontent:changed', 'favs:changed', 'player:closed', 'trending:updated', 'football:updated'];
 
   // Contenu des rangées pour le profil courant
   function buildRows() {
@@ -39,7 +39,14 @@
     });
     rows.push({ key: 'newSeasons', title: t('home.newSeasons'), items: list });
 
-    rows.push({ key: 'reco', title: t('home.reco'), items: IPTV.reco.recommended(20) });
+    // Club favori : rangée « Prochains matchs » (avant les recommandations)
+    var clubRow = IPTV.football && IPTV.football.homeRow();
+    if (clubRow) rows.push(clubRow);
+
+    // Jour de match : la carte « Match du jour » passe en tête des recommandations
+    var recoItems = IPTV.reco.recommended(20), dayCard = IPTV.football && IPTV.football.dayCard();
+    if (dayCard) recoItems = [dayCard].concat(recoItems);
+    rows.push({ key: 'reco', title: t('home.reco'), items: recoItems });
 
     // Top 10 du moment (tendances TMDB de la semaine présentes dans la playlist), numérotés
     rows.push({ key: 'topSeries', title: t('home.topSeries'), items: IPTV.trending.top('series', 10), ranked: true });
@@ -64,7 +71,7 @@
     return rows.map(function (r) {
       return r.key + ':' + r.items.map(function (it) {
         var e = it._entry;
-        return it.id + (e ? '@' + e.season + '.' + e.episode + '.' + Math.round(e.pos || 0) : '');
+        return it.id + (it._sig ? '#' + it._sig : '') + (e ? '@' + e.season + '.' + e.episode + '.' + Math.round(e.pos || 0) : '');
       }).join(',');
     }).join('|');
   }
@@ -124,6 +131,7 @@
       function onFocus(f) {
         if (!root.isConnected) { bus.off('nav:focus', onFocus); return; }
         if (!f || !f._item || !rowsBox.contains(f)) return;
+        if (f._item.kind === 'match' || f._item.kind === 'matchcard') return; // pas d'affiche pour un match
         clearTimeout(heroTimer);
         // Grande image du haut changée seulement à l'arrêt : en parcourant une rangée, la TV ne la redessine pas à chaque pas
         heroTimer = setTimeout(function () { setHero(f._item); }, 450);
@@ -136,10 +144,12 @@
           size: size,
           seriesStatus: ui.seriesStatus,
           onSelect: function (item) {
+            if (item.kind === 'match' || item.kind === 'matchcard') { ui.openMatch(item); return; }
             if (item._entry) ui.playItem(item);
             else ui.openItem(item, { list: r.favRow ? favChannels() : null });
           },
           onLongOk: function (item) {
+            if (item.kind === 'match' || item.kind === 'matchcard') return;
             ui.toggleFavorite(item, root); // la rangée « Mes favoris » suit via favs:changed
           },
           itemOpts: function (item) {
@@ -175,7 +185,7 @@
         });
         empty.style.display = rows.length ? 'none' : '';
         // À l'arrivée sur l'accueil : première affiche de la première rangée (pas le bouton en haut à droite)
-        var first = rowsBox.querySelector('[data-item-id]');
+        var first = rowsBox.querySelector('[data-item-id]:not(.poster-match):not(.poster-matchcard)');
         if (first) first.setAttribute('data-autofocus', '');
         root._sig = rowsSig(rows);
         return rows;
@@ -261,6 +271,7 @@
       var f = nav.current(), cur = ui.current();
       if (!f || !f._item || !cur || !cur.el.contains(f)) return false;
       var item = f._item;
+      if (item.kind === 'match' || item.kind === 'matchcard') return true;
       if (code === K.RED) {
         ui.toggleFav(item);
         ui.refreshBadges(cur.el);

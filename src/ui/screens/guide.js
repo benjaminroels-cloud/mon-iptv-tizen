@@ -16,8 +16,8 @@
   ui.screens.guide = {
     keepAlive: false,
 
-    render: function () {
-      var now0 = Date.now();
+    render: function (params) {
+      var now0 = (params && params.at && params.at > Date.now() - 6 * 3600000 && params.at < Date.now() + 22 * 3600000) ? params.at : Date.now(); // « guide à l'heure du match »
       var T0 = Math.floor((now0 - 60 * MIN) / HALF) * HALF;
       var T1 = now0 + 23 * 60 * MIN;
       var totalW = Math.ceil((T1 - T0) / MIN * PX);
