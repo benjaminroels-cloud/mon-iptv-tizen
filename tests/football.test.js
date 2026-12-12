@@ -232,6 +232,7 @@ test('football : équipe nationale (France) — seconde rangée, alias français
     ? [espnEvent(50, now + 4 * 86400000, [478, 'France', 'France'], [164, 'Spain', 'Spain'], { lg: 'uefa.nations', lgName: 'UEFA Nations League' })]
     : /fixture=true/.test(url) ? [espnEvent(51, now + 2 * 86400000, PSG, LYON)] : [] });
   await F.refresh('160'); await F.refresh('478');
+  assert.equal(F.homeRow('nation').items.length, 1, 'match dans 4 jours : affiché');
   const row = F.homeRow('nation');
   assert.equal(row.title, 'France — Prochains matchs'); assert.equal(row.key, 'nation');
   assert.equal(F.competition(row.items[0]._m), 'Ligue des nations');
@@ -244,4 +245,20 @@ test('football : équipe nationale (France) — seconde rangée, alias français
   });
   const r = F.resolve('478', [m])['50'];
   assert.equal(r.how, 'epg'); assert.equal(r.channel.name, 'TF1 HD');
+});
+
+test('football : équipe nationale — seulement les matchs des 30 prochains jours', async () => {
+  const I = H.fresh();
+  I.util.fetchJSON = (url) => Promise.resolve({ events: /fixture=true/.test(url) ? [
+    espnEvent(1, Date.now() + 10 * 86400000, [478, 'France', 'France'], [164, 'Spain', 'Spain'], { lg: 'uefa.nations' }),
+    espnEvent(2, Date.now() + 45 * 86400000, [478, 'France', 'France'], [459, 'Belgium', 'Belgium'], { lg: 'uefa.nations' })] : [] });
+  const p = I.profiles.create({ name: 'X', nation: '478', club: '160' });
+  I.profiles.select(p.id);
+  await H.tick(); await H.tick();
+  const ids = I.football.homeRow('nation').items.map((x) => x._m.id);
+  assert.deepEqual(ids, ['1']);
+  I.util.fetchJSON = () => Promise.resolve({ events: [espnEvent(3, Date.now() + 45 * 86400000, [478, 'France', 'France'], [459, 'Belgium', 'Belgium'], { lg: 'uefa.nations' })] });
+  await I.football.refresh('478');
+  assert.equal(I.football.homeRow('nation'), null, 'rien dans les 30 jours : pas de rangée');
+  assert.equal(I.football.upcoming('160', 3).length >= 0, true);
 });

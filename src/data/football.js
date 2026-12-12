@@ -426,7 +426,8 @@
     if (!tm) return null;
     var id = tm.id, club = football.club(id);
     if (!club) return null;
-    var items = football.upcoming(id, 3).map(function (m) {
+    var horizon = tm.kind === 'nation' ? Date.now() + 30 * 86400000 : Infinity; // équipe nationale : seulement les matchs des 30 prochains jours
+    var items = football.upcoming(id, 0).filter(function (m) { return m.t <= horizon; }).slice(0, 3).map(function (m) {
       return { id: 'match:' + m.id + ':' + id, kind: 'match', name: m.home.name + ' – ' + m.away.name, _m: m, _club: id, _sig: football.phase(m) + m.t + (m.hs === null ? '' : m.hs + '-' + m.as) };
     });
     if (!items.length && football.loading(id) && !football.matches(id).length) {
