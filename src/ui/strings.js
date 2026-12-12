@@ -308,6 +308,7 @@
     'match.away': 'À l\'extérieur',
     'match.venue': 'Stade : {v}',
     'match.close': 'Fermer',
+    'match.pickChannel': 'Sur quelle chaîne ?',
     'likes.title': 'Mes goûts',
     'likes.hint': 'Choisissez tous les styles que vous aimez : les recommandations s\'adaptent.',
     'likes.count': '{n} style(s) choisi(s)',

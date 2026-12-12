@@ -180,6 +180,7 @@ test('football : table compétition → diffuseur seulement si une seule chaîne
   assert.equal(r.how, 'table'); assert.equal(r.channel.name, 'BE| Canal+ Sport 360 4K', 'Canal+ Séries n\'est pas un diffuseur de foot');
   mkChannels(I, ['Canal+ Foot', 'Canal+ Sport']);
   assert.equal(F.resolve('160', [m])['2'].channel, null, 'deux candidates = pas de choix au hasard');
+  assert.equal(F.resolve('160', [m])['2'].cands.length, 2, 'les deux candidates sont proposées au choix');
   mkChannels(I, ['TF1', 'M6']);
   const r3 = F.resolve('160', [m])['2'];
   assert.equal(r3.channel, null); assert.equal(r3.label, 'Canal+');

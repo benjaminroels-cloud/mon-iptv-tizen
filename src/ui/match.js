@@ -130,6 +130,18 @@
     });
   }
 
+  function chooser(item, res) {
+    var m = item._m;
+    var list = res.cands.map(function (c) { return { label: c.name, sub: res.label, image: c.logo || undefined, value: c.id }; });
+    list.push({ label: t('match.guide', { time: F.clock(m.t) }), value: '__guide' });
+    ui.popup({ title: t('match.pickChannel'), list: list }).then(function (v) {
+      if (v === null) return;
+      if (v === '__guide') { ui.show('guide', { at: m.t }); return; }
+      var ch = res.cands.filter(function (c) { return c.id === v; })[0];
+      if (ch) IPTV.player.play(ch, { list: [ch] });
+    });
+  }
+
   /**
    * Clic sur un match : en cours ou < 30 min (ou carte « Match du jour ») → chaîne directement ; sinon fiche.
    * La chaîne vient de la playlist entière (pas du filtre Enfant) mais seule cette chaîne est lancée : rien d'autre n'est débloqué.
@@ -140,6 +152,8 @@
     var res = F.channelNow(m, item._club);
     var direct = item.kind === 'matchcard' || ph === 'in' || (ph === 'pre' && m.t - now <= F.SOON);
     if (direct && res && res.channel) { IPTV.player.play(res.channel, { list: [res.channel] }); return; }
+    // Plusieurs chaînes du diffuseur possibles : courte liste à choisir (ni lancement au hasard, ni écran vide)
+    if (direct && res && res.cands && res.cands.length > 1) { chooser(item, res); return; }
     sheet(item, res);
   };
 

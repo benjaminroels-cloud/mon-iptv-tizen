@@ -1,6 +1,6 @@
-/* IPTV 1.2.70 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.71 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.70";
+IPTV.VERSION = "1.2.71";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -563,6 +563,7 @@ IPTV.VERSION = "1.2.70";
     'match.away': 'À l\'extérieur',
     'match.venue': 'Stade : {v}',
     'match.close': 'Fermer',
+    'match.pickChannel': 'Sur quelle chaîne ?',
     'likes.title': 'Mes goûts',
     'likes.hint': 'Choisissez tous les styles que vous aimez : les recommandations s\'adaptent.',
     'likes.count': '{n} style(s) choisi(s)',
@@ -2648,7 +2649,7 @@ IPTV.VERSION = "1.2.70";
   var MIN = 60000, HOUR = 3600000;
   var CARD_AFTER = 150 * MIN;   // la carte « Match du jour » disparaît 2 h 30 après le coup d'envoi
   var LIVE_MAX = 120 * MIN;     // sans nouvelle donnée, un match est supposé en cours 2 h après le coup d'envoi
-  var SOON = 30 * MIN;          // le clic ouvre directement la chaîne 30 min avant
+  var SOON = 60 * MIN;          // le clic ouvre directement la chaîne 1 h avant le coup d'envoi
 
   var football = { MIN: MIN, HOUR: HOUR, CARD_AFTER: CARD_AFTER, SOON: SOON };
 
@@ -2941,7 +2942,7 @@ IPTV.VERSION = "1.2.70";
       var id = x.m.id, b = best[id], label = x.row ? x.row.label : '';
       if (b) out[id] = { channel: b.ch, how: 'epg', label: b.ch.name, prog: b.prog };
       else if (cands[id] && cands[id].length === 1) out[id] = { channel: cands[id][0], how: 'table', label: cands[id][0].name, prog: null };
-      else out[id] = { channel: null, how: '', label: label, prog: null };
+      else out[id] = { channel: null, how: '', label: label, prog: null, cands: (cands[id] || []).slice(0, 8) };
     });
     return out;
   };
@@ -6186,6 +6187,18 @@ IPTV.VERSION = "1.2.70";
     });
   }
 
+  function chooser(item, res) {
+    var m = item._m;
+    var list = res.cands.map(function (c) { return { label: c.name, sub: res.label, image: c.logo || undefined, value: c.id }; });
+    list.push({ label: t('match.guide', { time: F.clock(m.t) }), value: '__guide' });
+    ui.popup({ title: t('match.pickChannel'), list: list }).then(function (v) {
+      if (v === null) return;
+      if (v === '__guide') { ui.show('guide', { at: m.t }); return; }
+      var ch = res.cands.filter(function (c) { return c.id === v; })[0];
+      if (ch) IPTV.player.play(ch, { list: [ch] });
+    });
+  }
+
   /**
    * Clic sur un match : en cours ou < 30 min (ou carte « Match du jour ») → chaîne directement ; sinon fiche.
    * La chaîne vient de la playlist entière (pas du filtre Enfant) mais seule cette chaîne est lancée : rien d'autre n'est débloqué.
@@ -6196,6 +6209,8 @@ IPTV.VERSION = "1.2.70";
     var res = F.channelNow(m, item._club);
     var direct = item.kind === 'matchcard' || ph === 'in' || (ph === 'pre' && m.t - now <= F.SOON);
     if (direct && res && res.channel) { IPTV.player.play(res.channel, { list: [res.channel] }); return; }
+    // Plusieurs chaînes du diffuseur possibles : courte liste à choisir (ni lancement au hasard, ni écran vide)
+    if (direct && res && res.cands && res.cands.length > 1) { chooser(item, res); return; }
     sheet(item, res);
   };
 

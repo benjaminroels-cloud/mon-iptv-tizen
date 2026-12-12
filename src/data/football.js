@@ -16,7 +16,7 @@
   var MIN = 60000, HOUR = 3600000;
   var CARD_AFTER = 150 * MIN;   // la carte « Match du jour » disparaît 2 h 30 après le coup d'envoi
   var LIVE_MAX = 120 * MIN;     // sans nouvelle donnée, un match est supposé en cours 2 h après le coup d'envoi
-  var SOON = 30 * MIN;          // le clic ouvre directement la chaîne 30 min avant
+  var SOON = 60 * MIN;          // le clic ouvre directement la chaîne 1 h avant le coup d'envoi
 
   var football = { MIN: MIN, HOUR: HOUR, CARD_AFTER: CARD_AFTER, SOON: SOON };
 
@@ -309,7 +309,7 @@
       var id = x.m.id, b = best[id], label = x.row ? x.row.label : '';
       if (b) out[id] = { channel: b.ch, how: 'epg', label: b.ch.name, prog: b.prog };
       else if (cands[id] && cands[id].length === 1) out[id] = { channel: cands[id][0], how: 'table', label: cands[id][0].name, prog: null };
-      else out[id] = { channel: null, how: '', label: label, prog: null };
+      else out[id] = { channel: null, how: '', label: label, prog: null, cands: (cands[id] || []).slice(0, 8) };
     });
     return out;
   };
