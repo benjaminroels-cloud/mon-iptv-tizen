@@ -289,6 +289,7 @@
     'toast.markedSeen': 'Marqué comme vu',
     'club.label': 'Club de foot favori',
     'club.none': 'Aucun',
+    'club.labelNation': 'Équipe nationale favorite',
     'club.pick': 'Club de foot favori',
     'club.search': 'Rechercher un club…',
     'club.searchHint': 'Recherche : {q} (OK pour chercher autre chose)',

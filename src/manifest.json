@@ -16,6 +16,7 @@
     "data/trending.js",
     "core/profiles.js",
     "data/clubs.js",
+    "data/nations.js",
     "data/football-config.js",
     "data/football.js",
     "core/kids.js",

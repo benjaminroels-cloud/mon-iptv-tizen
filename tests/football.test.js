@@ -47,7 +47,8 @@ test('football : migration v3 — PSG pour Ben et Liham seulement, autres goûts
   assert.equal(ps[0].club, '160'); assert.equal(ps[1].club, '160');
   assert.equal(ps[2].club, undefined); assert.equal(ps[3].club, '174', 'un club déjà choisi n\'est pas écrasé');
   assert.deepEqual(ps[0].likes, ['scifi']); assert.deepEqual(ps[2].likes, ['drama']);
-  assert.equal(I.store.get('schema'), 3);
+  assert.equal(I.store.get('schema'), 4);
+  assert.equal(ps[0].nation, '478'); assert.equal(ps[1].nation, '478'); assert.equal(ps[2].nation, undefined);
 });
 
 test('football : heure de Bruxelles, « Aujourd\'hui / Demain / Sam. 20 déc. », heure d\'hiver et d\'été', async () => {
@@ -132,14 +133,14 @@ test('football : changement d\'horaire détecté', async () => {
 
 test('football : profil sans club = ni rangée ni carte ; rangée et carte avec club', async () => {
   const a = await setup('Maman', null);
-  assert.equal(a.I.football.homeRow(), null); assert.equal(a.I.football.dayCard(), null); assert.equal(a.I.football.enabled(), false);
+  assert.equal(a.I.football.homeRow(), null); assert.equal(a.I.football.dayCards().length, 0); assert.equal(a.I.football.enabled(), false);
   const { I } = await setup('Ben');
   const now = Date.now();
   serve(I, [espnEvent(1, now + 2 * HOUR, PSG, LYON), espnEvent(2, now + 3 * 86400000, PSG, LENS)]);
   await I.football.refresh('160');
   const row = I.football.homeRow();
   assert.equal(row.title, 'Paris Saint-Germain — Prochains matchs'); assert.equal(row.items.length, 2);
-  assert.equal(I.football.dayCard().kind, 'matchcard');
+  assert.equal(I.football.dayCards()[0].kind, 'matchcard');
 });
 
 function mkChannels(I, names, epg) {
@@ -216,4 +217,31 @@ test('football : chaîne retenue par compétition, et programme déjà en cours 
   I.epg._set({ e0: [{ start: t0 - 40 * MIN, stop: t0 + 3 * HOUR, title: 'Coupe de France', desc: 'Milizac - PSG' }] });
   const r3 = F.resolve('160', [m])['9'];
   assert.equal(r3.how, 'epg'); assert.equal(r3.channel.id, live[0].id);
+});
+
+test('football : équipe nationale (France) — seconde rangée, alias français, pas de faux positif sur « France 2 en direct »', async () => {
+  const I = H.fresh();
+  I.util.fetchJSON = () => Promise.resolve({ events: [] });
+  const p = I.profiles.create({ name: 'Ben', club: '160', nation: '478' });
+  I.profiles.select(p.id);
+  await H.tick(); await H.tick();
+  const F = I.football, now = Date.now();
+  assert.equal(F.club('478').name, 'France'); assert.equal(F.club('164').name, 'Espagne');
+  assert.deepEqual(F.teams().map((x) => x.kind), ['club', 'nation']);
+  I.util.fetchJSON = (url) => Promise.resolve({ events: /\/478\//.test(url) && /fixture=true/.test(url)
+    ? [espnEvent(50, now + 4 * 86400000, [478, 'France', 'France'], [164, 'Spain', 'Spain'], { lg: 'uefa.nations', lgName: 'UEFA Nations League' })]
+    : /fixture=true/.test(url) ? [espnEvent(51, now + 2 * 86400000, PSG, LYON)] : [] });
+  await F.refresh('160'); await F.refresh('478');
+  const row = F.homeRow('nation');
+  assert.equal(row.title, 'France — Prochains matchs'); assert.equal(row.key, 'nation');
+  assert.equal(F.competition(row.items[0]._m), 'Ligue des nations');
+  assert.equal(F.homeRow('club').key, 'club');
+  const t0 = Date.UTC(2027, 2, 25, 19, 45);
+  const m = { id: '50', t: t0, lg: 'uefa.nations', home: { id: '478', name: 'France', short: 'France' }, away: { id: '164', name: 'Spain', short: 'Spain' } };
+  mkChannels(I, ['TF1 HD', 'France 2', 'M6'], {
+    1: [{ start: t0 - 30 * MIN, stop: t0 + 2 * HOUR, title: 'Le journal de France 2 en direct', desc: '' }],
+    0: [{ start: t0 - 10 * MIN, stop: t0 + 2 * HOUR, title: 'Football : France - Espagne', desc: 'Ligue des nations' }]
+  });
+  const r = F.resolve('478', [m])['50'];
+  assert.equal(r.how, 'epg'); assert.equal(r.channel.name, 'TF1 HD');
 });

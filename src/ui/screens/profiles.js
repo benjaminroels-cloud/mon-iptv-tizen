@@ -126,7 +126,8 @@
         avatar: existing ? existing.avatar : IPTV.avatars.list()[n % IPTV.avatars.list().length].id,
         type: existing ? existing.type : (params.first ? 'adult' : 'adult'),
         pin: existing ? existing.pin : null,
-        club: existing && existing.club ? String(existing.club) : null
+        club: existing && existing.club ? String(existing.club) : null,
+        nation: existing && existing.nation ? String(existing.nation) : null
       };
 
       var preview = el('div.pe-preview-img');
@@ -134,6 +135,7 @@
       var nameVal = el('span.pe-val');
       var pinVal = el('span.pe-val');
       var clubVal = el('span.pe-val');
+      var nationVal = el('span.pe-val');
       var avatarBtns = [];
 
       function paint() {
@@ -141,6 +143,7 @@
         previewName.textContent = st.name;
         nameVal.textContent = st.name;
         clubVal.textContent = ui.clubName(st.club);
+        nationVal.textContent = ui.clubName(st.nation);
         pinVal.textContent = st.pin ? t('profile.pinSet') + ' ••••' : t('profile.none');
         avatarBtns.forEach(function (b) { b.classList.toggle('on', b._id === st.avatar); });
         adultBtn.classList.toggle('on', st.type === 'adult');
@@ -158,6 +161,11 @@
       var clubRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('club.label') }), clubVal]);
       clubRow.addEventListener('click', function () {
         ui.pickClub(st.club).then(function (r) { if (r) { st.club = r.club; paint(); } IPTV.nav.focus(clubRow); });
+      });
+
+      var nationRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('club.labelNation') }), nationVal]);
+      nationRow.addEventListener('click', function () {
+        ui.pickClub(st.nation, '', true).then(function (r) { if (r) { st.nation = r.club; paint(); } IPTV.nav.focus(nationRow); });
       });
 
       var adultBtn = ui.button(t('profile.adult'), { class: 'btn pe-toggle' }, function () { st.type = 'adult'; paint(); });
@@ -188,9 +196,9 @@
 
       function save() {
         if (!String(st.name).trim()) { ui.toast(t('profile.nameEmpty')); return; }
-        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club });
+        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club, nation: st.nation });
         else {
-          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club });
+          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club, nation: st.nation });
           // étape facultative : choix des goûts, puis retour là où l'on était avant la création
           ui.show('likes', { profileId: np.id, onDone: goBack }, { replace: true });
           return;
@@ -221,7 +229,7 @@
         el('div.pe-body', {}, [
           el('div.pe-preview', {}, [preview, previewName]),
           el('div.pe-form', {}, [
-            nameRow, typeRow, el('div.pe-line', {}, [clubRow]),
+            nameRow, typeRow, el('div.pe-line', {}, [clubRow]), el('div.pe-line', {}, [nationRow]),
             el('div.pe-line', {}, [pinRow, pinClear]),
             el('div.pe-lbl.pe-avlbl', { text: t('profile.avatar') }),
             grid

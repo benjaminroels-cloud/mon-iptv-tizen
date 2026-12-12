@@ -1,6 +1,6 @@
-/* IPTV 1.2.72 — généré par build.js, ne pas éditer */
+/* IPTV 1.2.73 — généré par build.js, ne pas éditer */
 window.IPTV = window.IPTV || {};
-IPTV.VERSION = "1.2.72";
+IPTV.VERSION = "1.2.73";
 
 /* ---- core/util.js ---- */
 (function (IPTV) {
@@ -120,7 +120,7 @@ IPTV.VERSION = "1.2.72";
   // Stockage versionné. Règle : les clés hors "iptv.cache.*" sont des données utilisateur.
   // Tout changement de format → SCHEMA_VERSION + 1 et MIGRATIONS[nouvelle version].
   var PREFIX = 'iptv.';
-  var SCHEMA_VERSION = 3;
+  var SCHEMA_VERSION = 4;
   var mem = {}; // repli si localStorage plein ou indisponible
 
   function raw(k) {
@@ -242,6 +242,14 @@ IPTV.VERSION = "1.2.72";
       var list = store.get('profiles', []) || [];
       list.forEach(function (p) {
         if (p.club === undefined && /^\s*(ben|liham)\s*$/i.test(String(p.name || ''))) p.club = '160';
+      });
+      store.set('profiles', list);
+    },
+    4: function () {
+      // Équipe nationale favorite (id ESPN) : France (478) pour « Ben » et « Liham »
+      var list = store.get('profiles', []) || [];
+      list.forEach(function (p) {
+        if (p.nation === undefined && /^\s*(ben|liham)\s*$/i.test(String(p.name || ''))) p.nation = '478';
       });
       store.set('profiles', list);
     }
@@ -544,6 +552,7 @@ IPTV.VERSION = "1.2.72";
     'toast.markedSeen': 'Marqué comme vu',
     'club.label': 'Club de foot favori',
     'club.none': 'Aucun',
+    'club.labelNation': 'Équipe nationale favorite',
     'club.pick': 'Club de foot favori',
     'club.search': 'Rechercher un club…',
     'club.searchHint': 'Recherche : {q} (OK pour chercher autre chose)',
@@ -2249,7 +2258,7 @@ IPTV.VERSION = "1.2.72";
 
   profiles.create = function (o) {
     var p = { id: util.uid(), name: String(o.name || 'Profil').slice(0, 20), avatar: o.avatar || 'fox',
-      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, likes: Array.isArray(o.likes) ? o.likes.slice() : [], club: o.club ? String(o.club) : null,
+      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, likes: Array.isArray(o.likes) ? o.likes.slice() : [], club: o.club ? String(o.club) : null, nation: o.nation ? String(o.nation) : null,
       created: Date.now() };
     var list = all(); list.push(p); save(list);
     IPTV.bus.emit('profiles:changed');
@@ -2259,7 +2268,7 @@ IPTV.VERSION = "1.2.72";
   profiles.update = function (id, patch) {
     var list = all().map(function (p) {
       if (p.id !== id) return p;
-      ['name', 'avatar', 'type', 'pin', 'likes', 'club'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      ['name', 'avatar', 'type', 'pin', 'likes', 'club', 'nation'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
       p.updated = Date.now(); // synchronisation : la version la plus récente gagne
       return p;
     });
@@ -2276,6 +2285,11 @@ IPTV.VERSION = "1.2.72";
   profiles.club = function (id) {
     var p = id ? profiles.get(id) : profiles.current();
     return p && p.club ? String(p.club) : null;
+  };
+  // Équipe nationale favorite (id ESPN, null = aucune)
+  profiles.nation = function (id) {
+    var p = id ? profiles.get(id) : profiles.current();
+    return p && p.nation ? String(p.nation) : null;
   };
   profiles.setLikes = function (id, likes) { profiles.update(id, { likes: (likes || []).slice() }); };
 
@@ -2589,6 +2603,101 @@ IPTV.VERSION = "1.2.72";
 })(window.IPTV);
 
 
+/* ---- data/nations.js ---- */
+(function (IPTV) {
+  'use strict';
+  // Équipes nationales (identifiants ESPN) : [id, nom, abréviation, groupe]. Généré par un script.
+  IPTV.nations = [
+    [585,"Albania","ALB","Équipes nationales"],
+    [624,"Algeria","ALG","Équipes nationales"],
+    [587,"Andorra","AND","Équipes nationales"],
+    [202,"Argentina","ARG","Équipes nationales"],
+    [579,"Armenia","ARM","Équipes nationales"],
+    [628,"Australia","AUS","Équipes nationales"],
+    [474,"Austria","AUT","Équipes nationales"],
+    [581,"Azerbaijan","AZE","Équipes nationales"],
+    [583,"Belarus","BLR","Équipes nationales"],
+    [459,"Belgium","BEL","Équipes nationales"],
+    [452,"Bosnia-Herzegovina","BIH","Équipes nationales"],
+    [205,"Brazil","BRA","Équipes nationales"],
+    [462,"Bulgaria","BUL","Équipes nationales"],
+    [206,"Canada","CAN","Équipes nationales"],
+    [2597,"Cape Verde","CPV","Équipes nationales"],
+    [208,"Colombia","COL","Équipes nationales"],
+    [2850,"Congo DR","COD","Équipes nationales"],
+    [477,"Croatia","CRO","Équipes nationales"],
+    [11678,"Curaçao","CUW","Équipes nationales"],
+    [445,"Cyprus","CYP","Équipes nationales"],
+    [450,"Czechia","CZE","Équipes nationales"],
+    [479,"Denmark","DEN","Équipes nationales"],
+    [209,"Ecuador","ECU","Équipes nationales"],
+    [2620,"Egypt","EGY","Équipes nationales"],
+    [448,"England","ENG","Équipes nationales"],
+    [444,"Estonia","EST","Équipes nationales"],
+    [447,"Faroe Islands","FRO","Équipes nationales"],
+    [458,"Finland","FIN","Équipes nationales"],
+    [478,"France","FRA","Équipes nationales"],
+    [584,"Georgia","GEO","Équipes nationales"],
+    [481,"Germany","GER","Équipes nationales"],
+    [4469,"Ghana","GHA","Équipes nationales"],
+    [16721,"Gibraltar","GIB","Équipes nationales"],
+    [455,"Greece","GRE","Équipes nationales"],
+    [2654,"Haiti","HAI","Équipes nationales"],
+    [480,"Hungary","HUN","Équipes nationales"],
+    [470,"Iceland","ISL","Équipes nationales"],
+    [469,"Iran","IRN","Équipes nationales"],
+    [4375,"Iraq","IRQ","Équipes nationales"],
+    [461,"Israel","ISR","Équipes nationales"],
+    [162,"Italy","ITA","Équipes nationales"],
+    [4789,"Ivory Coast","CIV","Équipes nationales"],
+    [627,"Japan","JPN","Équipes nationales"],
+    [2917,"Jordan","JOR","Équipes nationales"],
+    [2619,"Kazakhstan","KAZ","Équipes nationales"],
+    [18272,"Kosovo","KOS","Équipes nationales"],
+    [456,"Latvia","LVA","Équipes nationales"],
+    [589,"Liechtenstein","LIE","Équipes nationales"],
+    [460,"Lithuania","LTU","Équipes nationales"],
+    [582,"Luxembourg","LUX","Équipes nationales"],
+    [453,"Malta","MLT","Équipes nationales"],
+    [203,"Mexico","MEX","Équipes nationales"],
+    [483,"Moldova","MDA","Équipes nationales"],
+    [6775,"Montenegro","MNE","Équipes nationales"],
+    [2869,"Morocco","MAR","Équipes nationales"],
+    [449,"Netherlands","NED","Équipes nationales"],
+    [2666,"New Zealand","NZL","Équipes nationales"],
+    [463,"North Macedonia","MKD","Équipes nationales"],
+    [586,"Northern Ireland","NIR","Équipes nationales"],
+    [464,"Norway","NOR","Équipes nationales"],
+    [2659,"Panama","PAN","Équipes nationales"],
+    [210,"Paraguay","PAR","Équipes nationales"],
+    [471,"Poland","POL","Équipes nationales"],
+    [482,"Portugal","POR","Équipes nationales"],
+    [4398,"Qatar","QAT","Équipes nationales"],
+    [476,"Republic of Ireland","IRL","Équipes nationales"],
+    [473,"Romania","ROU","Équipes nationales"],
+    [588,"San Marino","SMR","Équipes nationales"],
+    [655,"Saudi Arabia","KSA","Équipes nationales"],
+    [580,"Scotland","SCO","Équipes nationales"],
+    [654,"Senegal","SEN","Équipes nationales"],
+    [6757,"Serbia","SRB","Équipes nationales"],
+    [468,"Slovakia","SVK","Équipes nationales"],
+    [472,"Slovenia","SVN","Équipes nationales"],
+    [467,"South Africa","RSA","Équipes nationales"],
+    [451,"South Korea","KOR","Équipes nationales"],
+    [164,"Spain","ESP","Équipes nationales"],
+    [466,"Sweden","SWE","Équipes nationales"],
+    [475,"Switzerland","SUI","Équipes nationales"],
+    [659,"Tunisia","TUN","Équipes nationales"],
+    [465,"Türkiye","TUR","Équipes nationales"],
+    [457,"Ukraine","UKR","Équipes nationales"],
+    [660,"United States","USA","Équipes nationales"],
+    [212,"Uruguay","URU","Équipes nationales"],
+    [2570,"Uzbekistan","UZB","Équipes nationales"],
+    [578,"Wales","WAL","Équipes nationales"]
+  ];
+})(window.IPTV);
+
+
 /* ---- data/football-config.js ---- */
 (function (IPTV) {
   'use strict';
@@ -2613,7 +2722,9 @@ IPTV.VERSION = "1.2.72";
       { slugs: ['fra.coupe_de_france', 'fra.super_cup'], label: 'beIN Sports', names: ['bein sports', 'bein sports max'] },
       { slugs: ['ger.1'], label: 'beIN Sports', names: ['bein sports', 'bein sports max'] },
       { slugs: ['esp.1', 'ita.1'], label: 'DAZN', names: ['dazn'] },
-      { slugs: ['bel.1', 'bel.2'], label: 'DAZN', names: ['dazn', 'pickx sports', 'play sports'] }
+      { slugs: ['bel.1', 'bel.2'], label: 'DAZN', names: ['dazn', 'pickx sports', 'play sports'] },
+      // Équipes nationales : TF1 pour les Bleus (sources contradictoires : M6 pour les grandes compétitions, beIN Sports pour la Coupe du monde 2026)
+      { slugs: ['uefa.nations', 'fifa.friendly', 'fifa.worldq.uefa', 'uefa.euroq', 'uefa.euro', 'fifa.world'], label: 'TF1 / M6', names: ['tf1', 'm6'] }
     ],
     // Noms français des compétitions (slug ESPN) ; sinon le nom donné par ESPN
     competitions: {
@@ -2622,8 +2733,11 @@ IPTV.VERSION = "1.2.72";
       'uefa.super_cup': 'Supercoupe d\'Europe', 'fifa.intercontinental_cup': 'Coupe intercontinentale',
       'eng.1': 'Premier League', 'esp.1': 'LaLiga', 'ita.1': 'Serie A', 'ger.1': 'Bundesliga',
       'bel.1': 'Jupiler Pro League', 'bel.2': 'Challenger Pro League', 'bel.cup': 'Coupe de Belgique',
+      'uefa.nations': 'Ligue des nations', 'fifa.world': 'Coupe du monde', 'fifa.worldq.uefa': 'Qualifs Coupe du monde', 'uefa.euro': 'Euro', 'uefa.euroq': 'Qualifs Euro', 'fifa.friendly': 'Match amical',
       'ned.1': 'Eredivisie', 'por.1': 'Liga Portugal', 'club.friendly': 'Match amical'
     },
+    // Noms français des équipes nationales (id ESPN)
+    nationsFr: { '478': 'France', '459': 'Belgique', '164': 'Espagne', '482': 'Portugal', '481': 'Allemagne', '162': 'Italie', '448': 'Angleterre', '449': 'Pays-Bas', '205': 'Brésil', '202': 'Argentine', '477': 'Croatie', '2869': 'Maroc', '475': 'Suisse' },
     // Autres écritures d'un club dans un guide TV (id ESPN → noms normalisés, sans accent)
     aliases: { '160': ['psg', 'paris sg', 'paris saint germain', 'paris st germain'] }
   };
@@ -2656,21 +2770,28 @@ IPTV.VERSION = "1.2.72";
   // ---------- clubs ----------
   var byId = null;
   function clubIndex() {
-    if (!byId) { byId = {}; (IPTV.clubs || []).forEach(function (c) { byId[String(c[0])] = c; }); }
+    if (!byId) { byId = {}; (IPTV.clubs || []).concat(IPTV.nations || []).forEach(function (c) { byId[String(c[0])] = c; }); }
     return byId;
   }
   football.club = function (id) {
     var c = clubIndex()[String(id)];
-    return c ? { id: String(c[0]), name: c[1], abbr: c[2], league: c[3] } : null;
+    return c ? { id: String(c[0]), name: frName(c), abbr: c[2], league: c[3] } : null;
   };
-  football.logo = function (id, px) {
-    return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/' + id + '.png&w=' + (px || 96) + '&h=' + (px || 96);
-  };
+  function frName(c) { return ((CFG.nationsFr || {})[String(c[0])]) || c[1]; }
+  var natAbbr = null;
+  function path(id) {
+    if (!natAbbr) { natAbbr = {}; (IPTV.nations || []).forEach(function (c) { natAbbr[String(c[0])] = String(c[2]).toLowerCase(); }); }
+    return natAbbr[String(id)] ? '/i/teamlogos/countries/500/' + natAbbr[String(id)] + '.png' : '/i/teamlogos/soccer/500/' + id + '.png';
+  }
+  function combine(p, px) { return 'https://a.espncdn.com/combiner/i?img=' + p + '&w=' + (px || 96) + '&h=' + (px || 96); }
+  football.logo = function (id, px) { return combine(path(id), px); };
+  /** Logo d'une équipe d'un match : celui donné par ESPN (équipes nationales : autre dossier), sinon déduit de l'id */
+  football.teamLogo = function (team, px) { return team.logo ? combine(team.logo, px) : football.logo(team.id, px); };
   // Clubs triés (Ligue 1 et Jupiler Pro League d'abord), filtrés par une recherche
   var LEAGUE_ORDER = ['Ligue 1', 'Jupiler Pro League', 'Premier League', 'LaLiga', 'Serie A', 'Bundesliga', 'Ligue 2', 'Eredivisie', 'Liga Portugal'];
-  football.search = function (q) {
+  football.search = function (q, nation) {
     q = util.norm(q || '');
-    var list = (IPTV.clubs || []).map(function (c) { return { id: String(c[0]), name: c[1], abbr: c[2], league: c[3] }; });
+    var list = (nation ? (IPTV.nations || []) : (IPTV.clubs || [])).map(function (c) { return { id: String(c[0]), name: frName(c), abbr: c[2], league: c[3] }; });
     if (q) list = list.filter(function (c) { return util.norm(c.name + ' ' + c.abbr + ' ' + c.league).indexOf(q) >= 0; });
     return list.sort(function (a, b) {
       var ia = LEAGUE_ORDER.indexOf(a.league), ib = LEAGUE_ORDER.indexOf(b.league);
@@ -2723,7 +2844,8 @@ IPTV.VERSION = "1.2.72";
     var t = c.team || {}, s = c.score;
     if (s && typeof s === 'object') s = s.displayValue !== undefined ? s.displayValue : s.value;
     var n = parseInt(s, 10);
-    return { team: { id: String(t.id || ''), name: t.displayName || t.name || '', short: t.shortDisplayName || '' }, score: isNaN(n) ? null : n };
+    var lg = (t.logos && t.logos[0] && t.logos[0].href) || '', k = lg.indexOf('/i/teamlogos/');
+    return { team: { id: String(t.id || ''), name: t.displayName || t.name || '', short: t.shortDisplayName || '', logo: k >= 0 ? lg.slice(k) : '' }, score: isNaN(n) ? null : n };
   }
   function reduce(e) {
     var c = e && e.competitions && e.competitions[0];
@@ -2867,6 +2989,7 @@ IPTV.VERSION = "1.2.72";
       add(s.join(' '));
     });
     ((CFG.aliases || {})[team.id] || []).forEach(add);
+    if ((CFG.nationsFr || {})[team.id]) add(words(CFG.nationsFr[team.id]).trim());
     aliasCache[key] = out;
     return out;
   };
@@ -2898,7 +3021,7 @@ IPTV.VERSION = "1.2.72";
   function rankOf(name) { return IPTV.channels && IPTV.channels._parse ? IPTV.channels._parse(name).rank : 2; }
 
   var REPLAY = /\b(replay|rediffusion|resume|magazine|best of|bande annonce)\b/;
-  var MATCHWORD = /\b(match|direct|live)\b/;
+  var MATCHWORD = /\b(match|foot|football)\b/;
 
   /**
    * Chaîne des matchs donnés, en un seul parcours des chaînes (appel différé : jamais pendant la navigation).
@@ -2925,7 +3048,7 @@ IPTV.VERSION = "1.2.72";
             if (REPLAY.test(text)) continue;
             var score = 0;
             if (hasTeam(text, x.mine) && hasTeam(text, x.opp)) score = 3;
-            else if (hasTeam(text, x.mine) && MATCHWORD.test(text)) score = 2;
+            else if (hasTeam(text, x.mine) && (MATCHWORD.test(text) || (/\b(direct|live)\b/.test(text) && /\b(ligue|coupe|champions|nations)\b/.test(text)))) score = 2;
             if (!score) continue;
             var gap = Math.abs(p.start - m.t), q = rankOf(ch.name);
             var cur = best[m.id];
@@ -2976,14 +3099,15 @@ IPTV.VERSION = "1.2.72";
   football.warm = function (delay) {
     clearTimeout(warmTimer);
     warmTimer = setTimeout(function () {
-      var id = IPTV.profiles && IPTV.profiles.club && IPTV.profiles.club();
-      if (!id) return;
-      var list = relevant(id), before = JSON.stringify(Object.keys(chanMap).map(function (k) { return k + (chanMap[k].channel ? chanMap[k].channel.id : '-'); }));
-      var r = {};
-      try { r = football.resolve(id, list); } catch (e) { console.warn('[football] chaîne', e); }
+      var teams = football.teams();
+      if (!teams.length) return;
+      function sig(m) { return Object.keys(m).map(function (k) { return k + (m[k].channel ? m[k].channel.id : '-'); }).join(); }
+      var before = sig(chanMap), r = {};
+      teams.forEach(function (tm) {
+        try { var x = football.resolve(tm.id, relevant(tm.id)); Object.keys(x).forEach(function (k) { r[k] = x[k]; }); } catch (e) { console.warn('[football] chaîne', e); }
+      });
       chanMap = r; chanAt = Date.now();
-      var after = JSON.stringify(Object.keys(chanMap).map(function (k) { return k + (chanMap[k].channel ? chanMap[k].channel.id : '-'); }));
-      if (before !== after) bus.emit('football:channels');
+      if (before !== sig(chanMap)) bus.emit('football:channels');
     }, delay === undefined ? 400 : delay);
   };
   /** Chaîne d'un match tout de suite (clic) : mémorisée, sinon calculée */
@@ -3011,12 +3135,14 @@ IPTV.VERSION = "1.2.72";
   }
   var lastSig = '', timer = null;
   function tick() {
-    var id = IPTV.profiles && IPTV.profiles.club && IPTV.profiles.club();
-    if (!id) { lastSig = ''; return; }
-    var now = Date.now(), c = load(id);
-    var busy = IPTV.player && IPTV.player.isOpen && IPTV.player.isOpen();
-    if (!busy && (!c || (now - c.at >= interval(id, now) && now >= (retryAt[id] || 0)))) football.refresh(id);
-    var s = id + '#' + phaseSig(id, now);
+    var teams = football.teams();
+    if (!teams.length) { lastSig = ''; return; }
+    var now = Date.now(), busy = IPTV.player && IPTV.player.isOpen && IPTV.player.isOpen(), s = '';
+    teams.forEach(function (tm) {
+      var id = tm.id, c = load(id);
+      if (!busy && (!c || (now - c.at >= interval(id, now) && now >= (retryAt[id] || 0)))) football.refresh(id);
+      s += id + '#' + phaseSig(id, now) + ';';
+    });
     if (s !== lastSig) { var first = lastSig === ''; lastSig = s; if (!first) { bus.emit('football:updated'); football.warm(); } }
   }
   football.tick = tick;
@@ -3026,7 +3152,14 @@ IPTV.VERSION = "1.2.72";
     if (timer && timer.unref) timer.unref(); // tests Node : ne garde pas le processus ouvert
     tick();
   };
-  football.enabled = function () { return !!(IPTV.profiles && IPTV.profiles.club && IPTV.profiles.club()); };
+  /** Équipes favorites du profil courant : club et équipe nationale */
+  football.teams = function () {
+    var P = IPTV.profiles, out = [], c = P && P.club && P.club(), n = P && P.nation && P.nation();
+    if (c) out.push({ id: c, kind: 'club' });
+    if (n) out.push({ id: n, kind: 'nation' });
+    return out;
+  };
+  football.enabled = function () { return football.teams().length > 0; };
 
   bus.on('profile:selected', function () { lastSig = ''; chanMap = {}; tick(); football.warm(1500); });
   bus.on('profiles:changed', function () { lastSig = ''; setTimeout(function () { tick(); bus.emit('football:updated'); football.warm(); }, 100); });
@@ -3034,28 +3167,31 @@ IPTV.VERSION = "1.2.72";
   bus.on('epg:updated', function () { if (football.enabled()) football.warm(1500); });
   bus.on('catalog:updated', function () { if (football.enabled()) football.warm(1500); });
 
-  // Ligne de l'accueil : « [Club] — Prochains matchs » (null : aucun club, ou rien à montrer)
-  football.homeRow = function () {
-    var id = IPTV.profiles.club();
-    if (!id) return null;
-    var club = football.club(id);
+  // Ligne de l'accueil : « [Équipe] — Prochains matchs » pour le club (kind 'club') ou l'équipe nationale (kind 'nation') ; null si rien à montrer
+  football.homeRow = function (kind) {
+    var tm = football.teams().filter(function (x) { return x.kind === (kind || 'club'); })[0];
+    if (!tm) return null;
+    var id = tm.id, club = football.club(id);
     if (!club) return null;
     var items = football.upcoming(id, 3).map(function (m) {
-      return { id: 'match:' + m.id, kind: 'match', name: m.home.name + ' – ' + m.away.name, _m: m, _club: id, _sig: football.phase(m) + m.t + (m.hs === null ? '' : m.hs + '-' + m.as) };
+      return { id: 'match:' + m.id + ':' + id, kind: 'match', name: m.home.name + ' – ' + m.away.name, _m: m, _club: id, _sig: football.phase(m) + m.t + (m.hs === null ? '' : m.hs + '-' + m.as) };
     });
     if (!items.length && football.loading(id) && !football.matches(id).length) {
-      items = [0, 1, 2].map(function (i) { return { id: 'match:skel' + i, kind: 'match', skeleton: true, name: '', _club: id, _sig: 'sk' }; });
+      items = [0, 1, 2].map(function (i) { return { id: 'match:skel' + tm.kind + i, kind: 'match', skeleton: true, name: '', _club: id, _sig: 'sk' }; });
     }
     if (!items.length) return null;
-    return { key: 'club', title: club.name + ' — Prochains matchs', items: items, clubRow: true };
+    return { key: tm.kind === 'nation' ? 'nation' : 'club', title: club.name + ' — Prochains matchs', items: items, clubRow: true };
   };
-  // Carte « Match du jour » (première des recommandations), ou null
-  football.dayCard = function () {
-    var id = IPTV.profiles.club();
-    if (!id) return null;
-    var m = football.todayMatch(id);
-    if (!m) return null;
-    return { id: 'matchcard:' + m.id, kind: 'matchcard', name: m.home.name + ' – ' + m.away.name, _m: m, _club: id, _sig: football.phase(m) + m.t + (m.hs === null ? '' : m.hs + '-' + m.as) };
+  // Cartes « Match du jour » (une par équipe favorite ; un même match n'apparaît qu'une fois)
+  football.dayCards = function () {
+    var out = [], seen = {};
+    football.teams().forEach(function (tm) {
+      var m = football.todayMatch(tm.id);
+      if (!m || seen[m.id]) return;
+      seen[m.id] = true;
+      out.push({ id: 'matchcard:' + m.id, kind: 'matchcard', name: m.home.name + ' – ' + m.away.name, _m: m, _club: tm.id, _sig: football.phase(m) + m.t + (m.hs === null ? '' : m.hs + '-' + m.as) });
+    });
+    return out;
   };
 
   football.start();
@@ -3819,7 +3955,7 @@ IPTV.VERSION = "1.2.72";
   var store = IPTV.store, bus = IPTV.bus;
   var PORT = 8790;
   var DOC_V = 1;
-  var META_KEYS = ['id', 'name', 'avatar', 'type', 'likes', 'club', 'created', 'updated'];
+  var META_KEYS = ['id', 'name', 'avatar', 'type', 'likes', 'club', 'nation', 'created', 'updated'];
 
   function obj(x) { return x && typeof x === 'object' ? x : {}; }
   function ts(x) { return Number(x) || 0; }
@@ -6084,11 +6220,13 @@ IPTV.VERSION = "1.2.72";
 
   function logo(team, cls) {
     var box = el('div.' + cls);
-    var img = el('img', { src: F.logo(team.id, cls === 'mt-logo' ? 96 : 160), alt: '', decoding: 'async' });
+    var img = el('img', { src: F.teamLogo(team, cls === 'mt-logo' ? 96 : 160), alt: '', decoding: 'async' });
     img.addEventListener('error', function () { img.style.display = 'none'; box.textContent = (team.short || team.name || '?').slice(0, 3).toUpperCase(); });
     box.appendChild(img);
     return box;
   }
+  // Nom affiché : français pour les équipes nationales connues, sinon nom court ESPN
+  function tname(tm) { return (IPTV.footballConfig.nationsFr || {})[tm.id] || tm.short || tm.name; }
   function liveBadge() { return el('div.m-live', {}, [el('span.m-live-dot'), el('span', { text: t('match.live') })]); }
   function scoreText(m) { return m.hs === null || m.as === null ? '' : m.hs + ' - ' + m.as; }
 
@@ -6111,7 +6249,7 @@ IPTV.VERSION = "1.2.72";
     else { mid[1] = el('div.mt-vs', { text: 'VS' }); when = F.when(m.t, now); }
     card._ph = ph;
     var teams = el('div.mt-teams', {}, mid);
-    var names = el('div.mt-names', {}, [el('span', { text: m.home.short || m.home.name }), el('span', { text: m.away.short || m.away.name })]);
+    var names = el('div.mt-names', {}, [el('span', { text: tname(m.home) }), el('span', { text: tname(m.away) })]);
     card.querySelector('.poster-img').textContent = '';
     card.querySelector('.poster-img').appendChild(el('div.mt-body', {}, [top, teams, names,
       el('div.mt-where', { text: t(String(m.home.id) === String(item._club) ? 'match.home' : 'match.away') }), el('div.mt-when', { text: when })]));
@@ -6157,7 +6295,7 @@ IPTV.VERSION = "1.2.72";
     else if (ph === 'post') { head.appendChild(el('div.m-tag', { text: t('match.finished') })); mid = el('div.mt-score.big', { text: scoreText(m) }); }
     else mid = el('div.mt-vs.big', { text: 'VS' });
     var teams = el('div.mt-teams.big', {}, [logo(m.home, 'mc-logo'), mid, logo(m.away, 'mc-logo')]);
-    var names = el('div.mt-names.big', {}, [el('span', { text: m.home.short || m.home.name }), el('span', { text: m.away.short || m.away.name })]);
+    var names = el('div.mt-names.big', {}, [el('span', { text: tname(m.home) }), el('span', { text: tname(m.away) })]);
     var line = el('div.mt-when', { text: ph === 'pre' ? F.when(m.t, now) : '' });
     card.querySelector('.poster-img').appendChild(el('div.mt-body', {}, [head, teams, names, ph === 'pre' ? count : line]));
     var btn = el('div.mc-btn');
@@ -6199,7 +6337,7 @@ IPTV.VERSION = "1.2.72";
     var buttons = [{ label: t('match.close'), value: null }];
     if (!(res && res.channel) && ph !== 'pp') buttons.push({ label: t('match.guide', { time: F.clock(m.t) }), value: 'guide', primary: true });
     if (res && res.channel) buttons.push({ label: t('match.watch', { ch: res.label }), value: 'watch', primary: true });
-    return ui.popup({ title: m.home.name + ' – ' + m.away.name, body: el('div.ms-body', {}, [teams].concat(rows)), buttons: buttons }).then(function (v) {
+    return ui.popup({ title: tname(m.home) + ' – ' + tname(m.away), body: el('div.ms-body', {}, [teams].concat(rows)), buttons: buttons }).then(function (v) {
       if (v === 'watch' && res.channel) IPTV.player.play(res.channel, { list: [res.channel] });
       else if (v === 'guide') ui.show('guide', { at: m.t });
     });
@@ -6234,21 +6372,21 @@ IPTV.VERSION = "1.2.72";
 
   // ---------- sélecteur de club ----------
   /** Résout { club: id|null } ou undefined (annulé) */
-  ui.pickClub = function (cur, q) {
+  ui.pickClub = function (cur, q, nation) {
     q = q || '';
-    var found = F.search(q), items = [];
+    var found = F.search(q, nation), items = [];
     if (!q && cur) found.sort(function (a, b) { return (String(b.id) === String(cur)) - (String(a.id) === String(cur)); }); // le club actuel en premier
-    var list = found.slice(0, 60);
+    var list = found.slice(0, nation ? 100 : 60);
     items.push({ label: q ? t('club.searchHint', { q: q }) : t('club.search'), value: '__search' });
     items.push({ label: t('club.none'), value: '__none' });
     list.forEach(function (c) {
       items.push({ label: c.name, sub: c.league + (String(c.id) === String(cur) ? '  ✓' : ''), image: F.logo(c.id, 96), value: c.id });
     });
     if (!list.length) items.push({ label: t('club.empty'), value: '__search' });
-    return ui.popup({ title: t('club.pick'), list: items }).then(function (v) {
+    return ui.popup({ title: t(nation ? 'club.labelNation' : 'club.pick'), list: items }).then(function (v) {
       if (v === null) return undefined;
       if (v === '__search') {
-        return ui.keyboard(q, { title: t('club.search') }).then(function (s) { return ui.pickClub(cur, s === null ? q : String(s).trim()); });
+        return ui.keyboard(q, { title: t('club.search') }).then(function (s) { return ui.pickClub(cur, s === null ? q : String(s).trim(), nation); });
       }
       if (v === '__none') return { club: null };
       return { club: String(v) };
@@ -6388,7 +6526,8 @@ IPTV.VERSION = "1.2.72";
         avatar: existing ? existing.avatar : IPTV.avatars.list()[n % IPTV.avatars.list().length].id,
         type: existing ? existing.type : (params.first ? 'adult' : 'adult'),
         pin: existing ? existing.pin : null,
-        club: existing && existing.club ? String(existing.club) : null
+        club: existing && existing.club ? String(existing.club) : null,
+        nation: existing && existing.nation ? String(existing.nation) : null
       };
 
       var preview = el('div.pe-preview-img');
@@ -6396,6 +6535,7 @@ IPTV.VERSION = "1.2.72";
       var nameVal = el('span.pe-val');
       var pinVal = el('span.pe-val');
       var clubVal = el('span.pe-val');
+      var nationVal = el('span.pe-val');
       var avatarBtns = [];
 
       function paint() {
@@ -6403,6 +6543,7 @@ IPTV.VERSION = "1.2.72";
         previewName.textContent = st.name;
         nameVal.textContent = st.name;
         clubVal.textContent = ui.clubName(st.club);
+        nationVal.textContent = ui.clubName(st.nation);
         pinVal.textContent = st.pin ? t('profile.pinSet') + ' ••••' : t('profile.none');
         avatarBtns.forEach(function (b) { b.classList.toggle('on', b._id === st.avatar); });
         adultBtn.classList.toggle('on', st.type === 'adult');
@@ -6420,6 +6561,11 @@ IPTV.VERSION = "1.2.72";
       var clubRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('club.label') }), clubVal]);
       clubRow.addEventListener('click', function () {
         ui.pickClub(st.club).then(function (r) { if (r) { st.club = r.club; paint(); } IPTV.nav.focus(clubRow); });
+      });
+
+      var nationRow = el('button.pe-row', { 'data-focus': '', type: 'button' }, [el('span.pe-lbl', { text: t('club.labelNation') }), nationVal]);
+      nationRow.addEventListener('click', function () {
+        ui.pickClub(st.nation, '', true).then(function (r) { if (r) { st.nation = r.club; paint(); } IPTV.nav.focus(nationRow); });
       });
 
       var adultBtn = ui.button(t('profile.adult'), { class: 'btn pe-toggle' }, function () { st.type = 'adult'; paint(); });
@@ -6450,9 +6596,9 @@ IPTV.VERSION = "1.2.72";
 
       function save() {
         if (!String(st.name).trim()) { ui.toast(t('profile.nameEmpty')); return; }
-        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club });
+        if (existing) IPTV.profiles.update(existing.id, { name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club, nation: st.nation });
         else {
-          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club });
+          var np = IPTV.profiles.create({ name: st.name, avatar: st.avatar, type: st.type, pin: st.pin, club: st.club, nation: st.nation });
           // étape facultative : choix des goûts, puis retour là où l'on était avant la création
           ui.show('likes', { profileId: np.id, onDone: goBack }, { replace: true });
           return;
@@ -6483,7 +6629,7 @@ IPTV.VERSION = "1.2.72";
         el('div.pe-body', {}, [
           el('div.pe-preview', {}, [preview, previewName]),
           el('div.pe-form', {}, [
-            nameRow, typeRow, el('div.pe-line', {}, [clubRow]),
+            nameRow, typeRow, el('div.pe-line', {}, [clubRow]), el('div.pe-line', {}, [nationRow]),
             el('div.pe-line', {}, [pinRow, pinClear]),
             el('div.pe-lbl.pe-avlbl', { text: t('profile.avatar') }),
             grid
@@ -6719,12 +6865,14 @@ IPTV.VERSION = "1.2.72";
     rows.push({ key: 'newSeasons', title: t('home.newSeasons'), items: list });
 
     // Club favori : rangée « Prochains matchs » (avant les recommandations)
-    var clubRow = IPTV.football && IPTV.football.homeRow();
-    if (clubRow) rows.push(clubRow);
+    ['club', 'nation'].forEach(function (k) {
+      var fr = IPTV.football && IPTV.football.homeRow(k);
+      if (fr) rows.push(fr);
+    });
 
     // Jour de match : la carte « Match du jour » passe en tête des recommandations
-    var recoItems = IPTV.reco.recommended(20), dayCard = IPTV.football && IPTV.football.dayCard();
-    if (dayCard) recoItems = [dayCard].concat(recoItems);
+    var recoItems = IPTV.reco.recommended(20), dayCards = IPTV.football ? IPTV.football.dayCards() : [];
+    if (dayCards.length) recoItems = dayCards.concat(recoItems);
     rows.push({ key: 'reco', title: t('home.reco'), items: recoItems });
 
     // Top 10 du moment (tendances TMDB de la semaine présentes dans la playlist), numérotés
@@ -8133,6 +8281,7 @@ IPTV.VERSION = "1.2.72";
       IPTV.profiles.likes(params.profileId).forEach(function (id) { sel[id] = true; });
 
       var club = params.profileId ? IPTV.profiles.club(params.profileId) : null;
+      var nation = params.profileId ? IPTV.profiles.nation(params.profileId) : null;
       var count = el('div.lk-count');
       var grid = el('div.lk-grid', { 'data-scroll-y': '' });
 
@@ -8154,6 +8303,16 @@ IPTV.VERSION = "1.2.72";
       });
       paintClub();
       grid.appendChild(clubChip);
+      var nationChip = el('button.lk-chip.lk-club', { 'data-focus': '', type: 'button' }, [el('span.lk-label')]);
+      function paintNation() {
+        nationChip.querySelector('.lk-label').textContent = '🏳 ' + t('club.labelNation') + ' : ' + ui.clubName(nation);
+        nationChip.classList.toggle('on', !!nation);
+      }
+      nationChip.addEventListener('click', function () {
+        ui.pickClub(nation, '', true).then(function (r) { if (r) { nation = r.club; paintNation(); } IPTV.nav.focus(nationChip); });
+      });
+      paintNation();
+      grid.appendChild(nationChip);
 
       IPTV.genres.list().forEach(function (g) {
         var chip = el('button.lk-chip', { 'data-focus': '', type: 'button' }, [
@@ -8175,7 +8334,7 @@ IPTV.VERSION = "1.2.72";
 
       var saveBtn = ui.button(t('likes.save'), { class: 'btn primary' }, function () {
         var ids = Object.keys(sel).filter(function (k) { return sel[k]; });
-        IPTV.profiles.update(params.profileId, { likes: ids, club: club });
+        IPTV.profiles.update(params.profileId, { likes: ids, club: club, nation: nation });
         ui.toast(t('settings.saved'));
         finish();
       });

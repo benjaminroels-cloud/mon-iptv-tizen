@@ -9,11 +9,13 @@
 
   function logo(team, cls) {
     var box = el('div.' + cls);
-    var img = el('img', { src: F.logo(team.id, cls === 'mt-logo' ? 96 : 160), alt: '', decoding: 'async' });
+    var img = el('img', { src: F.teamLogo(team, cls === 'mt-logo' ? 96 : 160), alt: '', decoding: 'async' });
     img.addEventListener('error', function () { img.style.display = 'none'; box.textContent = (team.short || team.name || '?').slice(0, 3).toUpperCase(); });
     box.appendChild(img);
     return box;
   }
+  // Nom affiché : français pour les équipes nationales connues, sinon nom court ESPN
+  function tname(tm) { return (IPTV.footballConfig.nationsFr || {})[tm.id] || tm.short || tm.name; }
   function liveBadge() { return el('div.m-live', {}, [el('span.m-live-dot'), el('span', { text: t('match.live') })]); }
   function scoreText(m) { return m.hs === null || m.as === null ? '' : m.hs + ' - ' + m.as; }
 
@@ -36,7 +38,7 @@
     else { mid[1] = el('div.mt-vs', { text: 'VS' }); when = F.when(m.t, now); }
     card._ph = ph;
     var teams = el('div.mt-teams', {}, mid);
-    var names = el('div.mt-names', {}, [el('span', { text: m.home.short || m.home.name }), el('span', { text: m.away.short || m.away.name })]);
+    var names = el('div.mt-names', {}, [el('span', { text: tname(m.home) }), el('span', { text: tname(m.away) })]);
     card.querySelector('.poster-img').textContent = '';
     card.querySelector('.poster-img').appendChild(el('div.mt-body', {}, [top, teams, names,
       el('div.mt-where', { text: t(String(m.home.id) === String(item._club) ? 'match.home' : 'match.away') }), el('div.mt-when', { text: when })]));
@@ -82,7 +84,7 @@
     else if (ph === 'post') { head.appendChild(el('div.m-tag', { text: t('match.finished') })); mid = el('div.mt-score.big', { text: scoreText(m) }); }
     else mid = el('div.mt-vs.big', { text: 'VS' });
     var teams = el('div.mt-teams.big', {}, [logo(m.home, 'mc-logo'), mid, logo(m.away, 'mc-logo')]);
-    var names = el('div.mt-names.big', {}, [el('span', { text: m.home.short || m.home.name }), el('span', { text: m.away.short || m.away.name })]);
+    var names = el('div.mt-names.big', {}, [el('span', { text: tname(m.home) }), el('span', { text: tname(m.away) })]);
     var line = el('div.mt-when', { text: ph === 'pre' ? F.when(m.t, now) : '' });
     card.querySelector('.poster-img').appendChild(el('div.mt-body', {}, [head, teams, names, ph === 'pre' ? count : line]));
     var btn = el('div.mc-btn');
@@ -124,7 +126,7 @@
     var buttons = [{ label: t('match.close'), value: null }];
     if (!(res && res.channel) && ph !== 'pp') buttons.push({ label: t('match.guide', { time: F.clock(m.t) }), value: 'guide', primary: true });
     if (res && res.channel) buttons.push({ label: t('match.watch', { ch: res.label }), value: 'watch', primary: true });
-    return ui.popup({ title: m.home.name + ' – ' + m.away.name, body: el('div.ms-body', {}, [teams].concat(rows)), buttons: buttons }).then(function (v) {
+    return ui.popup({ title: tname(m.home) + ' – ' + tname(m.away), body: el('div.ms-body', {}, [teams].concat(rows)), buttons: buttons }).then(function (v) {
       if (v === 'watch' && res.channel) IPTV.player.play(res.channel, { list: [res.channel] });
       else if (v === 'guide') ui.show('guide', { at: m.t });
     });
@@ -159,21 +161,21 @@
 
   // ---------- sélecteur de club ----------
   /** Résout { club: id|null } ou undefined (annulé) */
-  ui.pickClub = function (cur, q) {
+  ui.pickClub = function (cur, q, nation) {
     q = q || '';
-    var found = F.search(q), items = [];
+    var found = F.search(q, nation), items = [];
     if (!q && cur) found.sort(function (a, b) { return (String(b.id) === String(cur)) - (String(a.id) === String(cur)); }); // le club actuel en premier
-    var list = found.slice(0, 60);
+    var list = found.slice(0, nation ? 100 : 60);
     items.push({ label: q ? t('club.searchHint', { q: q }) : t('club.search'), value: '__search' });
     items.push({ label: t('club.none'), value: '__none' });
     list.forEach(function (c) {
       items.push({ label: c.name, sub: c.league + (String(c.id) === String(cur) ? '  ✓' : ''), image: F.logo(c.id, 96), value: c.id });
     });
     if (!list.length) items.push({ label: t('club.empty'), value: '__search' });
-    return ui.popup({ title: t('club.pick'), list: items }).then(function (v) {
+    return ui.popup({ title: t(nation ? 'club.labelNation' : 'club.pick'), list: items }).then(function (v) {
       if (v === null) return undefined;
       if (v === '__search') {
-        return ui.keyboard(q, { title: t('club.search') }).then(function (s) { return ui.pickClub(cur, s === null ? q : String(s).trim()); });
+        return ui.keyboard(q, { title: t('club.search') }).then(function (s) { return ui.pickClub(cur, s === null ? q : String(s).trim(), nation); });
       }
       if (v === '__none') return { club: null };
       return { club: String(v) };

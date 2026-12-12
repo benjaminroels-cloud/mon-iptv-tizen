@@ -3,7 +3,7 @@
   // Stockage versionné. Règle : les clés hors "iptv.cache.*" sont des données utilisateur.
   // Tout changement de format → SCHEMA_VERSION + 1 et MIGRATIONS[nouvelle version].
   var PREFIX = 'iptv.';
-  var SCHEMA_VERSION = 3;
+  var SCHEMA_VERSION = 4;
   var mem = {}; // repli si localStorage plein ou indisponible
 
   function raw(k) {
@@ -125,6 +125,14 @@
       var list = store.get('profiles', []) || [];
       list.forEach(function (p) {
         if (p.club === undefined && /^\s*(ben|liham)\s*$/i.test(String(p.name || ''))) p.club = '160';
+      });
+      store.set('profiles', list);
+    },
+    4: function () {
+      // Équipe nationale favorite (id ESPN) : France (478) pour « Ben » et « Liham »
+      var list = store.get('profiles', []) || [];
+      list.forEach(function (p) {
+        if (p.nation === undefined && /^\s*(ben|liham)\s*$/i.test(String(p.name || ''))) p.nation = '478';
       });
       store.set('profiles', list);
     }

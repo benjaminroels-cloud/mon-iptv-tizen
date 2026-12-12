@@ -40,12 +40,14 @@
     rows.push({ key: 'newSeasons', title: t('home.newSeasons'), items: list });
 
     // Club favori : rangée « Prochains matchs » (avant les recommandations)
-    var clubRow = IPTV.football && IPTV.football.homeRow();
-    if (clubRow) rows.push(clubRow);
+    ['club', 'nation'].forEach(function (k) {
+      var fr = IPTV.football && IPTV.football.homeRow(k);
+      if (fr) rows.push(fr);
+    });
 
     // Jour de match : la carte « Match du jour » passe en tête des recommandations
-    var recoItems = IPTV.reco.recommended(20), dayCard = IPTV.football && IPTV.football.dayCard();
-    if (dayCard) recoItems = [dayCard].concat(recoItems);
+    var recoItems = IPTV.reco.recommended(20), dayCards = IPTV.football ? IPTV.football.dayCards() : [];
+    if (dayCards.length) recoItems = dayCards.concat(recoItems);
     rows.push({ key: 'reco', title: t('home.reco'), items: recoItems });
 
     // Top 10 du moment (tendances TMDB de la semaine présentes dans la playlist), numérotés

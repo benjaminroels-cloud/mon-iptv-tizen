@@ -13,7 +13,7 @@
 
   profiles.create = function (o) {
     var p = { id: util.uid(), name: String(o.name || 'Profil').slice(0, 20), avatar: o.avatar || 'fox',
-      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, likes: Array.isArray(o.likes) ? o.likes.slice() : [], club: o.club ? String(o.club) : null,
+      type: o.type === 'kid' ? 'kid' : 'adult', pin: o.pin || null, likes: Array.isArray(o.likes) ? o.likes.slice() : [], club: o.club ? String(o.club) : null, nation: o.nation ? String(o.nation) : null,
       created: Date.now() };
     var list = all(); list.push(p); save(list);
     IPTV.bus.emit('profiles:changed');
@@ -23,7 +23,7 @@
   profiles.update = function (id, patch) {
     var list = all().map(function (p) {
       if (p.id !== id) return p;
-      ['name', 'avatar', 'type', 'pin', 'likes', 'club'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
+      ['name', 'avatar', 'type', 'pin', 'likes', 'club', 'nation'].forEach(function (k) { if (patch[k] !== undefined) p[k] = patch[k]; });
       p.updated = Date.now(); // synchronisation : la version la plus récente gagne
       return p;
     });
@@ -40,6 +40,11 @@
   profiles.club = function (id) {
     var p = id ? profiles.get(id) : profiles.current();
     return p && p.club ? String(p.club) : null;
+  };
+  // Équipe nationale favorite (id ESPN, null = aucune)
+  profiles.nation = function (id) {
+    var p = id ? profiles.get(id) : profiles.current();
+    return p && p.nation ? String(p.nation) : null;
   };
   profiles.setLikes = function (id, likes) { profiles.update(id, { likes: (likes || []).slice() }); };
 

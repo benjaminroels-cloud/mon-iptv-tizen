@@ -13,6 +13,7 @@
       IPTV.profiles.likes(params.profileId).forEach(function (id) { sel[id] = true; });
 
       var club = params.profileId ? IPTV.profiles.club(params.profileId) : null;
+      var nation = params.profileId ? IPTV.profiles.nation(params.profileId) : null;
       var count = el('div.lk-count');
       var grid = el('div.lk-grid', { 'data-scroll-y': '' });
 
@@ -34,6 +35,16 @@
       });
       paintClub();
       grid.appendChild(clubChip);
+      var nationChip = el('button.lk-chip.lk-club', { 'data-focus': '', type: 'button' }, [el('span.lk-label')]);
+      function paintNation() {
+        nationChip.querySelector('.lk-label').textContent = '🏳 ' + t('club.labelNation') + ' : ' + ui.clubName(nation);
+        nationChip.classList.toggle('on', !!nation);
+      }
+      nationChip.addEventListener('click', function () {
+        ui.pickClub(nation, '', true).then(function (r) { if (r) { nation = r.club; paintNation(); } IPTV.nav.focus(nationChip); });
+      });
+      paintNation();
+      grid.appendChild(nationChip);
 
       IPTV.genres.list().forEach(function (g) {
         var chip = el('button.lk-chip', { 'data-focus': '', type: 'button' }, [
@@ -55,7 +66,7 @@
 
       var saveBtn = ui.button(t('likes.save'), { class: 'btn primary' }, function () {
         var ids = Object.keys(sel).filter(function (k) { return sel[k]; });
-        IPTV.profiles.update(params.profileId, { likes: ids, club: club });
+        IPTV.profiles.update(params.profileId, { likes: ids, club: club, nation: nation });
         ui.toast(t('settings.saved'));
         finish();
       });

@@ -11,7 +11,7 @@
   var store = IPTV.store, bus = IPTV.bus;
   var PORT = 8790;
   var DOC_V = 1;
-  var META_KEYS = ['id', 'name', 'avatar', 'type', 'likes', 'club', 'created', 'updated'];
+  var META_KEYS = ['id', 'name', 'avatar', 'type', 'likes', 'club', 'nation', 'created', 'updated'];
 
   function obj(x) { return x && typeof x === 'object' ? x : {}; }
   function ts(x) { return Number(x) || 0; }

@@ -21,7 +21,9 @@
       { slugs: ['fra.coupe_de_france', 'fra.super_cup'], label: 'beIN Sports', names: ['bein sports', 'bein sports max'] },
       { slugs: ['ger.1'], label: 'beIN Sports', names: ['bein sports', 'bein sports max'] },
       { slugs: ['esp.1', 'ita.1'], label: 'DAZN', names: ['dazn'] },
-      { slugs: ['bel.1', 'bel.2'], label: 'DAZN', names: ['dazn', 'pickx sports', 'play sports'] }
+      { slugs: ['bel.1', 'bel.2'], label: 'DAZN', names: ['dazn', 'pickx sports', 'play sports'] },
+      // Équipes nationales : TF1 pour les Bleus (sources contradictoires : M6 pour les grandes compétitions, beIN Sports pour la Coupe du monde 2026)
+      { slugs: ['uefa.nations', 'fifa.friendly', 'fifa.worldq.uefa', 'uefa.euroq', 'uefa.euro', 'fifa.world'], label: 'TF1 / M6', names: ['tf1', 'm6'] }
     ],
     // Noms français des compétitions (slug ESPN) ; sinon le nom donné par ESPN
     competitions: {
@@ -30,8 +32,11 @@
       'uefa.super_cup': 'Supercoupe d\'Europe', 'fifa.intercontinental_cup': 'Coupe intercontinentale',
       'eng.1': 'Premier League', 'esp.1': 'LaLiga', 'ita.1': 'Serie A', 'ger.1': 'Bundesliga',
       'bel.1': 'Jupiler Pro League', 'bel.2': 'Challenger Pro League', 'bel.cup': 'Coupe de Belgique',
+      'uefa.nations': 'Ligue des nations', 'fifa.world': 'Coupe du monde', 'fifa.worldq.uefa': 'Qualifs Coupe du monde', 'uefa.euro': 'Euro', 'uefa.euroq': 'Qualifs Euro', 'fifa.friendly': 'Match amical',
       'ned.1': 'Eredivisie', 'por.1': 'Liga Portugal', 'club.friendly': 'Match amical'
     },
+    // Noms français des équipes nationales (id ESPN)
+    nationsFr: { '478': 'France', '459': 'Belgique', '164': 'Espagne', '482': 'Portugal', '481': 'Allemagne', '162': 'Italie', '448': 'Angleterre', '449': 'Pays-Bas', '205': 'Brésil', '202': 'Argentine', '477': 'Croatie', '2869': 'Maroc', '475': 'Suisse' },
     // Autres écritures d'un club dans un guide TV (id ESPN → noms normalisés, sans accent)
     aliases: { '160': ['psg', 'paris sg', 'paris saint germain', 'paris st germain'] }
   };
