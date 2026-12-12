@@ -249,6 +249,15 @@
     for (var i = 0; i < table.length; i++) if ((table[i].slugs || []).indexOf(m.lg) >= 0) return table[i];
     return null;
   }
+  /** Retient la chaîne choisie pour une compétition (ou l'oublie : channelId null) */
+  football.rememberChannel = function (m, channelId) {
+    var s = store.get('settings', {}) || {};
+    s.footballPref = s.footballPref || {};
+    if (channelId) s.footballPref[m.lg] = channelId; else delete s.footballPref[m.lg];
+    store.set('settings', s);
+    chanMap = {};
+    football.warm(0);
+  };
   football.broadcaster = function (m) { var r = tableFor(m); return r ? r.label : ''; };
 
   function chanKey(name) { return IPTV.channels && IPTV.channels._parse ? IPTV.channels._parse(name).key : util.norm(name).replace(/[^a-z0-9+]/g, ''); }
@@ -275,10 +284,10 @@
       live.forEach(function (ch) {
         info.forEach(function (x) {
           var m = x.m;
-          var progs = epg.range(ch, m.t - 75 * MIN, m.t + 30 * MIN);
+          var progs = epg.range(ch, m.t - 4 * HOUR, m.t + 30 * MIN);
           for (var i = 0; i < progs.length; i++) {
             var p = progs[i];
-            if (p.start < m.t - 75 * MIN || p.start > m.t + 30 * MIN) continue; // un programme qui commence au bon moment
+            if (p.start > m.t + 30 * MIN || p.stop < m.t + 10 * MIN) continue; // programme qui commence peu avant/après le coup d'envoi, ou déjà en cours à ce moment
             var text = words((p.title || '') + ' ' + (p.desc || ''));
             if (REPLAY.test(text)) continue;
             var score = 0;
@@ -305,9 +314,18 @@
       });
       cands[x.m.id] = found;
     });
+    // 3) chaîne retenue par l'utilisateur pour cette compétition (choix fait dans la liste « Sur quelle chaîne ? »)
+    var prefs = (store.get('settings', {}) || {}).footballPref || {};
+    function pref(m) {
+      var id = prefs[m.lg];
+      if (!id) return null;
+      for (var i = 0; i < live.length; i++) if (live[i].id === id) return live[i];
+      return null;
+    }
     info.forEach(function (x) {
-      var id = x.m.id, b = best[id], label = x.row ? x.row.label : '';
+      var id = x.m.id, b = best[id], label = x.row ? x.row.label : '', pc = !b && pref(x.m);
       if (b) out[id] = { channel: b.ch, how: 'epg', label: b.ch.name, prog: b.prog };
+      else if (pc) out[id] = { channel: pc, how: 'pref', label: pc.name, prog: null };
       else if (cands[id] && cands[id].length === 1) out[id] = { channel: cands[id][0], how: 'table', label: cands[id][0].name, prog: null };
       else out[id] = { channel: null, how: '', label: label, prog: null, cands: (cands[id] || []).slice(0, 8) };
     });

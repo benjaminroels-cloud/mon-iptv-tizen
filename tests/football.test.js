@@ -201,3 +201,19 @@ test('football : profil Enfant — la chaîne vient de la playlist entière, seu
   assert.equal(r.channel.id, live[0].id);
   assert.equal(I.catalog.items('live').length, 1, 'rien d\'autre n\'est débloqué');
 });
+
+test('football : chaîne retenue par compétition, et programme déjà en cours au coup d\'envoi', async () => {
+  const { I } = await setup();
+  const F = I.football, t0 = Date.UTC(2026, 11, 19, 20, 0);
+  const m = { id: '9', t: t0, lg: 'fra.coupe_de_france', home: { id: '160', name: 'Paris Saint-Germain', short: 'PSG' }, away: { id: '1', name: 'Saint-Pierre Milizac', short: 'Milizac' } };
+  const live = mkChannels(I, ['beIN SPORTS 1 FHD', 'beIN SPORTS 2 FHD']);
+  const r = F.resolve('160', [m])['9'];
+  assert.equal(r.channel, null); assert.equal(r.cands.length, 2);
+  F.rememberChannel(m, live[1].id);
+  const r2 = F.resolve('160', [m])['9'];
+  assert.equal(r2.how, 'pref'); assert.equal(r2.channel.id, live[1].id);
+  // le guide reste prioritaire : programme commencé 40 min avant, mentionnant les deux équipes
+  I.epg._set({ e0: [{ start: t0 - 40 * MIN, stop: t0 + 3 * HOUR, title: 'Coupe de France', desc: 'Milizac - PSG' }] });
+  const r3 = F.resolve('160', [m])['9'];
+  assert.equal(r3.how, 'epg'); assert.equal(r3.channel.id, live[0].id);
+});

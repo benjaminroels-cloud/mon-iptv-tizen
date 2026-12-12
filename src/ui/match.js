@@ -138,7 +138,7 @@
       if (v === null) return;
       if (v === '__guide') { ui.show('guide', { at: m.t }); return; }
       var ch = res.cands.filter(function (c) { return c.id === v; })[0];
-      if (ch) IPTV.player.play(ch, { list: [ch] });
+      if (ch) { F.rememberChannel(m, ch.id); IPTV.player.play(ch, { list: [ch] }); } // retenue pour les prochains matchs de cette compétition
     });
   }
 
